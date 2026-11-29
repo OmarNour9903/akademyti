@@ -1,7 +1,7 @@
 // إعدادات ظهور البوابات: إعداد واحد لكل الطلاب وإعداد واحد لكل المحاضرين
 // القيم الافتراضية لازم تطابق الافتراضي في firestore.rules (دالة pv)
-import { fs } from "./firebase.js?v=20261129141231";
-import { ref } from "./data.js?v=20261129141231";
+import { fs } from "./firebase.js?v=20261129141711";
+import { ref } from "./data.js?v=20261129141711";
 
 export const PORTAL_KEYS = {
   student: [["profile", true], ["courses", true], ["schedule", true], ["attendance", true], ["evaluations", true], ["notes", false], ["finance", true], ["content", true], ["discipline", true]],

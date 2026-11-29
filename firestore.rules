@@ -91,7 +91,7 @@ service cloud.firestore {
 
       // ===== الاشتراكات =====
       match /enrollments/{id} {
-        allow read: if can(t, 'enrollments', 'view') || can(t, 'payments', 'add')
+        allow read: if can(t, 'enrollments', 'view') || can(t, 'payments', 'add') || can(t, 'reports', 'view')
           || (isStudent() && resource.data.studentId == myRef())
           || (isInstructor() && (pv('instructor', 'students', true) || pv('instructor', 'takeAttendance', false)) && teaches(resource.data.groupId));
         allow create: if can(t, 'enrollments', 'add')
@@ -142,7 +142,7 @@ service cloud.firestore {
 
       // ===== الدفعات: إضافة بس (التصحيح بحركة عكسية) =====
       match /payments/{id} {
-        allow read: if can(t, 'payments', 'view')
+        allow read: if can(t, 'payments', 'view') || can(t, 'reports', 'view')
           || (isStudent() && pv('student', 'finance', true) && resource.data.studentId == myRef());
         allow create: if can(t, 'payments', 'add')
           && request.resource.data.amount > 0

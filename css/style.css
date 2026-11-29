@@ -378,3 +378,11 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .btn-online { background: #E4ECF5; color: #1D4E89; border: 1px solid #C9D8EA; }
 .btn-online:hover, .btn-online:focus-visible { background: #1D4E89; border-color: #1D4E89; color: #fff; }
 .online-box { border-top: 1px dashed var(--line); padding-top: .6rem; }
+
+/* قوايم لوحة التحكم */
+.dash-list li { display: flex; align-items: center; gap: .6rem; padding: .55rem 0; border-bottom: 1px solid var(--line-2); }
+.dash-list li:last-child { border-bottom: 0; }
+.report-tabs .nav-link { border-radius: 999px; color: var(--ink); border: 1px solid var(--line); margin-inline-end: .4rem; background: var(--surface); }
+.report-tabs .nav-link.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.print-report { padding: 1rem; font-family: var(--bs-body-font-family); }
+.print-report .card { border: 1px solid #ccc !important; break-inside: avoid; }

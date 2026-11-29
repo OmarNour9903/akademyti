@@ -1,38 +1,104 @@
-import { fs } from "../firebase.js?v=20261129141231";
-import { t } from "../i18n.js?v=20261129141231";
-import { col, session } from "../data.js?v=20261129141231";
-import { can } from "../perms.js?v=20261129141231";
+// لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
+import { fs } from "../firebase.js?v=20261129141711";
+import { t } from "../i18n.js?v=20261129141711";
+import { esc } from "../util.js?v=20261129141711";
+import { col, session } from "../data.js?v=20261129141711";
+import { can, MODULES, label } from "../perms.js?v=20261129141711";
+import { fmtMoney } from "../crud.js?v=20261129141711";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129141711";
 
-const card = (icon, cls, key, id) => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 d-flex flex-row align-items-center gap-3">
+const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
-  <div><div class="text-muted small">${t(key)}</div><div class="stat-value" id="${id}">-</div></div></div></div>`;
-
-async function count(q) {
-  try { return (await fs.getCountFromServer(q)).data().count; } catch (e) { console.error(e); return "-"; }
-}
+  <div class="text-muted small">${t(key)}</div><div class="stat-value" id="${id}">-</div></div></div>`;
+const panel = (key, id, href = "", hrefLabel = "") => `<div class="col-lg-6"><div class="card card-soft p-4 h-100">
+  <div class="d-flex align-items-center mb-3"><h2 class="h6 fw-bold mb-0">${t(key)}</h2>${href ? `<a href="${href}" class="small ms-auto text-decoration-none">${t(hrefLabel)}</a>` : ""}</div>
+  <div id="${id}"><div class="spinner-border spinner-border-sm text-muted"></div></div></div></div>`;
+const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted);
+const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;
+async function count(q) { try { return (await fs.getCountFromServer(q)).data().count; } catch (e) { console.error(e); return "-"; } }
 
 export async function render(root) {
   const S = session();
+  const P = {
+    students: can(S, "students"), enr: can(S, "enrollments"), courses: can(S, "courses"), groups: can(S, "groups"),
+    sessions: can(S, "sessions"), reports: can(S, "reports"), audit: can(S, "auditLog")
+  };
+  const month = today().slice(0, 7);
   const cards = [];
-  if (can(S, "students")) cards.push(card("bi-people-fill", "c1", "total_trainees", "statTotal"));
-  if (can(S, "enrollments")) cards.push(card("bi-person-check-fill", "c2", "current_trainees", "statCurrent"));
-  if (can(S, "courses")) cards.push(card("bi-journal-check", "c3", "available_courses", "statCourses"));
-  if (can(S, "enrollments")) cards.push(card("bi-exclamation-triangle-fill", "c4", "overdue_card", "statOverdue"));
+  if (P.students) cards.push(stat("bi-people-fill", "c1", "total_trainees", "sTotal", "#students"));
+  if (P.enr) cards.push(stat("bi-person-check-fill", "c2", "current_trainees", "sCurrent"));
+  if (P.courses) cards.push(stat("bi-journal-check", "c3", "available_courses", "sCourses", "#courses"));
+  if (P.enr) cards.push(stat("bi-exclamation-triangle-fill", "c4", "overdue_card", "sOverdue", "#finance"));
+  const money = P.reports ? [stat("bi-arrow-down-circle-fill", "c2", "month_income", "mIn", "#reports"), stat("bi-arrow-up-circle-fill", "c4", "month_expenses", "mOut", "#reports"), stat("bi-graph-up", "c1", "month_net", "mNet", "#reports")] : [];
+  const panels = [];
+  if (P.sessions) panels.push(panel("today_sessions", "pToday"));
+  if (P.groups) panels.push(panel("open_groups", "pOpen", "#groups", "view_all"));
+  if (P.audit) panels.push(panel("latest_activity", "pAudit", "#audit", "view_all"));
+  const any = cards.length || money.length || panels.length;
   root.innerHTML = `<h1 class="h4 fw-bold mb-4">${t("dashboard")}</h1>
-    ${cards.length ? `<div class="row g-3">${cards.join("")}</div>` : `<div class="card card-soft p-4 text-muted">${t("welcome_no_stats")}</div>`}`;
-  const set = async (id, q) => { const el = root.querySelector("#" + id); if (el) el.textContent = await count(q); };
-  set("statTotal", fs.query(col("students"), fs.where("deleted", "==", false)));
-  set("statCurrent", fs.query(col("enrollments"), fs.where("status", "==", "active")));
-  if (root.querySelector("#statOverdue")) {
-    import("../enroll.js?v=20261129141231").then(async (m) => {
-      const snap = await fs.getDocs(fs.query(col("enrollments"), fs.where("status", "==", "active")));
-      let n = 0, amt = 0;
-      snap.forEach((d) => { const e = d.data(); if (e.deleted) return; const x = m.enrollmentTotals(e); n += x.overdueCount; amt += x.overdueAmount; });
-      const el = root.querySelector("#statOverdue");
-      el.innerHTML = `${n} <span class="fs-6 text-danger">(${amt.toLocaleString("en-US")})</span>`;
-      el.closest(".card").classList.add("row-link");
-      el.closest(".card").addEventListener("click", () => { location.hash = "#finance"; });
-    }).catch((e) => console.error(e));
+    ${any ? `<div class="row g-3">${cards.join("")}</div>
+      ${money.length ? `<h2 class="h6 fw-bold text-muted mt-4 mb-3">${t("this_month")} <bdi>${month}</bdi></h2><div class="row g-3">${money.join("")}</div>` : ""}
+      ${panels.length ? `<div class="row g-3 mt-1">${panels.join("")}</div>` : ""}` : `<div class="card card-soft p-4 text-muted">${t("welcome_no_stats")}</div>`}`;
+  root.querySelectorAll("[data-href]").forEach((c) => c.addEventListener("click", () => { location.hash = c.dataset.href; }));
+  const set = (id, v) => { const el = root.querySelector("#" + id); if (el) el.innerHTML = v; };
+
+  if (P.students) count(fs.query(col("students"), fs.where("deleted", "==", false))).then((n) => set("sTotal", n));
+  if (P.courses) count(fs.query(col("courses"), fs.where("status", "==", "available"), fs.where("deleted", "==", false))).then((n) => set("sCourses", n));
+  if (P.enr) fs.getDocs(fs.query(col("enrollments"), fs.where("status", "==", "active"))).then((snap) => {
+    const list = rows(snap);
+    set("sCurrent", new Set(list.map((e) => e.studentId)).size);
+    let n = 0, amt = 0;
+    list.forEach((e) => { const x = enrollmentTotals(e); n += x.overdueCount; amt += x.overdueAmount; });
+    set("sOverdue", `${n} <span class="fs-6 text-danger">(${amt.toLocaleString("en-US")})</span>`);
+  }).catch((e) => console.error(e));
+
+  if (P.reports) {
+    const from = `${month}-01`, to = `${month}-31`;
+    const inRange = (x) => (x.date || "") >= from && (x.date || "") <= to;
+    Promise.all([
+      fs.getDocs(fs.query(col("payments"), fs.where("date", ">=", from), fs.where("date", "<=", to))),
+      fs.getDocs(fs.query(col("transactions"), fs.where("date", ">=", from), fs.where("date", "<=", to)))
+    ]).then(([ps, ts]) => {
+      const income = ps.docs.map((d) => d.data()).filter((p) => !p.reversedBy && inRange(p)).reduce((a, p) => a + p.amount, 0);
+      const tx = ts.docs.map((d) => d.data()).filter((x) => !x.reversedBy && inRange(x));
+      const refunds = tx.filter((x) => x.type === "refund").reduce((a, x) => a + x.amount, 0);
+      const expenses = tx.filter((x) => x.type === "expense").reduce((a, x) => a + x.amount, 0);
+      set("mIn", fmtMoney(income - refunds));
+      set("mOut", fmtMoney(expenses));
+      const net = income - refunds - expenses;
+      set("mNet", `<span class="${net < 0 ? "text-danger" : "text-success"}">${fmtMoney(net)}</span>`);
+    }).catch((e) => { console.error(e); ["mIn", "mOut", "mNet"].forEach((id) => set(id, "-")); });
   }
-  set("statCourses", fs.query(col("courses"), fs.where("status", "==", "available"), fs.where("deleted", "==", false)));
+
+  if (P.sessions) fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
+    const list = rows(snap).sort((a, b) => (a.groupCode || "").localeCompare(b.groupCode || ""));
+    set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
+      const n = Object.keys(x.attendance || {}).length;
+      return `<li class="row-link" data-go="#group/${x.groupId}"><bdi class="code-chip">${esc(x.groupCode)}</bdi>
+        <span class="flex-grow-1 min-w-0 text-truncate">${esc(x.courseName)}${x.topic ? ` — ${esc(x.topic)}` : ""}${x.instructorName ? `<span class="text-muted small"> · ${esc(x.instructorName)}</span>` : ""}</span>
+        ${n ? `<span class="badge att-present">${t("att_taken")}</span>` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</li>`; }).join("")}</ul>` : empty("no_sessions_today"));
+    bindGo(root.querySelector("#pToday"));
+  }).catch((e) => { console.error(e); set("pToday", empty()); });
+
+  if (P.groups) fs.getDocs(fs.query(col("groups"), fs.where("status", "==", "open"))).then((snap) => {
+    const list = rows(snap).sort((a, b) => (a.startDate || "").localeCompare(b.startDate || ""));
+    const seats = (g) => Math.max(0, (Number(g.capacity) || 0) - (Number(g.enrolledCount) || 0));
+    set("pOpen", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((g) => `<li class="row-link" data-go="#group/${g.id}"><bdi class="code-chip">${esc(g.code)}</bdi>
+      <span class="flex-grow-1 min-w-0 text-truncate">${esc(g.courseName)} <span class="text-muted small">· <bdi>${esc(g.startDate || "-")}</bdi> · ${t("mode_" + (g.mode || "offline"))}</span></span>
+      <span class="fw-semibold ${seats(g) ? "text-success" : "text-danger"} text-nowrap">${seats(g)} ${t("seats_left")}</span></li>`).join("")}</ul>` : empty("no_open_groups"));
+    bindGo(root.querySelector("#pOpen"));
+  }).catch((e) => { console.error(e); set("pOpen", empty()); });
+
+  if (P.audit) fs.getDocs(fs.query(col("auditLog"), fs.orderBy("at", "desc"), fs.limit(8))).then((snap) => {
+    const ent = (e) => { const m = MODULES.find((x) => x.key === e); return m ? label(m) : t(e); };
+    set("pAudit", snap.empty ? empty() : `<ul class="list-unstyled mb-0 dash-list">${snap.docs.map((d) => { const x = d.data();
+      const at = x.at && x.at.toDate ? x.at.toDate().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
+      return `<li><span class="badge audit-${esc(x.action)}">${esc(t("a_" + x.action))}</span>
+        <span class="flex-grow-1 min-w-0 text-truncate">${esc(ent(x.entity))}: ${esc(x.label)}</span>
+        <span class="small text-muted text-nowrap">${esc(x.actorName)} · <bdi>${esc(at)}</bdi></span></li>`; }).join("")}</ul>`);
+  }).catch((e) => { console.error(e); set("pAudit", empty()); });
+}
+
+function bindGo(box) {
+  box?.querySelectorAll("[data-go]").forEach((li) => li.addEventListener("click", () => { location.hash = li.dataset.go; }));
 }

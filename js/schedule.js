@@ -1,10 +1,10 @@
 // جدولة المحاضرات: مواعيد ثابتة متكررة (أيام وساعة وعدد) أو مواعيد مختلفة لكل محاضرة
-import { db, fs } from "./firebase.js?v=20261129185512";
-import { t, currentLang } from "./i18n.js?v=20261129185512";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129185512";
-import { col, ref, audit, session } from "./data.js?v=20261129185512";
-import { today } from "./enroll.js?v=20261129185512";
-import { hoursBetween, fmtTime } from "./ops.js?v=20261129185512";
+import { db, fs } from "./firebase.js?v=20261129185730";
+import { t, currentLang } from "./i18n.js?v=20261129185730";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129185730";
+import { col, ref, audit, session } from "./data.js?v=20261129185730";
+import { today } from "./enroll.js?v=20261129185730";
+import { hoursBetween, fmtTime } from "./ops.js?v=20261129185730";
 
 // السبت الأول (زي الأسبوع في مصر)
 const DAYS = [6, 0, 1, 2, 3, 4, 5];
@@ -15,7 +15,7 @@ const parse = (s) => { const [y, m, d] = s.split("-").map(Number); return new Da
 // نص المواعيد اللي بيظهر في كل مكان
 export function scheduleText(days, start, end) {
   const list = DAYS.filter((d) => days.includes(d)).map(dayName);
-  const joined = list.length > 1 ? `${list.slice(0, -1).join("، ")} ${t("and")} ${list[list.length - 1]}` : list.join("");
+  const joined = list.length > 1 ? `${list.slice(0, -1).join("، ")} ${t("and")}${list[list.length - 1]}` : list.join("");
   return `${joined}${start ? ` ${fmtTime(start)}${end ? ` – ${fmtTime(end)}` : ""}` : ""}`;
 }
 
@@ -83,11 +83,12 @@ export async function openScheduler(group, list, done) {
     });
     const sched = mode === "fixed"
       ? { scheduleMode: "fixed", scheduleDays: [...new Set(rows.map((r) => parse(r.date).getDay()))], startTime: rows[0].startTime, endTime: rows[0].endTime, schedule: scheduleText([...new Set(rows.map((r) => parse(r.date).getDay()))], rows[0].startTime, rows[0].endTime) }
-      : { scheduleMode: "variable", schedule: t("sched_variable_text") };
-    batch.update(ref("groups", group.id), sched);
+      // محاضرات إضافية لمجموعة مواعيدها ثابتة: المواعيد الثابتة تفضل زي ما هي
+      : group.scheduleMode === "fixed" ? {} : { scheduleMode: "variable", schedule: t("sched_variable_text") };
+    if (Object.keys(sched).length) batch.update(ref("groups", group.id), sched);
     await batch.commit();
     await audit("create", "sessions", group.id, `${group.code} — ${t("plan_sessions")} (${rows.length})`, null, { mode, count: rows.length, from: rows[0].date, to: rows[rows.length - 1].date, schedule: sched.schedule });
-    import("./notify.js?v=20261129185512").then((m) => m.notifyGroup(group, "sessions_planned", { count: rows.length, from: rows[0].date })).catch(() => {});
+    import("./notify.js?v=20261129185730").then((m) => m.notifyGroup(group, "sessions_planned", { count: rows.length, from: rows[0].date })).catch(() => {});
     toast(`${t("saved")} — ${rows.length} ${t("session_unit")}`);
     done();
   }, { size: "lg", submitLabel: t("sched_create") });

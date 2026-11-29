@@ -696,7 +696,8 @@ const dict = {
     sched_need_days: "اختار يوم واحد على الأقل والعدد.",
     sched_need_rows: "اكتب تاريخ محاضرة واحدة على الأقل.",
     sched_create: "اعمل المحاضرات",
-    sched_variable_text: "مواعيد متغيرة (شوف المحاضرات)"
+    sched_variable_text: "مواعيد متغيرة (شوف المحاضرات)",
+    upcoming: "جاية"
   },
   en: {
     brand: "Akademyti",
@@ -1371,7 +1372,7 @@ const dict = {
     pm: "PM",
     plan_sessions: "Schedule sessions",
     add_one_session: "One session",
-    and: "and",
+    and: "and ",
     day_0: "Sunday",
     day_1: "Monday",
     day_2: "Tuesday",
@@ -1395,7 +1396,8 @@ const dict = {
     sched_need_days: "Pick at least one day and a count.",
     sched_need_rows: "Enter at least one session date.",
     sched_create: "Create sessions",
-    sched_variable_text: "Variable schedule (see sessions)"
+    sched_variable_text: "Variable schedule (see sessions)",
+    upcoming: "Upcoming"
   }
 };
 

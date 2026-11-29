@@ -1,11 +1,11 @@
 // التقارير المالية: الأكاديمية لفترة، الكورسات والمجموعات، كشف حساب طالب
-import { fs } from "../firebase.js?v=20261129185512";
-import { t, currentLang } from "../i18n.js?v=20261129185512";
-import { esc } from "../util.js?v=20261129185512";
-import { col, session } from "../data.js?v=20261129185512";
-import { fmtMoney, statusBadge } from "../crud.js?v=20261129185512";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129185512";
-import { myTreasuries, readBalance } from "../money.js?v=20261129185512";
+import { fs } from "../firebase.js?v=20261129185730";
+import { t, currentLang } from "../i18n.js?v=20261129185730";
+import { esc } from "../util.js?v=20261129185730";
+import { col, session } from "../data.js?v=20261129185730";
+import { fmtMoney, statusBadge } from "../crud.js?v=20261129185730";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129185730";
+import { myTreasuries, readBalance } from "../money.js?v=20261129185730";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;

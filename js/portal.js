@@ -1,15 +1,15 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129185512";
-import { auth, authMod, fs } from "./firebase.js?v=20261129185512";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129185512";
-import { requireSession, logout } from "./session.js?v=20261129185512";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129185512";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129185512";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129185512";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129185512";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange } from "./ops.js?v=20261129185512";
-import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129185512";
-import { loadVisibility } from "./visibility.js?v=20261129185512";
+import "./update-check.js?v=20261129185730";
+import { auth, authMod, fs } from "./firebase.js?v=20261129185730";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129185730";
+import { requireSession, logout } from "./session.js?v=20261129185730";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129185730";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129185730";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129185730";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129185730";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange } from "./ops.js?v=20261129185730";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129185730";
+import { loadVisibility } from "./visibility.js?v=20261129185730";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);

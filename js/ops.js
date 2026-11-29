@@ -1,10 +1,10 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261129185512";
-import { t } from "./i18n.js?v=20261129185512";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129185512";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261129185512";
-import { can } from "./perms.js?v=20261129185512";
-import { today } from "./enroll.js?v=20261129185512";
+import { fs } from "./firebase.js?v=20261129185730";
+import { t } from "./i18n.js?v=20261129185730";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129185730";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261129185730";
+import { can } from "./perms.js?v=20261129185730";
+import { today } from "./enroll.js?v=20261129185730";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;
@@ -115,15 +115,16 @@ export async function groupSessions(box, group, onChange, { onLinkChange } = {})
         return `<tr><td class="text-muted">${esc(x.no || "")}</td><td class="text-nowrap"><bdi>${esc(x.date)}</bdi>${x.startTime ? `<div class="small text-muted">${esc(timeRange(x))}</div>` : ""}</td><td>${esc(x.topic || "-")}</td>
           <td class="small">${esc(x.instructorName || "-")}</td><td>${esc(x.hours ?? "-")}</td>
           <td class="text-nowrap">${linkBtn(effectiveLink(group, x.id)) || (anyLinkPerm() ? "" : "-")} ${linkEditBtn(x.id)}${sessionLink(group, x.id) ? ` <span class="badge text-bg-light" title="${t("link_this_session")}">${t("link_own")}</span>` : ""}</td>
-          <td>${v.length ? `<span class="fw-semibold">${came}</span> / ${v.length}` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</td>
+          <td>${v.length ? `<span class="fw-semibold">${came}</span> / ${v.length}` : x.date > today() ? `<span class="badge text-bg-light">${t("upcoming")}</span>` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</td>
           <td class="text-nowrap text-end">
-            ${canEdit ? `<button class="btn btn-sm btn-wide btn-success" data-att="${x.id}"><i class="bi bi-person-check"></i> ${t(v.length ? "edit_attendance" : "take_attendance")}</button>
+            ${canEdit && (v.length || x.date <= today()) ? `<button class="btn btn-sm btn-wide btn-success" data-att="${x.id}"><i class="bi bi-person-check"></i> ${t(v.length ? "edit_attendance" : "take_attendance")}</button>` : ""}
+            ${canEdit ? `
               <button class="btn btn-sm btn-outline-secondary" data-edit="${x.id}" title="${t("edit")}" aria-label="${t("edit")}"><i class="bi bi-pencil-square"></i></button>` : ""}
             ${canDel ? `<button class="btn btn-sm btn-outline-danger" data-del="${x.id}" title="${t("delete")}" aria-label="${t("delete")}"><i class="bi bi-trash3"></i></button>` : ""}
           </td></tr>`; }).join("")}</tbody></table></div>` : empty("no_sessions")}`;
   const find = (id) => list.find((x) => x.id === id);
   box.querySelector("#addSession")?.addEventListener("click", () => openSession(group, null, list, reload));
-  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261129185512").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
+  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261129185730").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
   box.querySelectorAll("[data-link-edit]").forEach((b) => b.addEventListener("click", () => openLinkEditor(group, find(b.dataset.linkEdit), onLinkChange || reload)));
   box.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => openAttendance(find(b.dataset.att), group, reload)));
   box.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openSession(group, find(b.dataset.edit), list, reload)));

@@ -1,4 +1,4 @@
-import { currentLang } from "./i18n.js?v=20261129131824";
+import { currentLang } from "./i18n.js?v=20261129141231";
 
 export const ACTIONS = ["view", "add", "edit", "delete"];
 
@@ -8,6 +8,7 @@ export const MODULES = [
   { key: "groups", ar: "المجموعات", en: "Groups" },
   { key: "sessions", ar: "المحاضرات والحضور", en: "Sessions & attendance" },
   { key: "content", ar: "المحتوى", en: "Content" },
+  { key: "links", ar: "لينكات الأونلاين", en: "Online links", actions: ["add", "edit", "delete"] },
   { key: "students", ar: "الطلاب", en: "Students" },
   { key: "evaluations", ar: "التقييمات", en: "Evaluations" },
   { key: "discipline", ar: "الانضباط", en: "Discipline" },

@@ -373,3 +373,8 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 @media (max-width: 991.98px) {
   .has-bottom-nav .update-bar, body:has(.bottom-nav) .update-bar { bottom: calc(var(--bottom-h) + .75rem + env(safe-area-inset-bottom)); }
 }
+
+/* زرار لينك الأونلاين */
+.btn-online { background: #E4ECF5; color: #1D4E89; border: 1px solid #C9D8EA; }
+.btn-online:hover, .btn-online:focus-visible { background: #1D4E89; border-color: #1D4E89; color: #fff; }
+.online-box { border-top: 1px dashed var(--line); padding-top: .6rem; }

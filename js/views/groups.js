@@ -1,9 +1,10 @@
-import { fs } from "../firebase.js?v=20261129131824";
-import { t } from "../i18n.js?v=20261129131824";
-import { esc, UserError } from "../util.js?v=20261129131824";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129131824";
-import { can, hasSpecial } from "../perms.js?v=20261129131824";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129131824";
+import { fs } from "../firebase.js?v=20261129141231";
+import { t } from "../i18n.js?v=20261129141231";
+import { esc, UserError } from "../util.js?v=20261129141231";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129141231";
+import { can, hasSpecial } from "../perms.js?v=20261129141231";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129141231";
+import { linkBtn, linkEditBtn } from "../ops.js?v=20261129141231";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
@@ -50,7 +51,6 @@ export const view = crudView({
       { name: "mode", label: "mode", type: "select", default: "offline", options: ["offline", "online"].map((m) => ({ value: m, label: t("mode_" + m) })) },
       { name: "capacity", label: "capacity", type: "number", min: 1, required: true },
       { name: "location", label: "location" },
-      { name: "link", label: "online_link", ltr: true },
       { name: "price", label: "group_price", type: "number", min: 0, disabled: lockPrice, hint: lockPrice ? "price_from_course" : "price_default_hint" },
       { name: "instructorIds", label: "instructors", type: "checks", col: "col-12", options: cache.instructors.map((i) => ({ value: i.id, label: `${i.code} — ${i.name}` })) }
     ];
@@ -95,7 +95,7 @@ export async function renderDetail(root, id) {
     <div class="row g-3">
       <div class="col-lg-6"><div class="card card-soft p-4 h-100">
         ${infoGrid([["start_date", `<span dir="ltr">${esc(g.startDate)}</span>`], ["end_date", `<span dir="ltr">${esc(g.endDate)}</span>`], ["schedule", esc(g.schedule)],
-          ["mode", t("mode_" + (g.mode || "offline"))], ["location", esc(g.location)], ["online_link", g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener" dir="ltr">${esc(g.link)}</a>` : ""],
+          ["mode", t("mode_" + (g.mode || "offline"))], ["location", esc(g.location)], ["online_link", `${linkBtn(g.link, { label: true })} ${linkEditBtn("")}`],
           ["group_price", fmtMoney(g.price)], ["seats", `${seats(g)} / ${esc(g.capacity)}`]])}
       </div></div>
       <div class="col-lg-6"><div class="card card-soft p-4 h-100">
@@ -107,12 +107,13 @@ export async function renderDetail(root, id) {
       <div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3">${t("group_evaluations")}</h2><div id="evBox"></div></div></div>
       <div class="col-12"><div class="card card-soft p-4" id="contentBox"></div></div>
     </div>`;
-  import("../enroll.js?v=20261129131824").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261129131824").then((m) => {
+  import("../enroll.js?v=20261129141231").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261129141231").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه
-    m.groupSessions(root.querySelector("#sesBox"), g, refreshEv);
+    m.groupSessions(root.querySelector("#sesBox"), g, refreshEv, { onLinkChange: () => renderDetail(root, id) });
+    root.querySelector('.info-grid [data-link-edit]')?.addEventListener("click", () => m.openLinkEditor(g, null, () => renderDetail(root, id)));
     refreshEv();
     m.contentSection(root.querySelector("#contentBox"), { courseId: g.courseId, courseName: g.courseName, group: g });
   });

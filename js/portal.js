@@ -1,14 +1,14 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129131824";
-import { auth, authMod, fs } from "./firebase.js?v=20261129131824";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129131824";
-import { requireSession, logout } from "./session.js?v=20261129131824";
-import { setSession, col, ref } from "./data.js?v=20261129131824";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129131824";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129131824";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129131824";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt } from "./ops.js?v=20261129131824";
-import { loadVisibility } from "./visibility.js?v=20261129131824";
+import "./update-check.js?v=20261129141231";
+import { auth, authMod, fs } from "./firebase.js?v=20261129141231";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129141231";
+import { requireSession, logout } from "./session.js?v=20261129141231";
+import { setSession, col, ref } from "./data.js?v=20261129141231";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129141231";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129141231";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129141231";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129141231";
+import { loadVisibility } from "./visibility.js?v=20261129141231";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -113,7 +113,7 @@ async function studentPortal() {
       return `<div class="enroll-card mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><bdi class="code-chip">${esc(e.groupCode)}</bdi> <span class="fw-semibold">${esc(e.courseName)}</span> ${statusBadge(e.status)}</div>
         ${g ? `<div class="mt-2">${infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`], ["mode", t("mode_" + (g.mode || "offline"))],
           g.mode === "online" ? null : ["location", esc(g.location)]])}
-          ${g.link && e.status === "active" ? `<a class="btn btn-brand btn-sm mt-2" href="${esc(g.link)}" target="_blank" rel="noopener"><i class="bi bi-camera-video"></i> ${t("join_online")}</a>` : ""}</div>` : ""}
+          ${e.status === "active" ? onlineBlock(g) : ""}</div>` : ""}
       </div>`; }).join("") : none("no_enrollments"), "bi-journal-bookmark"));
     if (v.attendance) {
       const st = attStats(SE, stu.id);
@@ -170,6 +170,7 @@ async function instructorPortal() {
     }));
   }
   if (v.attendance) await loadAttPolicy();
+  const now = new Date(), todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const byGroup = (gid) => sessions.filter((s) => s.groupId === gid).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
   const out = [];
   if (v.profile) out.push(card("profile", infoGrid([["code", `<span class="font-monospace">${esc(inst.code)}</span>`], ["specialty", esc(inst.specialty)], ["phone", `<span dir="ltr">${esc(inst.phone)}</span>`], ["email", `<span dir="ltr">${esc(inst.email || S.user.email)}</span>`], ["qualifications", esc(inst.qualifications)]]), "bi-person-badge"));
@@ -179,13 +180,13 @@ async function instructorPortal() {
       return `<div class="enroll-card">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2"><bdi class="code-chip">${esc(g.code)}</bdi> <span class="fw-semibold">${esc(g.courseName)}</span> ${statusBadge(g.status)}</div>
         ${v.schedule ? infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`], ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)]]) +
-          (g.link ? `<a class="btn btn-brand btn-sm mt-2" href="${esc(g.link)}" target="_blank" rel="noopener"><i class="bi bi-camera-video"></i> ${t("join_online")}</a>` : "") : ""}
+          onlineBlock(g) : ""}
         ${v.students ? `<h3 class="h6 fw-semibold mt-3 mb-2">${t("group_students")} <span class="text-muted small">(${roster.length})</span></h3>${roster.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
           <thead><tr><th>${t("code")}</th><th>${t("full_name")}</th>${v.attendance ? `<th>${t("attendance_rate")}</th>` : ""}</tr></thead>
           <tbody>${roster.map((s) => `<tr><td class="font-monospace small">${esc(s.code)}</td><td>${esc(s.name)}</td>${v.attendance ? `<td>${pctText(attStats(ses, s.id).pct)}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : none("no_group_students")}` : ""}
         ${v.attendance ? `<h3 class="h6 fw-semibold mt-3 mb-2">${t("sessions")}</h3>${ses.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
           <thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th><th>${t("attendance")}</th><th></th></tr></thead>
-          <tbody>${ses.map((x) => { const vals = Object.values(x.attendance || {}).map(normAtt); return `<tr><td class="text-muted">${esc(x.no || "")}</td><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td>${esc(x.topic || "-")}</td>
+          <tbody>${ses.map((x) => { const vals = Object.values(x.attendance || {}).map(normAtt); return `<tr><td class="text-muted">${esc(x.no || "")}</td><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td>${esc(x.topic || "-")} ${x.date >= todayStr ? linkBtn(effectiveLink(g, x.id)) : ""}</td>
             <td>${vals.length ? `${vals.filter((a) => a.s !== "absent").length} / ${vals.length}` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</td>
             <td class="text-end">${v.takeAttendance ? `<button class="btn btn-sm btn-wide btn-success" data-att="${x.id}" data-g="${g.id}"><i class="bi bi-person-check"></i> ${t(vals.length ? "edit_attendance" : "take_attendance")}</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : none("no_sessions")}` : ""}
       </div>`; }).join("") : none("no_current_groups"), "bi-collection"));

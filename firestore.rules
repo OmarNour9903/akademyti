@@ -260,15 +260,28 @@ service cloud.firestore {
             && resource.data.get('instructorIds', []).hasAny([myRef()])
             && changed().hasOnly(['attendance', 'studentIds', 'names', 'takenBy', 'takenAt', 'updatedAt']);
         }
+        // لينكات الأونلاين في المجموعة: link (لكل المحاضرات) و sessionLinks (لمحاضرة واحدة)
+        // صلاحية "لينكات الأونلاين": إضافة / تعديل / مسح
+        function linkOk() {
+          let oL = resource.data.get('link', '');
+          let nL = request.resource.data.get('link', '');
+          let oS = resource.data.get('sessionLinks', {});
+          let nS = request.resource.data.get('sessionLinks', {});
+          return (oL == nL || (oL == '' && can(t, 'links', 'add')) || (oL != '' && nL != '' && can(t, 'links', 'edit')) || (oL != '' && nL == '' && can(t, 'links', 'delete')))
+            && (oS == nS || (nS.size() > oS.size() && can(t, 'links', 'add')) || (nS.size() == oS.size() && can(t, 'links', 'edit')) || (nS.size() < oS.size() && can(t, 'links', 'delete')));
+        }
         // قايمة كورسات الطالب (بتفتح له المحتوى) بتتحدث مع الاشتراك والإلغاء والنقل
         function courseIdsOk() {
           return coll == 'students' && changed().hasOnly(['courseIds'])
             && (can(t, 'enrollments', 'add') || can(t, 'enrollments', 'edit') || hasSpecial(t, 'refund') || hasSpecial(t, 'transferStudent'));
         }
         allow read: if generic() && (can(t, coll, 'view') || portalRead());
-        allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll);
+        allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll)
+          && (coll != 'groups' || request.resource.data.get('link', '') == '' || can(t, 'links', 'add'));
         allow update: if generic()
-          && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll)) || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll)
+          && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll) && (coll != 'groups' || linkOk()))
+            || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll)
+            || (coll == 'groups' && changed().hasOnly(['link', 'sessionLinks']) && linkOk())
             || instructorAttendance() || courseIdsOk());
         allow delete: if generic() && isTenantAdmin(t);
       }

@@ -1,10 +1,10 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261129131824";
-import { t } from "./i18n.js?v=20261129131824";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129131824";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261129131824";
-import { can } from "./perms.js?v=20261129131824";
-import { today } from "./enroll.js?v=20261129131824";
+import { fs } from "./firebase.js?v=20261129141231";
+import { t } from "./i18n.js?v=20261129141231";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129141231";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261129141231";
+import { can } from "./perms.js?v=20261129141231";
+import { today } from "./enroll.js?v=20261129141231";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;
@@ -80,22 +80,23 @@ export function gradeLabel(n) {
 export const gradeText = (n) => (n == null || n === "" ? "-" : `${r1(Number(n))}/10 <span class="text-muted small">${gradeLabel(n)}</span>`);
 
 // ===== محاضرات المجموعة =====
-export async function groupSessions(box, group, onChange) {
+export async function groupSessions(box, group, onChange, { onLinkChange } = {}) {
   const S = session();
   if (!can(S, "sessions", "view")) { box.innerHTML = noPerm(); return; }
   const list = await groupSessionsList(group.id);
   const canAdd = can(S, "sessions", "add"), canEdit = can(S, "sessions", "edit"), canDel = can(S, "sessions", "delete");
-  const reload = () => { groupSessions(box, group, onChange); if (onChange) onChange(); };
+  const reload = () => { groupSessions(box, group, onChange, { onLinkChange }); if (onChange) onChange(); };
   box.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="h6 fw-bold mb-0">${t("sessions")}</h2>
       <span class="text-muted small">${list.length} ${t("session_unit")}</span>
       ${canAdd ? `<button class="btn btn-sm btn-brand ms-auto" id="addSession"><i class="bi bi-plus-lg"></i> ${t("add_session")}</button>` : ""}</div>
     ${list.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
-      <thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th><th>${t("instructor")}</th><th>${t("hours")}</th><th>${t("attendance")}</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th><th>${t("instructor")}</th><th>${t("hours")}</th><th>${t("online")}</th><th>${t("attendance")}</th><th></th></tr></thead>
       <tbody>${list.map((x) => {
         const v = Object.values(x.attendance || {});
         const came = v.filter(attended).length;
         return `<tr><td class="text-muted">${esc(x.no || "")}</td><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td>${esc(x.topic || "-")}</td>
           <td class="small">${esc(x.instructorName || "-")}</td><td>${esc(x.hours ?? "-")}</td>
+          <td class="text-nowrap">${linkBtn(effectiveLink(group, x.id)) || (anyLinkPerm() ? "" : "-")} ${linkEditBtn(x.id)}${sessionLink(group, x.id) ? ` <span class="badge text-bg-light" title="${t("link_this_session")}">${t("link_own")}</span>` : ""}</td>
           <td>${v.length ? `<span class="fw-semibold">${came}</span> / ${v.length}` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</td>
           <td class="text-nowrap text-end">
             ${canEdit ? `<button class="btn btn-sm btn-wide btn-success" data-att="${x.id}"><i class="bi bi-person-check"></i> ${t(v.length ? "edit_attendance" : "take_attendance")}</button>
@@ -104,6 +105,7 @@ export async function groupSessions(box, group, onChange) {
           </td></tr>`; }).join("")}</tbody></table></div>` : empty("no_sessions")}`;
   const find = (id) => list.find((x) => x.id === id);
   box.querySelector("#addSession")?.addEventListener("click", () => openSession(group, null, list, reload));
+  box.querySelectorAll("[data-link-edit]").forEach((b) => b.addEventListener("click", () => openLinkEditor(group, find(b.dataset.linkEdit), onLinkChange || reload)));
   box.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => openAttendance(find(b.dataset.att), group, reload)));
   box.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openSession(group, find(b.dataset.edit), list, reload)));
   box.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
@@ -492,4 +494,68 @@ export async function instructorSessions(box, instId) {
       <td>${esc(x.topic || "-")}</td><td>${esc(x.hours ?? "-")}</td>
       <td>${v.length ? `${v.filter(attended).length} / ${v.length}` : "-"}</td></tr>`; }).join("")}</tbody></table></div>` : empty("no_sessions");
   return list;
+}
+
+// ===== لينكات الأونلاين =====
+// لينك لكل محاضرات المجموعة (group.link)، أو لينك لمحاضرة واحدة (group.sessionLinks[sessionId])
+// المحاضرة اللي ليها لينك خاص بيها بتفتح بيه، وغير كده بتفتح بلينك المجموعة
+export const canLink = (a) => can(session(), "links", a);
+export const anyLinkPerm = () => ["add", "edit", "delete"].some(canLink);
+export const sessionLink = (group, sid) => (((group.sessionLinks || {})[sid]) || {}).link || "";
+export const effectiveLink = (group, sid) => sessionLink(group, sid) || group.link || "";
+export const linkBtn = (url, { label = false } = {}) => (url
+  ? `<a class="btn btn-sm btn-online ${label ? "btn-wide" : ""}" href="${esc(url)}" target="_blank" rel="noopener" title="${t("open_online")}" aria-label="${t("open_online")}"><i class="bi bi-camera-video-fill"></i>${label ? ` ${t("join_online")}` : ""}</a>`
+  : "");
+export const linkEditBtn = (sid = "") => (anyLinkPerm() ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-link-edit="${esc(sid)}" title="${t("manage_link")}" aria-label="${t("manage_link")}"><i class="bi bi-link-45deg"></i></button>` : "");
+
+// لينكات المحاضرات الجاية (من النهارده) للبوابات
+export function upcomingLinks(group) {
+  const now = today();
+  return Object.values(group.sessionLinks || {}).filter((x) => x.link && (x.date || "") >= now).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+}
+export function onlineBlock(group) {
+  const up = upcomingLinks(group);
+  if (!group.link && !up.length) return "";
+  return `<div class="online-box mt-2">
+    ${group.link ? `<div class="d-flex flex-wrap align-items-center gap-2">${linkBtn(group.link, { label: true })}<span class="small text-muted">${t("link_all_sessions")}</span></div>` : ""}
+    ${up.length ? `<ul class="list-unstyled small mb-0 ${group.link ? "mt-2" : ""}">${up.map((x) => `<li class="d-flex align-items-center gap-2 py-1">${linkBtn(x.link)}<span>${t("session")} ${esc(x.no || "")} — <bdi>${esc(x.date)}</bdi>${x.topic ? ` — ${esc(x.topic)}` : ""}</span></li>`).join("")}</ul>` : ""}
+  </div>`;
+}
+
+// تعديل اللينك: sess لو موجودة يقدر يختار "المحاضرة دي بس" أو "كل المحاضرات"
+export function openLinkEditor(group, sess, done) {
+  const cur = { all: group.link || "", one: sess ? sessionLink(group, sess.id) : "" };
+  const startScope = sess ? "one" : "all";
+  const html = `${sess ? `<p class="small text-muted mb-2">${esc(group.code)} — ${t("session")} ${esc(sess.no || "")} — <bdi>${esc(sess.date)}</bdi></p>` : `<p class="small text-muted mb-2">${esc(group.code)} — ${esc(group.courseName)}</p>`}
+    ${sess ? `<div class="mb-3"><div class="form-label">${t("link_scope")}</div>
+      <div class="form-check"><input class="form-check-input" type="radio" name="scope" id="scOne" value="one" checked><label class="form-check-label" for="scOne">${t("link_this_session")}</label></div>
+      <div class="form-check"><input class="form-check-input" type="radio" name="scope" id="scAll" value="all"><label class="form-check-label" for="scAll">${t("link_all_sessions")}</label></div></div>` : ""}
+    <label class="form-label" for="linkUrl">${t("link")}</label>
+    <input id="linkUrl" name="url" type="url" dir="ltr" class="form-control" placeholder="https://" value="${esc(cur[startScope])}">
+    <div class="form-text">${t("link_hint")}</div>
+    ${sess ? `<p class="small mt-2 mb-0" id="linkNote"></p>` : ""}`;
+  const body = openModal(t("manage_link"), html, async (form) => {
+    const scope = form.scope ? form.scope.value : "all";
+    const url = form.url.value.trim(), old = cur[scope];
+    if (url && !/^https?:\/\//i.test(url)) throw new UserError("err_url");
+    if (url === old) return;
+    const need = !url ? "delete" : old ? "edit" : "add";
+    if (!canLink(need)) throw new UserError("no_permission");
+    const upd = {};
+    if (scope === "all") upd.link = url;
+    else upd[`sessionLinks.${sess.id}`] = url ? { link: url, date: sess.date || "", no: sess.no || "", topic: sess.topic || "" } : fs.deleteField();
+    await fs.updateDoc(ref("groups", group.id), upd);
+    await audit("update", "groups", group.id, `${group.code} — ${t("manage_link")}${scope === "one" ? ` (${t("session")} ${sess.no || ""})` : ""}`, { link: old }, { link: url, scope });
+    toast(t("saved"));
+    done();
+  }, { size: "md" });
+  if (sess) {
+    const sync = () => {
+      const sc = body.querySelector('input[name="scope"]:checked').value;
+      body.querySelector("#linkUrl").value = cur[sc];
+      body.querySelector("#linkNote").textContent = sc === "all" && cur.one ? t("link_override_note") : "";
+    };
+    body.querySelectorAll('input[name="scope"]').forEach((r) => r.addEventListener("change", sync));
+    sync();
+  }
 }

@@ -531,7 +531,16 @@ const dict = {
     password_changed: "كلمة المرور اتغيرت.",
     blocked_enroll: "الطالب مفصول وممنوع من التسجيل في كورسات جديدة لحد",
     blocked_attend: "ممنوع من الحضور لحد",
-    evaluations: "التقييمات"
+    evaluations: "التقييمات",
+    online: "أونلاين",
+    open_online: "افتح لينك المحاضرة",
+    manage_link: "لينك الأونلاين",
+    link_scope: "اللينك ده لـ",
+    link_this_session: "المحاضرة دي بس",
+    link_all_sessions: "كل محاضرات المجموعة",
+    link_hint: "سيب الخانة فاضية واحفظ عشان تمسح اللينك.",
+    link_override_note: "المحاضرة دي ليها لينك خاص بيها، وهيفضل هو اللي يفتح ليها.",
+    link_own: "لينك خاص"
   },
   en: {
     brand: "Akademyti",
@@ -1065,7 +1074,16 @@ const dict = {
     password_changed: "Password changed.",
     blocked_enroll: "This student is suspended and can't enroll in new courses until",
     blocked_attend: "Not allowed to attend until",
-    evaluations: "Evaluations"
+    evaluations: "Evaluations",
+    online: "Online",
+    open_online: "Open session link",
+    manage_link: "Online link",
+    link_scope: "This link is for",
+    link_this_session: "This session only",
+    link_all_sessions: "All sessions of the group",
+    link_hint: "Leave it empty and save to remove the link.",
+    link_override_note: "This session has its own link, which it will keep using.",
+    link_own: "Own link"
   }
 };
 

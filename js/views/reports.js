@@ -1,11 +1,11 @@
 // التقارير المالية: الأكاديمية لفترة، الكورسات والمجموعات، كشف حساب طالب
-import { fs } from "../firebase.js?v=20261129141711";
-import { t } from "../i18n.js?v=20261129141711";
-import { esc } from "../util.js?v=20261129141711";
-import { col, session } from "../data.js?v=20261129141711";
-import { fmtMoney, statusBadge } from "../crud.js?v=20261129141711";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129141711";
-import { myTreasuries, readBalance } from "../money.js?v=20261129141711";
+import { fs } from "../firebase.js?v=20261129141917";
+import { t } from "../i18n.js?v=20261129141917";
+import { esc } from "../util.js?v=20261129141917";
+import { col, session } from "../data.js?v=20261129141917";
+import { fmtMoney, statusBadge } from "../crud.js?v=20261129141917";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129141917";
+import { myTreasuries, readBalance } from "../money.js?v=20261129141917";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;
@@ -140,23 +140,26 @@ function statement(box) {
     const ids = new Set(ens.map((e) => e.id));
     const lines = [];
     ens.forEach((e) => {
-      const d = e.createdAt && e.createdAt.toDate ? isoOf(e.createdAt.toDate()) : "";
-      lines.push({ date: d, desc: `${t("st_charge")} — ${e.courseName} (${e.groupCode})`, debit: e.originalPrice || 0 });
-      if (e.discount) lines.push({ date: d, desc: `${t("discount")} — ${e.discountReason || ""}`, credit: e.discount });
+      // تاريخ الاشتراك = أقدم من تاريخ إنشائه وأول دفعة عليه
+      const firstPay = data.payments.filter((p) => p.enrollmentId === e.id).map((p) => p.date).sort()[0] || "";
+      const created = e.createdAt && e.createdAt.toDate ? isoOf(e.createdAt.toDate()) : "";
+      const d = [created, firstPay].filter(Boolean).sort()[0] || "";
+      lines.push({ ord: 0, date: d, desc: `${t("st_charge")} — ${e.courseName} (${e.groupCode})`, debit: e.originalPrice || 0 });
+      if (e.discount) lines.push({ ord: 1, date: d, desc: `${t("discount")} — ${e.discountReason || ""}`, credit: e.discount });
       if (e.status === "cancelled") {
-        const rest = r2((e.finalPrice || 0) - (e.paid || 0));
-        if (rest > 0) lines.push({ date: e.cancelledAt && e.cancelledAt.toDate ? isoOf(e.cancelledAt.toDate()) : "", desc: `${t("st_cancel")} — ${e.cancelReason || ""}`, credit: rest });
+        const rest = r2((e.finalPrice || 0) - (e.paid || 0) + (e.refunded || 0));
+        if (rest > 0) lines.push({ ord: 9, date: e.cancelledAt && e.cancelledAt.toDate ? isoOf(e.cancelledAt.toDate()) : "", desc: `${t("st_cancel")} — ${e.cancelReason || ""}`, credit: rest });
       }
     });
     data.payments.filter((p) => ids.has(p.enrollmentId)).forEach((p) => {
-      lines.push({ date: p.date, desc: `${t("payment")} ${p.code} — ${t("installment")} #${p.installmentNo}`, credit: p.amount });
-      if (p.reversedBy) { const rv = data.txs.find((x) => x.id === p.reversedBy); lines.push({ date: rv ? rv.date : p.date, desc: `${t("reversed")} ${p.code}${rv ? ` — ${rv.reason}` : ""}`, debit: p.amount }); }
+      lines.push({ ord: 2, date: p.date, desc: `${t("payment")} ${p.code} — ${t("installment")} #${p.installmentNo}`, credit: p.amount });
+      if (p.reversedBy) { const rv = data.txs.find((x) => x.id === p.reversedBy); lines.push({ ord: 3, date: rv ? rv.date : p.date, desc: `${t("reversed")} ${p.code}${rv ? ` — ${rv.reason}` : ""}`, debit: p.amount }); }
     });
     data.txs.filter((x) => x.type === "refund" && ids.has(x.enrollmentId)).forEach((x) => {
-      lines.push({ date: x.date, desc: `${t("refunded")} ${x.code || ""} — ${x.reason || ""}`, debit: x.amount });
-      if (x.reversedBy) lines.push({ date: x.date, desc: `${t("reversed")} ${x.code || ""}`, credit: x.amount });
+      lines.push({ ord: 4, date: x.date, desc: `${t("refunded")} ${x.code || ""} — ${x.reason || ""}`, debit: x.amount });
+      if (x.reversedBy) lines.push({ ord: 5, date: x.date, desc: `${t("reversed")} ${x.code || ""}`, credit: x.amount });
     });
-    lines.sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+    lines.sort((a, b) => (a.date || "").localeCompare(b.date || "") || (a.ord || 0) - (b.ord || 0));
     let bal = 0;
     const tot = ens.reduce((a, e) => { const x = enrollmentTotals(e); a.total += x.total; a.paid += x.paid; a.rem += x.remaining; return a; }, { total: 0, paid: 0, rem: 0 });
     out.innerHTML = `<div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3">${t("rep_statement")} — ${esc(students[stuSel])}</h2>

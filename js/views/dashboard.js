@@ -1,11 +1,11 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs } from "../firebase.js?v=20261129155315";
-import { t } from "../i18n.js?v=20261129155315";
-import { esc } from "../util.js?v=20261129155315";
-import { col, session } from "../data.js?v=20261129155315";
-import { can, MODULES, label } from "../perms.js?v=20261129155315";
-import { fmtMoney } from "../crud.js?v=20261129155315";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129155315";
+import { fs } from "../firebase.js?v=20261129160052";
+import { t } from "../i18n.js?v=20261129160052";
+import { esc } from "../util.js?v=20261129160052";
+import { col, session } from "../data.js?v=20261129160052";
+import { can, MODULES, label } from "../perms.js?v=20261129160052";
+import { fmtMoney } from "../crud.js?v=20261129160052";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129160052";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -29,6 +29,7 @@ export async function render(root) {
   if (P.enr) cards.push(stat("bi-person-check-fill", "c2", "current_trainees", "sCurrent"));
   if (P.courses) cards.push(stat("bi-journal-check", "c3", "available_courses", "sCourses", "#courses"));
   if (P.enr) cards.push(stat("bi-exclamation-triangle-fill", "c4", "overdue_card", "sOverdue", "#finance"));
+  if (can(S, "payments", "view")) cards.push(stat("bi-phone-fill", "c3", "pending_pay_requests", "sReq", "#finance/requests"));
   const money = P.reports ? [stat("bi-arrow-down-circle-fill", "c2", "month_income", "mIn", "#reports"), stat("bi-arrow-up-circle-fill", "c4", "month_expenses", "mOut", "#reports"), stat("bi-graph-up", "c1", "month_net", "mNet", "#reports")] : [];
   const panels = [];
   if (P.sessions) panels.push(panel("today_sessions", "pToday"));
@@ -42,6 +43,7 @@ export async function render(root) {
   root.querySelectorAll("[data-href]").forEach((c) => c.addEventListener("click", () => { location.hash = c.dataset.href; }));
   const set = (id, v) => { const el = root.querySelector("#" + id); if (el) el.innerHTML = v; };
 
+  if (can(S, "payments", "view")) count(fs.query(col("paymentRequests"), fs.where("status", "==", "pending"))).then((n) => set("sReq", n ? `<span class="text-danger">${n}</span>` : n));
   if (P.students) count(fs.query(col("students"), fs.where("deleted", "==", false))).then((n) => set("sTotal", n));
   if (P.courses) count(fs.query(col("courses"), fs.where("status", "==", "available"), fs.where("deleted", "==", false))).then((n) => set("sCourses", n));
   if (P.enr) fs.getDocs(fs.query(col("enrollments"), fs.where("status", "==", "active"))).then((snap) => {

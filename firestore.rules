@@ -218,6 +218,29 @@ service cloud.firestore {
         allow delete: if false;
       }
 
+      // ===== الدفع أونلاين: الطالب بيبعت طلب بصورة التحويل، والأكاديمية بتراجع =====
+      match /paymentRequests/{id} {
+        allow read: if can(t, 'payments', 'view') || (isStudent() && resource.data.studentId == myRef());
+        allow create: if isStudent() && pv('student', 'finance', true)
+          && request.resource.data.studentId == myRef()
+          && request.resource.data.status == 'pending'
+          && request.resource.data.amount > 0
+          && get(tPath('enrollments', request.resource.data.enrollmentId)).data.studentId == myRef()
+          && getAfter(tPath('paymentProofs', request.resource.data.proofId)).data.studentId == myRef();
+        // الموافقة لازم تكون مع دفعة جديدة مربوطة بالطلب، والرفض بسبب
+        allow update: if can(t, 'payments', 'add') && resource.data.status == 'pending'
+          && changed().hasOnly(['status', 'paymentId', 'rejectReason', 'reviewedBy', 'reviewedByUid', 'reviewedAt'])
+          && ((request.resource.data.status == 'approved' && getAfter(tPath('payments', request.resource.data.paymentId)).data.requestId == id)
+            || (request.resource.data.status == 'rejected' && request.resource.data.rejectReason.size() > 0));
+        allow delete: if false;
+      }
+      match /paymentProofs/{id} {
+        allow read: if can(t, 'payments', 'view') || (isStudent() && resource.data.studentId == myRef());
+        allow create: if isStudent() && request.resource.data.studentId == myRef()
+          && request.resource.data.image is string && request.resource.data.image.size() < 900000;
+        allow update, delete: if false;
+      }
+
       // تغيير السعر محتاج صلاحية "تعديل الأسعار"
       function priceChangeOk(coll) {
         return !(coll in ['courses', 'groups']) || request.resource.data.get('price', null) == resource.data.get('price', null) || hasSpecial(t, 'changePrice');
@@ -241,7 +264,7 @@ service cloud.firestore {
 
       // باقي الأجزاء حسب الصلاحيات. المسح = سلة ومحتاج "يمسح"، والمسح النهائي للمدير بس
       match /{coll}/{id} {
-        function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories']); }
+        function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs']); }
         // الطالب والمحاضر: بياناتهم بس، وفي حدود إعدادات الظهور
         function portalRead() {
           return (coll == 'students' && isStudent() && id == myRef())

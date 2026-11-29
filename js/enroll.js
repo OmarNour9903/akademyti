@@ -1,11 +1,11 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261129155315";
-import { t, currentLang } from "./i18n.js?v=20261129155315";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129155315";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129155315";
-import { can, hasSpecial } from "./perms.js?v=20261129155315";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261129155315";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129155315";
+import { db, fs } from "./firebase.js?v=20261129160052";
+import { t, currentLang } from "./i18n.js?v=20261129160052";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129160052";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129160052";
+import { can, hasSpecial } from "./perms.js?v=20261129160052";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261129160052";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129160052";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -183,7 +183,7 @@ export function installmentsTable(e, { selectable = false } = {}) {
 }
 
 // ===== تسجيل دفعة =====
-export async function openPayment(e, done) {
+export async function openPayment(e, done, preset = {}) {
   const S = session();
   let treasuries = await myTreasuries("deposit");
   if (S.role === "admin" && await migrateLegacy(treasuries)) treasuries = await myTreasuries("deposit");
@@ -194,11 +194,11 @@ export async function openPayment(e, done) {
     <h6 class="fw-bold">${t("choose_installment")}</h6>
     ${installmentsTable(e, { selectable: true })}
     <div class="row g-3 mt-1">
-      <div class="col-md-4"><label class="form-label">${t("amount")} <span class="text-danger">*</span></label><input name="amount" type="number" min="0.01" step="any" class="form-control" required></div>
-      <div class="col-md-4"><label class="form-label">${t("pay_method")}</label><select name="method" class="form-select">${methods.map((m) => `<option value="${m}">${t("m_" + m)}</option>`).join("")}</select></div>
-      <div class="col-md-4"><label class="form-label">${t("treasury")}</label><select name="treasuryId" class="form-select" required>${treasuries.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join("")}</select></div>
+      <div class="col-md-4"><label class="form-label">${t("amount")} <span class="text-danger">*</span></label><input name="amount" type="number" min="0.01" step="any" class="form-control" required value="${esc(preset.amount ?? "")}"></div>
+      <div class="col-md-4"><label class="form-label">${t("pay_method")}</label><select name="method" class="form-select">${methods.map((m) => `<option value="${m}" ${preset.method === m ? "selected" : ""}>${t("m_" + m)}</option>`).join("")}</select></div>
+      <div class="col-md-4"><label class="form-label">${t("treasury")}</label><select name="treasuryId" class="form-select" required>${treasuries.map((x) => `<option value="${x.id}" ${preset.treasuryId === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
       <div class="col-md-4"><label class="form-label">${t("pay_date")}</label><input name="date" type="date" class="form-control" value="${today()}" required></div>
-      <div class="col-md-8"><label class="form-label">${t("notes")}</label><input name="notes" class="form-control"></div>
+      <div class="col-md-8"><label class="form-label">${t("notes")}</label><input name="notes" class="form-control" value="${esc(preset.notes || "")}"></div>
     </div>`;
   const body = openModal(t("record_payment"), html, async (form) => {
     const sel = form.querySelector("input[name=instNo]:checked");
@@ -227,9 +227,11 @@ export async function openPayment(e, done) {
         enrollmentId: e.id, installmentNo: instNo, studentId: cur.studentId, studentCode: cur.studentCode, studentName: cur.studentName,
         groupId: cur.groupId, groupCode: cur.groupCode, courseId: cur.courseId, courseName: cur.courseName,
         treasuryId: treasury.id, treasuryName: treasury.name, receivedBy: S.profile.name || "", receivedByUid: S.user.uid,
-        remainingAfter: round2(cur.finalPrice - paid), createdAt: fs.serverTimestamp()
+        remainingAfter: round2(cur.finalPrice - paid), createdAt: fs.serverTimestamp(), ...(preset.requestId ? { requestId: preset.requestId } : {})
       };
       tx.set(pRef, receipt);
+      // طلب دفع أونلاين اتراجع: بيتقفل مع الدفعة في نفس العملية
+      if (preset.requestId) tx.update(ref("paymentRequests", preset.requestId), { status: "approved", paymentId: pRef.id, reviewedBy: S.profile.name || "", reviewedByUid: S.user.uid, reviewedAt: fs.serverTimestamp() });
       tx.update(eRef, { paid, installments: insts, lastPaymentId: pRef.id, updatedAt: fs.serverTimestamp() });
       tx.update(balRef(treasury.id), { balance: fs.increment(amount), lastTxId: pRef.id, lastTxColl: "payments" });
     });

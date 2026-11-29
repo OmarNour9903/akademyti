@@ -1,14 +1,15 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129155315";
-import { auth, authMod, fs } from "./firebase.js?v=20261129155315";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129155315";
-import { requireSession, logout } from "./session.js?v=20261129155315";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129155315";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129155315";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129155315";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129155315";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129155315";
-import { loadVisibility } from "./visibility.js?v=20261129155315";
+import "./update-check.js?v=20261129160052";
+import { auth, authMod, fs } from "./firebase.js?v=20261129160052";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129160052";
+import { requireSession, logout } from "./session.js?v=20261129160052";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129160052";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129160052";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129160052";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129160052";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129160052";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129160052";
+import { loadVisibility } from "./visibility.js?v=20261129160052";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -57,13 +58,15 @@ const courseTab = {};
 async function studentPortal() {
   const v = V.student, sid = S.profile.refId;
   const q = (c, ...w) => fs.getDocs(fs.query(col(c), ...w));
-  const [stuSnap, enrolls, discs, pays, sessions, evals] = await Promise.all([
+  const [stuSnap, enrolls, discs, pays, sessions, evals, payReqs, payMethods] = await Promise.all([
     safe(fs.getDoc(ref("students", sid)), null),
     safe(q("enrollments", fs.where("studentId", "==", sid)).then(rows)),
     safe(q("discipline", fs.where("studentId", "==", sid)).then(rows)),
     v.finance ? safe(q("payments", fs.where("studentId", "==", sid)).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() })))) : [],
     v.attendance ? safe(q("sessions", fs.where("studentIds", "array-contains", sid)).then(rows)) : [],
-    v.evaluations ? safe(q("evaluations", fs.where("studentId", "==", sid)).then(rows)) : []
+    v.evaluations ? safe(q("evaluations", fs.where("studentId", "==", sid)).then(rows)) : [],
+    v.finance ? safe(q("paymentRequests", fs.where("studentId", "==", sid)).then((s) => s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0)))) : [],
+    v.finance ? loadPayMethods() : []
   ]);
   const stu = stuSnap && stuSnap.exists() ? { id: stuSnap.id, ...stuSnap.data() } : { id: sid, name: S.profile.name, code: "" };
   // الطالب غيّر إيميل الدخول وأكده: نحدّث ملفه وحسابه، ويتسجل في سجل النشاط
@@ -104,7 +107,7 @@ async function studentPortal() {
   // النشط الأول، وبعده الباقي بالأحدث
   const order = { active: 0 };
   enrolls.sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0));
-  SD = { v, stu, enrolls, discs, pays, sessions, evals, groups, content, susp, blocked };
+  SD = { v, stu, enrolls, discs, pays, sessions, evals, groups, content, susp, blocked, payReqs, payMethods };
   window.onhashchange = routeStudent;
   routeStudent();
 }
@@ -149,6 +152,7 @@ function homeView() {
         ${v.finance ? `<div><span>${t("left")}</span><b class="${money.remaining > 0 ? "text-danger" : "text-success"}">${fmtMoney(money.remaining)}</b></div>` : ""}
         ${v.finance && next ? `<div><span>${t(next.dueDate < todayISO() ? "overdue_installment" : "next_installment")}</span><b class="${next.dueDate < todayISO() ? "text-danger" : ""}"><bdi>${esc(next.dueDate)}</bdi></b></div>` : ""}
       </div>` : `<p class="small text-muted mb-0">${t(e.status === "cancelled" ? "portal_cancelled" : "st_" + e.status)}</p>`}
+      ${SD.payReqs.some((r) => r.enrollmentId === e.id && r.status === "pending") ? `<div class="mb-2">${reqBadge("pending")}</div>` : ""}
       <span class="ct-go">${t("open_course")} <i class="bi bi-chevron-left"></i></span>
     </a></div>`;
   };
@@ -174,8 +178,11 @@ function homeView() {
 
 // ===== صفحة الكورس =====
 function courseView(eid) {
-  const { v, stu, sessions, evals, pays, content, discs, groups, blocked } = SD;
+  const { v, stu, sessions, evals, pays, content, discs, groups, blocked, payReqs, payMethods } = SD;
   const e = SD.enrolls.find((x) => x.id === eid);
+  const canPayOnline = v.finance && e.status === "active" && enrollmentTotals(e).remaining > 0 && payMethods.some((m) => m.type !== "cash");
+  const payBtn = canPayOnline ? `<button type="button" class="btn btn-brand pay-online-btn" data-pay-online><i class="bi bi-phone"></i> ${t("pay_online")}</button>` : "";
+  const myReqs = payReqs.filter((r) => r.enrollmentId === e.id);
   const g = groups[e.groupId] || {};
   const { st, money, next } = summaryOf(e);
   const SE = sessions.filter((s) => s.courseId === e.courseId).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
@@ -201,7 +208,8 @@ function courseView(eid) {
       </div>
       ${e.status === "active" && v.schedule ? `${infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`],
         ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)], ["instructors", esc((g.instructorNames || []).join("، "))]])}${onlineBlock(g)}` : ""}
-      ${e.status === "cancelled" ? `<p class="text-muted mb-0">${t("portal_cancelled")}</p>` : ""}`;
+      ${e.status === "cancelled" ? `<p class="text-muted mb-0">${t("portal_cancelled")}</p>` : ""}
+      ${payBtn ? `<div class="mt-3">${payBtn}</div>` : ""}`;
   } else if (cur === "attendance") {
     body = SE.length ? `<div class="att-summary mb-3">${["present", "late", "early", "absent"].map((a) => `<span>${attBadge(a)} <b>${st[a]}</b></span>`).join("")}${st.excused ? `<span>${t("of_them_excused")}: <b>${st.excused}</b></span>` : ""}<span>${t("attendance_rate")}: <b>${pctText(st.pct)}</b></span></div>
       <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th><th>${t("status")}</th></tr></thead>
@@ -213,7 +221,7 @@ function courseView(eid) {
     const PY = pays.filter((p) => p.enrollmentId === e.id).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
     body = (e.status === "cancelled"
       ? `<p class="mb-3">${t("portal_cancelled_fin")} ${t("collected")}: <b>${fmtMoney(money.paid)}</b>${e.refunded ? ` · ${t("refunded")}: <b>${fmtMoney(e.refunded)}</b>` : ""}</p>`
-      : installmentsTable(e)) +
+      : `${payBtn ? `<div class="mb-3">${payBtn}</div>` : ""}${installmentsTable(e)}`) + studentRequestsHtml(myReqs) +
       (PY.length ? `<h3 class="h6 fw-semibold mt-4 mb-2">${t("payments_history")}</h3><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("code")}</th><th>${t("pay_date")}</th><th>${t("installment")}</th><th>${t("amount")}</th></tr></thead>
         <tbody>${PY.map((p) => `<tr><td class="font-monospace small">${esc(p.code)}</td><td dir="ltr" class="text-end">${esc(p.date)}</td><td>#${esc(p.installmentNo)}</td>
           <td class="fw-semibold"><span class="${p.reversedBy ? "text-decoration-line-through text-muted" : "text-success"}">${fmtMoney(p.amount)}</span>${p.reversedBy ? ` <span class="badge text-bg-light">${t("reversed")}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "");
@@ -235,6 +243,7 @@ function courseView(eid) {
     </div>
     <div class="card card-soft p-4">${body}</div>`;
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { courseTab[eid] = b.dataset.tab; courseView(eid); }));
+  root.querySelectorAll("[data-pay-online]").forEach((b) => b.addEventListener("click", () => openPayOnline(e, stu, payMethods, () => { courseTab[eid] = "my_finance"; start(); })));
 }
 const r2 = (n) => Math.round(n * 100) / 100;
 const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };

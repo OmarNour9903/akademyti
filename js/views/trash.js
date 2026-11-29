@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261129193537";
-import { t } from "../i18n.js?v=20261129193537";
-import { esc, toast, confirmBox } from "../util.js?v=20261129193537";
-import { col, ref, userRef, restore, purge } from "../data.js?v=20261129193537";
+import { db, fs } from "../firebase.js?v=20261129201111";
+import { t } from "../i18n.js?v=20261129201111";
+import { esc, toast, confirmBox } from "../util.js?v=20261129201111";
+import { col, ref, userRef, restore, purge } from "../data.js?v=20261129201111";
 
 // الأجزاء اللي بتدخل السلة (هتزيد مع كل مرحلة)
 const SOURCES = [
@@ -32,8 +32,8 @@ export async function render(root) {
   body.innerHTML = items.map((it, i) => `<tr>
     <td>${t(it.src)}</td><td class="fw-semibold">${esc(it.title)}</td><td class="small">${esc(it.data.deletedBy || "-")}</td>
     <td class="text-end text-nowrap">
-      <button class="btn btn-sm btn-outline-success" data-restore="${i}"><i class="bi bi-arrow-counterclockwise"></i> ${t("restore")}</button>
-      <button class="btn btn-sm btn-outline-danger" data-purge="${i}"><i class="bi bi-x-octagon"></i> ${t("purge")}</button>
+      <button class="btn btn-sm btn-outline-success btn-wide" data-restore="${i}"><i class="bi bi-arrow-counterclockwise"></i> ${t("restore")}</button>
+      <button class="btn btn-sm btn-outline-danger btn-wide" data-purge="${i}"><i class="bi bi-x-octagon"></i> ${t("purge")}</button>
     </td></tr>`).join("");
   body.querySelectorAll("[data-restore]").forEach((b) => b.addEventListener("click", async () => {
     const it = items[b.dataset.restore];

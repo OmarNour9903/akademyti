@@ -1,12 +1,12 @@
 // الدفع أونلاين: طرق الدفع (المدير بيحددها)، طلب دفع من الطالب بصورة التحويل، ومراجعة الأكاديمية
-import { db, fs } from "./firebase.js?v=20261129193537";
-import { t } from "./i18n.js?v=20261129193537";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129193537";
-import { col, ref, audit, session } from "./data.js?v=20261129193537";
-import { can } from "./perms.js?v=20261129193537";
-import { fmtMoney } from "./crud.js?v=20261129193537";
-import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261129193537";
-import { notifyStudent } from "./notify.js?v=20261129193537";
+import { db, fs } from "./firebase.js?v=20261129201111";
+import { t } from "./i18n.js?v=20261129201111";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129201111";
+import { col, ref, audit, session } from "./data.js?v=20261129201111";
+import { can } from "./perms.js?v=20261129201111";
+import { fmtMoney } from "./crud.js?v=20261129201111";
+import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261129201111";
+import { notifyStudent } from "./notify.js?v=20261129201111";
 
 export const PAY_TYPES = ["instapay", "transfer", "vodafone", "cash"];
 const TYPE_ICON = { instapay: "bi-lightning-charge", transfer: "bi-bank", vodafone: "bi-phone", cash: "bi-cash-coin" };
@@ -35,22 +35,28 @@ export async function payMethodsSettings(box, treasuries) {
       <button class="btn btn-sm btn-outline-secondary" data-pm-edit="${m.id}" type="button" aria-label="${t("edit")}"><i class="bi bi-pencil-square"></i></button>
       <button class="btn btn-sm btn-outline-danger" data-pm-del="${m.id}" type="button" aria-label="${t("delete")}"><i class="bi bi-trash3"></i></button>
     </div></div>`).join("")}</div>` : `<p class="text-muted small mb-0">${t("no_pay_methods")}</p>`}`;
-  const save = async (next, label, before, after) => {
-    await fs.setDoc(ref("settings", "paymentMethods"), { list: next, updatedAt: fs.serverTimestamp() });
+  // change(cur) بياخد آخر قايمة متسجلة ويرجع الجديدة، عشان حفظتين ورا بعض ما يكتبوش فوق بعض
+  const save = async (change, label, before, after) => {
+    const r = ref("settings", "paymentMethods");
+    await fs.runTransaction(db, async (tx) => {
+      const snap = await tx.get(r);
+      const cur = (snap.exists() && snap.data().list) || [];
+      tx.set(r, { list: change(cur), updatedAt: fs.serverTimestamp() });
+    });
     await audit("update", "settings", "paymentMethods", `${t("pay_methods")} — ${label}`, before, after);
     toast(t("saved"));
     reload();
   };
-  box.querySelector("#addPm").addEventListener("click", () => openPmForm(null, treasuries, (m) => save([...list, m], m.title, null, m)));
+  box.querySelector("#addPm").addEventListener("click", () => openPmForm(null, treasuries, (m) => save((cur) => [...cur, m], m.title, null, m)));
   box.querySelectorAll("[data-pm-edit]").forEach((b) => b.addEventListener("click", () => {
     const old = list.find((x) => x.id === b.dataset.pmEdit);
-    openPmForm(old, treasuries, (m) => save(list.map((x) => (x.id === m.id ? m : x)), m.title, old, m));
+    openPmForm(old, treasuries, (m) => save((cur) => cur.map((x) => (x.id === m.id ? m : x)), m.title, old, m));
   }));
   box.querySelectorAll("[data-pm-del]").forEach((b) => b.addEventListener("click", async () => {
     const old = list.find((x) => x.id === b.dataset.pmDel);
-    const { confirmBox } = await import("./util.js?v=20261129193537");
+    const { confirmBox } = await import("./util.js?v=20261129201111");
     if (!(await confirmBox(`${t("confirm_delete")} "${old.title}"؟`))) return;
-    save(list.filter((x) => x.id !== old.id), `${t("delete")} ${old.title}`, old, null);
+    save((cur) => cur.filter((x) => x.id !== old.id), `${t("delete")} ${old.title}`, old, null);
   }));
 }
 

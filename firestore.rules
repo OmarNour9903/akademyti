@@ -31,7 +31,8 @@ service cloud.firestore {
         // المستخدم بيحدّث إيميله بس بعد ما غيّره في حساب الدخول وأكده
         || (request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email'])
             && request.resource.data.email == request.auth.token.email);
-      allow delete: if false;
+      // مالك المنصة بيمسح حسابات البوابة (طلاب ومحاضرين) مع تصفير بيانات الأكاديمية
+      allow delete: if isOwner() && resource.data.type in ['student', 'instructor'];
     }
 
     match /tenants/{t} {
@@ -239,6 +240,12 @@ service cloud.firestore {
         allow create: if isStudent() && request.resource.data.studentId == myRef()
           && request.resource.data.image is string && request.resource.data.image.size() < 900000;
         allow update, delete: if false;
+      }
+
+      // تصفير بيانات الأكاديمية من لوحة المالك: يقرا ويمسح، وأرصدة الخزن بترجع صفر بس
+      match /{ownerColl}/{ownerId} {
+        allow read, delete: if isOwner();
+        allow update: if isOwner() && ownerColl == 'treasuryBalances' && request.resource.data.balance == 0;
       }
 
       // الإشعارات: الموظفين بيبعتوها، وكل طالب/محاضر بيقرا بتاعته ويعلّمها مقروءة بس

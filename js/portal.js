@@ -1,14 +1,14 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129153345";
-import { auth, authMod, fs } from "./firebase.js?v=20261129153345";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129153345";
-import { requireSession, logout } from "./session.js?v=20261129153345";
-import { setSession, col, ref } from "./data.js?v=20261129153345";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129153345";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129153345";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129153345";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129153345";
-import { loadVisibility } from "./visibility.js?v=20261129153345";
+import "./update-check.js?v=20261129153502";
+import { auth, authMod, fs } from "./firebase.js?v=20261129153502";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129153502";
+import { requireSession, logout } from "./session.js?v=20261129153502";
+import { setSession, col, ref } from "./data.js?v=20261129153502";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129153502";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129153502";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129153502";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129153502";
+import { loadVisibility } from "./visibility.js?v=20261129153502";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);

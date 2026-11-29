@@ -1,8 +1,8 @@
-import { fs } from "../firebase.js?v=20261129153345";
-import { t } from "../i18n.js?v=20261129153345";
-import { esc, toast, openModal } from "../util.js?v=20261129153345";
-import { ref, audit } from "../data.js?v=20261129153345";
-import { createLogin } from "../accounts.js?v=20261129153345";
+import { fs } from "../firebase.js?v=20261129153502";
+import { t } from "../i18n.js?v=20261129153502";
+import { esc, toast, openModal } from "../util.js?v=20261129153502";
+import { ref, audit } from "../data.js?v=20261129153502";
+import { createLogin } from "../accounts.js?v=20261129153502";
 
 // إنشاء حساب بوابة لطالب أو محاضر موجود
 export function openCreateLogin(coll, type, x, done) {

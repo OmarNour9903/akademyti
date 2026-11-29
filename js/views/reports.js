@@ -1,11 +1,11 @@
 // التقارير المالية: الأكاديمية لفترة، الكورسات والمجموعات، كشف حساب طالب
-import { fs } from "../firebase.js?v=20261129191303";
-import { t, currentLang } from "../i18n.js?v=20261129191303";
-import { esc } from "../util.js?v=20261129191303";
-import { col, session } from "../data.js?v=20261129191303";
-import { fmtMoney, statusBadge } from "../crud.js?v=20261129191303";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129191303";
-import { myTreasuries, readBalance } from "../money.js?v=20261129191303";
+import { fs } from "../firebase.js?v=20261129192000";
+import { t, currentLang } from "../i18n.js?v=20261129192000";
+import { esc } from "../util.js?v=20261129192000";
+import { col, session } from "../data.js?v=20261129192000";
+import { fmtMoney, statusBadge } from "../crud.js?v=20261129192000";
+import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261129192000";
+import { myTreasuries, readBalance } from "../money.js?v=20261129192000";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;
@@ -27,12 +27,16 @@ let data = null;
 
 export async function render(root) {
   root.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h1 class="h4 fw-bold mb-0">${t("reports")}</h1>
-      <button class="btn btn-sm btn-outline-secondary ms-auto" id="printRep"><i class="bi bi-printer"></i> ${t("print")}</button></div>
+      <span class="ms-auto d-flex gap-2"><button type="button" class="btn btn-sm btn-outline-success btn-wide" id="xlsRep"><i class="bi bi-file-earmark-excel"></i> ${t("export_excel")}</button>
+      <button class="btn btn-sm btn-outline-secondary btn-wide" id="printRep"><i class="bi bi-printer"></i> ${t("print")}</button></span></div>
     <ul class="nav nav-pills report-tabs mb-3" role="tablist">
       ${["academy", "courses", "statement"].map((k) => `<li class="nav-item"><button class="nav-link ${tab === k ? "active" : ""}" data-tab="${k}" type="button">${t("rep_" + k)}</button></li>`).join("")}
     </ul>
     <div id="repBody"><div class="text-center text-muted py-5"><div class="spinner-border"></div></div></div>`;
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; render(root); }));
+  root.querySelector("#xlsRep").addEventListener("click", async () => {
+    (await import("../excel.js?v=20261129192000")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
+  });
   // الطباعة بتنسخ التقرير في منطقة الطباعة (نفس طريقة الإيصال)
   root.querySelector("#printRep").addEventListener("click", () => {
     const area = document.getElementById("printArea");
@@ -172,7 +176,7 @@ function statement(box) {
       }
     });
     data.payments.filter((p) => ids.has(p.enrollmentId)).forEach((p) => {
-      lines.push({ ord: 2, date: p.date, desc: `${t("payment")} ${p.code} — ${t("installment")} #${p.installmentNo}`, credit: p.amount });
+      lines.push({ ord: 2, date: p.date, desc: `${t("payment")} ${p.code} — ${t("installment")} ${instNos(p)}`, credit: p.amount });
       if (p.reversedBy) { const rv = data.txs.find((x) => x.id === p.reversedBy); lines.push({ ord: 3, date: rv ? rv.date : p.date, desc: `${t("reversed")} ${p.code}${rv ? ` — ${rv.reason}` : ""}`, debit: p.amount }); }
     });
     data.txs.filter((x) => x.type === "refund" && ids.has(x.enrollmentId)).forEach((x) => {

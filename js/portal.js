@@ -1,16 +1,16 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129191303";
-import { auth, authMod, fs } from "./firebase.js?v=20261129191303";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129191303";
-import { requireSession, logout } from "./session.js?v=20261129191303";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129191303";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129191303";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129191303";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129191303";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange, waGroupBtn } from "./ops.js?v=20261129191303";
-import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129191303";
-import { loadVisibility } from "./visibility.js?v=20261129191303";
-import { startBell } from "./bell.js?v=20261129191303";
+import "./update-check.js?v=20261129192000";
+import { auth, authMod, fs } from "./firebase.js?v=20261129192000";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129192000";
+import { requireSession, logout } from "./session.js?v=20261129192000";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129192000";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129192000";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129192000";
+import { enrollmentTotals, installmentsTable, today, instNos } from "./enroll.js?v=20261129192000";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange, waGroupBtn } from "./ops.js?v=20261129192000";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129192000";
+import { loadVisibility } from "./visibility.js?v=20261129192000";
+import { startBell } from "./bell.js?v=20261129192000";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -184,7 +184,7 @@ function homeView() {
 async function showQr(stu) {
   const body = openModal(t("my_qr"), `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "md", submitLabel: t("close") });
   try {
-    const qr = await import("./qr.js?v=20261129191303");
+    const qr = await import("./qr.js?v=20261129192000");
     body.innerHTML = `<div class="qr-card"><div class="qr-img">${await qr.qrSvg(qr.qrPayload(S.tenant.id, stu.id), 8)}</div>
       <div class="fw-bold fs-5 mt-2">${esc(stu.name)}</div><bdi class="code-chip">${esc(stu.code)}</bdi>
       <p class="small text-muted mt-3 mb-0">${t("my_qr_note")}</p></div>`;
@@ -238,7 +238,7 @@ function courseView(eid) {
       ? `<p class="mb-3">${t("portal_cancelled_fin")} ${t("collected")}: <b>${fmtMoney(money.paid)}</b>${e.refunded ? ` · ${t("refunded")}: <b>${fmtMoney(e.refunded)}</b>` : ""}</p>`
       : `${payBtn ? `<div class="mb-3">${payBtn}</div>` : ""}${installmentsTable(e)}`) + studentRequestsHtml(myReqs) +
       (PY.length ? `<h3 class="h6 fw-semibold mt-4 mb-2">${t("payments_history")}</h3><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("code")}</th><th>${t("pay_date")}</th><th>${t("installment")}</th><th>${t("amount")}</th></tr></thead>
-        <tbody>${PY.map((p) => `<tr><td class="font-monospace small">${esc(p.code)}</td><td dir="ltr" class="text-end">${esc(p.date)}</td><td>#${esc(p.installmentNo)}</td>
+        <tbody>${PY.map((p) => `<tr><td class="font-monospace small">${esc(p.code)}</td><td dir="ltr" class="text-end">${esc(p.date)}</td><td>${instNos(p)}</td>
           <td class="fw-semibold"><span class="${p.reversedBy ? "text-decoration-line-through text-muted" : "text-success"}">${fmtMoney(p.amount)}</span>${p.reversedBy ? ` <span class="badge text-bg-light">${t("reversed")}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "");
   } else if (cur === "content") {
     body = blocked("content") ? none("content_blocked") : CT.length ? `<ul class="content-list">${CT.map((x) => `<li><i class="bi ${CT_ICON[x.type] || "bi-link-45deg"} ct-icon"></i>

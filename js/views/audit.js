@@ -1,8 +1,8 @@
-import { fs } from "../firebase.js?v=20261129191303";
-import { t } from "../i18n.js?v=20261129191303";
-import { esc } from "../util.js?v=20261129191303";
-import { col } from "../data.js?v=20261129191303";
-import { MODULES, label } from "../perms.js?v=20261129191303";
+import { fs } from "../firebase.js?v=20261129192000";
+import { t } from "../i18n.js?v=20261129192000";
+import { esc } from "../util.js?v=20261129192000";
+import { col } from "../data.js?v=20261129192000";
+import { MODULES, label } from "../perms.js?v=20261129192000";
 
 const entityLabel = (e) => {
   const m = MODULES.find((x) => x.key === e);
@@ -17,15 +17,38 @@ function fmt(ts) {
 }
 
 export async function render(root) {
-  root.innerHTML = `<h1 class="h4 fw-bold mb-4">${t("audit_log")}</h1>
+  root.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-4"><h1 class="h4 fw-bold mb-0">${t("audit_log")}</h1>
+      <button type="button" class="btn btn-sm btn-outline-success btn-wide ms-auto" id="xlsBtn"><i class="bi bi-file-earmark-excel"></i> ${t("export_excel")}</button></div>
     <div class="card card-soft"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
       <thead><tr><th>${t("when")}</th><th>${t("actor")}</th><th>${t("action")}</th><th>${t("section")}</th><th>${t("item")}</th></tr></thead>
       <tbody id="auditRows"><tr><td colspan="5" class="text-center text-muted py-4">...</td></tr></tbody></table></div></div>
+    <div class="text-center mt-3"><button type="button" class="btn btn-light btn-wide d-none" id="moreBtn">${t("load_more")}</button></div>
     <p class="text-muted small mt-2">${t("audit_note")}</p>`;
-  const snap = await fs.getDocs(fs.query(col("auditLog"), fs.orderBy("at", "desc"), fs.limit(200)));
-  const body = root.querySelector("#auditRows");
-  if (snap.empty) { body.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">${t("no_data")}</td></tr>`; return; }
-  const rows = snap.docs.map((d) => d.data());
+  // بيتحمل 100 حركة، و"عرض المزيد" بيجيب الـ 100 اللي بعدهم من السيرفر
+  const body = root.querySelector("#auditRows"), more = root.querySelector("#moreBtn");
+  const rows = [];
+  let last = null;
+  const load = async () => {
+    more.disabled = true;
+    const snap = await fs.getDocs(fs.query(col("auditLog"), fs.orderBy("at", "desc"), ...(last ? [fs.startAfter(last)] : []), fs.limit(100)));
+    if (snap.docs.length) last = snap.docs[snap.docs.length - 1];
+    rows.push(...snap.docs.map((d) => d.data()));
+    more.classList.toggle("d-none", snap.docs.length < 100);
+    more.disabled = false;
+    drawRows(body, rows);
+  };
+  more.addEventListener("click", load);
+  root.querySelector("#xlsBtn").addEventListener("click", async () => {
+    const { exportXlsx } = await import("../excel.js?v=20261129192000");
+    exportXlsx(`${t("audit_log")} ${new Date().toISOString().slice(0, 10)}`, [{ name: t("audit_log"), rows: [
+      [t("when"), t("actor"), t("action"), t("section"), t("item"), t("show_changes")],
+      ...rows.map((x) => [fmt(x.at), x.actorName || "", t("a_" + x.action), entityLabel(x.entity), x.label || "", changes(x).map(([k, b, a]) => `${fieldName(k)}: ${b !== undefined ? `${val(b)} ← ` : ""}${val(a)}`).join(" | ")])] }]);
+  });
+  await load();
+}
+
+function drawRows(body, rows) {
+  if (!rows.length) { body.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">${t("no_data")}</td></tr>`; return; }
   body.innerHTML = rows.map((x, i) => {
     const diff = changes(x);
     return `<tr><td class="small text-nowrap" dir="ltr">${fmt(x.at)}</td>

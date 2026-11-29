@@ -1,11 +1,11 @@
-import { fs } from "../firebase.js?v=20261129191303";
-import { t } from "../i18n.js?v=20261129191303";
-import { esc, UserError } from "../util.js?v=20261129191303";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129191303";
-import { can, hasSpecial } from "../perms.js?v=20261129191303";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129191303";
-import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261129191303";
-import { notifyInstructors } from "../notify.js?v=20261129191303";
+import { fs } from "../firebase.js?v=20261129192000";
+import { t } from "../i18n.js?v=20261129192000";
+import { esc, UserError } from "../util.js?v=20261129192000";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129192000";
+import { can, hasSpecial } from "../perms.js?v=20261129192000";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129192000";
+import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261129192000";
+import { notifyInstructors } from "../notify.js?v=20261129192000";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
@@ -98,7 +98,10 @@ export async function renderDetail(root, id) {
     <div class="d-flex flex-wrap align-items-center gap-2 my-3">
       <span class="badge text-bg-dark font-monospace fs-6">${esc(g.code)}</span>
       <h1 class="h4 fw-bold mb-0">${esc(g.courseName)}</h1> ${statusBadge(g.status)}
-      ${can(S, "groups", "edit") ? `<button id="editBtn" class="btn btn-sm btn-outline-secondary ms-auto"><i class="bi bi-pencil-square"></i> ${t("edit")}</button>` : ""}
+      <span class="ms-auto d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-success btn-wide" id="xlsBtn"><i class="bi bi-file-earmark-excel"></i> ${t("export_excel")}</button>
+        ${can(S, "groups", "edit") ? `<button id="editBtn" class="btn btn-sm btn-outline-secondary btn-wide"><i class="bi bi-pencil-square"></i> ${t("edit")}</button>` : ""}
+      </span>
     </div>
     <div class="row g-3">
       <div class="col-lg-6"><div class="card card-soft p-4 h-100">
@@ -115,8 +118,8 @@ export async function renderDetail(root, id) {
       <div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3">${t("group_evaluations")}</h2><div id="evBox"></div></div></div>
       <div class="col-12"><div class="card card-soft p-4" id="contentBox"></div></div>
     </div>`;
-  import("../enroll.js?v=20261129191303").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261129191303").then((m) => {
+  import("../enroll.js?v=20261129192000").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261129192000").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه
@@ -124,6 +127,29 @@ export async function renderDetail(root, id) {
     root.querySelector('.info-grid [data-link-edit]')?.addEventListener("click", () => m.openLinkEditor(g, null, () => renderDetail(root, id)));
     refreshEv();
     m.contentSection(root.querySelector("#contentBox"), { courseId: g.courseId, courseName: g.courseName, group: g });
+  });
+  // Excel المجموعة: كشف الحضور (طالب × محاضرة) + جداول الصفحة
+  root.querySelector("#xlsBtn").addEventListener("click", async () => {
+    const [xl, ops] = await Promise.all([import("../excel.js?v=20261129192000"), import("../ops.js?v=20261129192000")]);
+    const sheets = [];
+    if (can(S, "sessions", "view") && can(S, "enrollments", "view")) {
+      const [sessions, enr, policy] = await Promise.all([ops.groupSessionsList(g.id),
+        fs.getDocs(fs.query(col("enrollments"), fs.where("groupId", "==", g.id), fs.where("status", "==", "active"))).then((s) => s.docs.map((d) => d.data()).filter((e) => !e.deleted)),
+        ops.loadAttPolicy()]);
+      const done = sessions.filter((x) => Object.keys(x.attendance || {}).length);
+      const cell = (raw) => { const a = ops.normAtt(raw); return a ? t("att_" + a.s) + (a.x ? ` (${t("with_excuse")})` : "") : ""; };
+      sheets.push({ name: t("att_sheet"), rows: [
+        [t("code"), t("name"), ...done.map((x) => `${x.no || ""} - ${x.date}`), t("attendance_rate")],
+        ...enr.sort((a, b) => (a.studentCode || "").localeCompare(b.studentCode || "")).map((e) => {
+          const st = ops.attStats(done, e.studentId);
+          return [e.studentCode, e.studentName, ...done.map((x) => cell((x.attendance || {})[e.studentId])), st.pct == null ? "" : st.pct];
+        })] });
+    }
+    root.querySelectorAll("table.table").forEach((tb, i) => {
+      const h = (tb.closest(".card") || root).querySelector("h2, h3, h6");
+      sheets.push({ name: h ? h.textContent.trim() : `${g.code} ${i + 1}`, rows: xl.tableRows(tb) });
+    });
+    xl.exportXlsx(`${g.code} ${new Date().toISOString().slice(0, 10)}`, sheets);
   });
   if (root.querySelector("#editBtn")) root.querySelector("#editBtn").addEventListener("click", () => view.openForm(g, () => renderDetail(root, id)));
 }

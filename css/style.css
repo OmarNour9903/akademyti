@@ -474,3 +474,19 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .btn-wa:hover, .btn-wa:focus-visible { background: #178C46; border-color: #178C46; color: #fff; }
 .phone-links { display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
 .phone-links .btn { padding: .15rem .45rem; }
+
+/* صفحات القوايم */
+.pager { display: flex; align-items: center; justify-content: center; gap: .75rem; margin-top: .75rem; }
+/* تابات صفحة الطالب */
+.stu-tabs { flex-wrap: wrap; gap: .25rem; }
+/* ابدأ من هنا */
+.start-progress { width: 100%; height: 8px; border: 0; border-radius: 4px; overflow: hidden; background: var(--line); appearance: none; }
+.start-progress::-webkit-progress-bar { background: var(--line); }
+.start-progress::-webkit-progress-value { background: var(--stamp, #1E8E5A); }
+.start-progress::-moz-progress-bar { background: var(--stamp, #1E8E5A); }
+.start-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
+.start-list li { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.start-list li > .bi { font-size: 1.2rem; color: var(--muted, #8a94a0); }
+.start-list li.done { background: var(--paper); }
+.start-list li.done > .bi { color: var(--stamp-dark); }
+.start-list li.done .fw-semibold { text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, .3); }

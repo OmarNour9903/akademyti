@@ -1,4 +1,4 @@
-import { t } from "./i18n.js?v=20261129191303";
+import { t } from "./i18n.js?v=20261129192000";
 
 // "اهلاً {name}" + {name:"عمر"}
 export const fill = (s, p = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => (p[k] ?? ""));
@@ -18,6 +18,20 @@ export function phoneLinks(phone) {
     <a class="btn btn-sm btn-wa" href="${waLink(phone)}" target="_blank" rel="noopener" title="${t("whatsapp")}" aria-label="${t("whatsapp")}"><i class="bi bi-whatsapp"></i></a>
     <a class="btn btn-sm btn-outline-secondary" href="tel:${esc(String(phone).replace(/[^\d+]/g, ""))}" title="${t("call")}" aria-label="${t("call")}"><i class="bi bi-telephone"></i></a>` : ""}</span>`;
 }
+
+// أزرار الصفحات تحت الجداول. الـ size الافتراضي 25 صف
+export const PAGE_SIZE = 25;
+export function pagerHtml(total, page, size = PAGE_SIZE) {
+  const pages = Math.ceil(total / size);
+  if (pages <= 1) return "";
+  const from = page * size + 1, to = Math.min(total, (page + 1) * size);
+  return `<nav class="pager" aria-label="${t("pages")}">
+    <button type="button" class="btn btn-sm btn-light" data-page="${page - 1}" ${page <= 0 ? "disabled" : ""} aria-label="${t("prev_page")}"><i class="bi bi-chevron-right"></i></button>
+    <span class="small">${fill(t("page_x_of_y"), { from, to, total })}</span>
+    <button type="button" class="btn btn-sm btn-light" data-page="${page + 1}" ${page >= pages - 1 ? "disabled" : ""} aria-label="${t("next_page")}"><i class="bi bi-chevron-left"></i></button>
+  </nav>`;
+}
+export function bindPager(box, go) { box.querySelectorAll("[data-page]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.page)))); }
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
@@ -67,8 +81,10 @@ function modalEls() {
 }
 
 // يفتح نافذة فيها فورم. onSubmit(form) لو رجّعت false النافذة تفضل مفتوحة
-export function openModal(title, bodyHtml, onSubmit, { submitLabel, danger = false, size = "lg", allowInPreview = false } = {}) {
+export function openModal(title, bodyHtml, onSubmit, { submitLabel, danger = false, size = "lg", allowInPreview = false, noCancel = false } = {}) {
   modalEls();
+  // نوافذ العرض بس (زي الإشعارات) فيها زرار واحد "إغلاق"
+  document.querySelector("#appModalForm .modal-footer [data-bs-dismiss]")?.classList.toggle("d-none", noCancel);
   allowSubmit = !previewMode || allowInPreview;
   document.getElementById("appModalDialog").className = `modal-dialog modal-dialog-scrollable modal-fullscreen-sm-down modal-${size}`;
   document.getElementById("appModalTitle").textContent = title;

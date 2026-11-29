@@ -1,12 +1,12 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261129191303";
-import { t, currentLang } from "./i18n.js?v=20261129191303";
-import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261129191303";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129191303";
-import { can, hasSpecial } from "./perms.js?v=20261129191303";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261129191303";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129191303";
-import { notifyStudent, notifyInstructors } from "./notify.js?v=20261129191303";
+import { db, fs } from "./firebase.js?v=20261129192000";
+import { t, currentLang } from "./i18n.js?v=20261129192000";
+import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261129192000";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129192000";
+import { can, hasSpecial } from "./perms.js?v=20261129192000";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261129192000";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129192000";
+import { notifyStudent, notifyInstructors } from "./notify.js?v=20261129192000";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -202,6 +202,7 @@ export async function openPayment(e, done, preset = {}) {
       <div class="col-md-4"><label class="form-label">${t("treasury")}</label><select name="treasuryId" class="form-select" required>${treasuries.map((x) => `<option value="${x.id}" ${preset.treasuryId === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div>
       <div class="col-md-4"><label class="form-label">${t("pay_date")}</label><input name="date" type="date" class="form-control" value="${today()}" required></div>
       <div class="col-md-8"><label class="form-label">${t("notes")}</label><input name="notes" class="form-control" value="${esc(preset.notes || "")}"></div>
+      <div class="col-12"><p class="form-text mt-0 mb-0" id="splitNote">${t("split_hint")}</p></div>
     </div>`;
   const body = openModal(t("record_payment"), html, async (form) => {
     const sel = form.querySelector("input[name=instNo]:checked");
@@ -220,14 +221,26 @@ export async function openPayment(e, done, preset = {}) {
       const snap = await tx.get(eRef);
       const cur = snap.data();
       const insts = (cur.installments || []).map((i) => ({ ...i }));
-      const inst = insts.find((i) => i.no === instNo);
-      const left = round2(inst.amount - (inst.paid || 0));
-      if (amount > left) throw new UserError("err_amount_gt_left");
-      inst.paid = round2((inst.paid || 0) + amount);
+      // المبلغ بيتحط على القسط المختار، والزيادة بتتوزع على الأقساط اللي بعده بالترتيب (وبعدين اللي قبله)
+      const order = [...insts].sort((a, b) => a.no - b.no);
+      const start = order.findIndex((i) => i.no === instNo);
+      const seq = [...order.slice(start), ...order.slice(0, start)];
+      const totalLeft = round2(seq.reduce((s, i) => s + Math.max(0, i.amount - (i.paid || 0)), 0));
+      if (amount > totalLeft) throw new UserError("err_amount_gt_total");
+      let rest = amount;
+      const split = [];
+      for (const i of seq) {
+        if (rest <= 0) break;
+        const take = round2(Math.min(rest, Math.max(0, i.amount - (i.paid || 0))));
+        if (take <= 0) continue;
+        i.paid = round2((i.paid || 0) + take);
+        split.push({ no: i.no, amount: take });
+        rest = round2(rest - take);
+      }
       const paid = round2((cur.paid || 0) + amount);
       receipt = {
         code, type: "income", amount, method: form.method.value, date: form.date.value, notes: form.notes.value.trim(),
-        enrollmentId: e.id, installmentNo: instNo, studentId: cur.studentId, studentCode: cur.studentCode, studentName: cur.studentName,
+        enrollmentId: e.id, installmentNo: instNo, ...(split.length > 1 ? { split } : {}), studentId: cur.studentId, studentCode: cur.studentCode, studentName: cur.studentName,
         groupId: cur.groupId, groupCode: cur.groupCode, courseId: cur.courseId, courseName: cur.courseName,
         treasuryId: treasury.id, treasuryName: treasury.name, receivedBy: S.profile.name || "", receivedByUid: S.user.uid,
         remainingAfter: round2(cur.finalPrice - paid), createdAt: fs.serverTimestamp(), ...(preset.requestId ? { requestId: preset.requestId } : {})
@@ -244,7 +257,16 @@ export async function openPayment(e, done, preset = {}) {
     printReceipt({ ...receipt, createdAt: null });
     done();
   }, { submitLabel: t("save_and_print"), size: "lg" });
-  body.querySelectorAll("input[name=instNo]").forEach((r) => r.addEventListener("change", () => { body.closest("form").amount.value = r.dataset.left; }));
+  const form = body.closest("form");
+  const totalLeft = round2((e.installments || []).reduce((s, i) => s + Math.max(0, i.amount - (i.paid || 0)), 0));
+  const note = body.querySelector("#splitNote");
+  const sync = () => {
+    const sel = form.querySelector("input[name=instNo]:checked"), amt = Number(form.amount.value) || 0;
+    note.classList.toggle("text-danger", amt > totalLeft);
+    note.textContent = amt > totalLeft ? `${t("err_amount_gt_total")} (${fmtMoney(totalLeft)})` : sel && amt > Number(sel.dataset.left) ? t("split_will") : t("split_hint");
+  };
+  body.querySelectorAll("input[name=instNo]").forEach((r) => r.addEventListener("change", () => { form.amount.value = r.dataset.left; sync(); }));
+  form.amount.addEventListener("input", sync);
 }
 
 // رسالة واتساب جاهزة بتفكّر الطالب بالقسط المتأخر
@@ -253,6 +275,9 @@ export function reminderLink(phone, name, e, i) {
   const msg = fill(t("reminder_msg"), { name: String(name || "").split(" ")[0], no: i.no, course: e.courseName, amount: fmtMoney(round2(i.amount - (i.paid || 0))), date: i.dueDate, academy: S.tenant.name });
   return waLink(phone, msg);
 }
+
+// رقم القسط في الإيصال والجداول: "#1" أو "#1 + #2" لو الدفعة اتوزعت على أكتر من قسط
+export const instNos = (p) => (p.split && p.split.length > 1 ? p.split.map((x) => `#${x.no}`).join(" + ") : `#${p.installmentNo ?? ""}`);
 
 // ===== الإيصال =====
 export function printReceipt(p) {
@@ -266,7 +291,7 @@ export function printReceipt(p) {
     <table class="table table-bordered">
       <tr><th>${t("student")}</th><td>${esc(p.studentCode)} — ${esc(p.studentName)}</td></tr>
       <tr><th>${t("course")}</th><td>${esc(p.courseName)} (${esc(p.groupCode)})</td></tr>
-      <tr><th>${t("installment")}</th><td>#${esc(p.installmentNo)}</td></tr>
+      <tr><th>${t("installment")}</th><td>${instNos(p)}</td></tr>
       <tr><th>${t("amount")}</th><td class="fs-5 fw-bold">${fmtMoney(p.amount)}</td></tr>
       <tr><th>${t("pay_method")}</th><td>${t("m_" + p.method)}</td></tr>
       <tr><th>${t("total_remaining")}</th><td>${fmtMoney(p.remainingAfter)}</td></tr>
@@ -345,7 +370,7 @@ export function paymentsTable(list, withStudent = true) {
     <tbody>${list.map((p) => `<tr>
       <td class="font-monospace small">${esc(p.code)}</td><td dir="ltr" class="text-end small">${esc(p.date)}</td>
       ${withStudent ? `<td><a href="#student/${p.studentId}">${esc(p.studentCode)} ${esc(p.studentName)}</a></td>` : ""}
-      <td class="small">${esc(p.groupCode)}</td><td>#${esc(p.installmentNo)}</td><td class="fw-semibold text-success">${fmtMoney(p.amount)}</td>
+      <td class="small">${esc(p.groupCode)}</td><td>${instNos(p)}</td><td class="fw-semibold text-success">${fmtMoney(p.amount)}</td>
       <td class="small">${t("m_" + p.method)}</td><td class="small">${esc(p.treasuryName)}</td><td class="small">${esc(p.receivedBy)}</td>
       <td class="text-nowrap">${p.reversedBy ? `<span class="badge text-bg-danger">${t("reversed")}</span>` : `<button class="btn btn-sm btn-outline-secondary" data-print="${p.id}" title="${t("print")}"><i class="bi bi-printer"></i></button>
         ${session().role === "admin" ? `<button class="btn btn-sm btn-outline-danger" data-reverse="${p.id}" title="${t("reverse")}" aria-label="${t("reverse")}"><i class="bi bi-arrow-return-left"></i></button>` : ""}`}</td></tr>`).join("")}</tbody></table></div>`;
@@ -359,7 +384,7 @@ export function bindReprint(box, list, reload) {
 // ===== حركة عكسية لدفعة (المدير بس) =====
 export function reversePayment(p, done) {
   const html = `<p>${t("reverse_payment_note")}</p>
-    <p class="mb-2"><b>${esc(p.code)}</b> — ${esc(p.studentCode)} ${esc(p.studentName)} — <b>${fmtMoney(p.amount)}</b> (${t("installment")} #${esc(p.installmentNo)})</p>
+    <p class="mb-2"><b>${esc(p.code)}</b> — ${esc(p.studentCode)} ${esc(p.studentName)} — <b>${fmtMoney(p.amount)}</b> (${t("installment")} ${instNos(p)})</p>
     <label class="form-label">${t("reverse_reason")} <span class="text-danger">*</span></label><input name="reason" class="form-control" required>`;
   openModal(t("reverse_payment"), html, async (form) => {
     const reason = form.reason.value.trim();
@@ -372,8 +397,10 @@ export function reversePayment(p, done) {
       read: async (tx) => { cur = (await tx.get(eRef)).data(); },
       write: (tx, txId) => {
         const insts = (cur.installments || []).map((i) => ({ ...i }));
-        const inst = insts.find((i) => i.no === p.installmentNo);
-        if (inst) inst.paid = Math.max(0, round2((inst.paid || 0) - p.amount));
+        (p.split && p.split.length ? p.split : [{ no: p.installmentNo, amount: p.amount }]).forEach((x) => {
+          const inst = insts.find((i) => i.no === x.no);
+          if (inst) inst.paid = Math.max(0, round2((inst.paid || 0) - x.amount));
+        });
         tx.update(eRef, { paid: round2((cur.paid || 0) - p.amount), installments: insts, lastReversalId: txId, updatedAt: fs.serverTimestamp() });
         tx.update(ref("payments", p.id), { reversedBy: txId, reversedAt: fs.serverTimestamp() });
       }

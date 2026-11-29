@@ -1,12 +1,12 @@
-import { t } from "../i18n.js?v=20261129191303";
-import { esc, toast, openModal, phoneLinks } from "../util.js?v=20261129191303";
-import { session, ref, audit } from "../data.js?v=20261129191303";
-import { fs } from "../firebase.js?v=20261129191303";
-import { can, hasSpecial } from "../perms.js?v=20261129191303";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129191303";
-import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129191303";
-import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129191303";
-import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129191303";
+import { t } from "../i18n.js?v=20261129192000";
+import { esc, toast, openModal, phoneLinks } from "../util.js?v=20261129192000";
+import { session, ref, audit } from "../data.js?v=20261129192000";
+import { fs } from "../firebase.js?v=20261129192000";
+import { can, hasSpecial } from "../perms.js?v=20261129192000";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129192000";
+import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129192000";
+import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129192000";
+import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129192000";
 
 const statuses = ["active", "suspended", "archived"];
 
@@ -52,6 +52,9 @@ export const render = (root) => view.render(root);
 
 // الكورس المختار في فلتر صفحة كل طالب (بيفضل محفوظ لما الصفحة تتحدث بعد دفعة أو تقييم)
 const courseFilter = {};
+
+const STU_TABS = [["courses", "bi-journal-text", "tab_courses_fees"], ["attendance", "bi-calendar-check", "attendance_evaluation"], ["payments", "bi-receipt", "payments_history"], ["discipline", "bi-exclamation-octagon", "discipline_log"]];
+let stuTab = "courses";
 
 export async function renderDetail(root, id) {
   const S = session();
@@ -103,15 +106,25 @@ export async function renderDetail(root, id) {
         ${courses.map((c) => `<button type="button" class="cf-btn" data-course="${esc(c.id)}">${esc(c.name)}</button>`).join("")}
       </div></div>` : ""}
       <div class="col-12" id="statBox"></div>
-      <div class="col-12"><div class="card card-soft p-4" id="enrollBox"></div></div>
-      <div class="col-12"><div class="card card-soft p-4" id="attBox"></div></div>
-      <div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3">${t("payments_history")}</h2><div id="payBox"></div></div></div>
-      <div class="col-12"><div class="card card-soft p-4" id="discBox"></div></div>
+      <div class="col-12"><ul class="nav nav-pills report-tabs stu-tabs" role="tablist">${STU_TABS.map(([k, i, l]) => `<li class="nav-item" role="presentation">
+        <button type="button" class="nav-link" role="tab" data-stab="${k}" aria-controls="pane_${k}"><i class="bi ${i}"></i> ${t(l)}</button></li>`).join("")}</ul></div>
+      <div class="col-12" id="pane_courses" role="tabpanel" data-pane="courses"><div class="card card-soft p-4" id="enrollBox"></div></div>
+      <div class="col-12" id="pane_attendance" role="tabpanel" data-pane="attendance"><div class="card card-soft p-4" id="attBox"></div></div>
+      <div class="col-12" id="pane_payments" role="tabpanel" data-pane="payments"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3">${t("payments_history")}</h2><div id="payBox"></div></div></div>
+      <div class="col-12" id="pane_discipline" role="tabpanel" data-pane="discipline"><div class="card card-soft p-4" id="discBox"></div></div>
     </div>`;
+  // تابات صفحة الطالب: التاب المختار بيفضل زي ما هو بعد أي تعديل
+  const showTab = (k) => {
+    stuTab = k;
+    root.querySelectorAll("[data-stab]").forEach((b) => { const on = b.dataset.stab === k; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+    root.querySelectorAll("[data-pane]").forEach((p) => p.classList.toggle("d-none", p.dataset.pane !== k));
+  };
+  root.querySelectorAll("[data-stab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.stab)));
+  showTab(stuTab);
   const reload = () => renderDetail(root, id);
   root.querySelector("#editBtn")?.addEventListener("click", () => view.openForm(s, reload));
   root.querySelector("#qrBtn").addEventListener("click", async () => {
-    const qr = await import("../qr.js?v=20261129191303");
+    const qr = await import("../qr.js?v=20261129192000");
     const svg = await qr.qrSvg(qr.qrPayload(S.tenant.id, s.id), 8);
     const card = `<div class="qr-card print-card"><div class="small text-muted">${esc(S.tenant.name)}</div><div class="qr-img">${svg}</div>
       <div class="fw-bold fs-5 mt-2">${esc(s.name)}</div><bdi class="code-chip">${esc(s.code)}</bdi></div>`;
@@ -123,7 +136,7 @@ export async function renderDetail(root, id) {
     }, { size: "md", submitLabel: t("print"), allowInPreview: true });
   });
   root.querySelector("#resetBtn")?.addEventListener("click", async () => { await sendReset(s.email); await audit("update", "students", s.id, `${s.code} ${s.name} — ${t("send_reset")}`, null, { email: s.email }); toast(t("reset_sent_to") + " " + s.email); });
-  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129191303").then((m) => m.openCreateLogin("students", "student", s, reload)));
+  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129192000").then((m) => m.openCreateLogin("students", "student", s, reload)));
 
   const draw = () => {
     const cid = courseFilter[id] || "";
@@ -146,7 +159,7 @@ export async function renderDetail(root, id) {
     if (!P.enr) eb.innerHTML = `<h2 class="h6 fw-bold mb-2">${t("student_courses")}</h2><p class="text-muted small mb-0">${t("no_permission")}</p>`;
     else renderStudentEnrollments(eb, s, E, reload);
 
-    drawAttendance(root.querySelector("#attBox"), { s, cid, E, SE, evals, P, reload, select: (c) => { courseFilter[id] = c; draw(); window.scrollTo({ top: 0, behavior: "smooth" }); } });
+    drawAttendance(root.querySelector("#attBox"), { s, cid, E, SE, evals, P, reload, select: (c) => { courseFilter[id] = c; draw(); root.querySelector(".course-filter")?.scrollIntoView({ behavior: "smooth", block: "start" }); } });
 
     const pb = root.querySelector("#payBox");
     if (!P.pay) pb.innerHTML = `<p class="text-muted small mb-0">${t("no_permission")}</p>`;

@@ -1,11 +1,11 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs } from "../firebase.js?v=20261129191303";
-import { t } from "../i18n.js?v=20261129191303";
-import { esc } from "../util.js?v=20261129191303";
-import { col, session } from "../data.js?v=20261129191303";
-import { can, MODULES, label } from "../perms.js?v=20261129191303";
-import { fmtMoney } from "../crud.js?v=20261129191303";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129191303";
+import { fs } from "../firebase.js?v=20261129192000";
+import { t } from "../i18n.js?v=20261129192000";
+import { esc } from "../util.js?v=20261129192000";
+import { col, session } from "../data.js?v=20261129192000";
+import { can, MODULES, label } from "../perms.js?v=20261129192000";
+import { fmtMoney } from "../crud.js?v=20261129192000";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129192000";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -37,11 +37,13 @@ export async function render(root) {
   if (P.audit) panels.push(panel("latest_activity", "pAudit", "#audit", "view_all"));
   const any = cards.length || money.length || panels.length;
   root.innerHTML = `<h1 class="h4 fw-bold mb-4">${t("dashboard")}</h1>
+    <div id="startBox"></div>
     ${any ? `<div class="row g-3">${cards.join("")}</div>
       ${money.length ? `<h2 class="h6 fw-bold text-muted mt-4 mb-3">${t("this_month")} <bdi>${month}</bdi></h2><div class="row g-3">${money.join("")}</div>` : ""}
       ${panels.length ? `<div class="row g-3 mt-1">${panels.join("")}</div>` : ""}` : `<div class="card card-soft p-4 text-muted">${t("welcome_no_stats")}</div>`}`;
   root.querySelectorAll("[data-href]").forEach((c) => c.addEventListener("click", () => { location.hash = c.dataset.href; }));
   const set = (id, v) => { const el = root.querySelector("#" + id); if (el) el.innerHTML = v; };
+  if (S.role === "admin") startHere(root.querySelector("#startBox"));
 
   if (can(S, "payments", "view")) count(fs.query(col("paymentRequests"), fs.where("status", "==", "pending"))).then((n) => set("sReq", n ? `<span class="text-danger">${n}</span>` : n));
   if (P.students) count(fs.query(col("students"), fs.where("deleted", "==", false))).then((n) => set("sTotal", n));
@@ -73,7 +75,7 @@ export async function render(root) {
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261129191303");
+    const ops = await import("../ops.js?v=20261129192000");
     const list = rows(snap).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
@@ -111,4 +113,40 @@ export async function render(root) {
 
 function bindGo(box) {
   box?.querySelectorAll("[data-go]").forEach((li) => li.addEventListener("click", () => { location.hash = li.dataset.go; }));
+}
+
+// ===== ابدأ من هنا: خطوات تجهيز الأكاديمية (للمدير بس، وبتختفي لما تخلص أو لما يقفلها) =====
+async function startHere(box) {
+  const { ref } = await import("../data.js?v=20261129192000");
+  const ob = await fs.getDoc(ref("settings", "onboarding")).catch(() => null);
+  if (ob && ob.exists() && ob.data().hidden) return;
+  const has = (q) => fs.getCountFromServer(fs.query(q, fs.limit(1))).then((s) => s.data().count > 0).catch(() => false);
+  const pm = fs.getDoc(ref("settings", "paymentMethods")).then((d) => d.exists() && (d.data().list || []).length > 0).catch(() => false);
+  const steps = [
+    ["treasury", "#finance/treasuries", has(col("treasuries"))],
+    ["courses", "#courses", has(col("courses"))],
+    ["instructors", "#instructors", has(col("instructors"))],
+    ["groups", "#groups", has(col("groups"))],
+    ["sessions", "#groups", has(col("sessions"))],
+    ["students", "#students", has(col("students"))],
+    ["enroll", "#students", has(col("enrollments"))],
+    ["pay_methods", "#settings", pm],
+    ["employees", "#employees", has(col("employees"))]
+  ];
+  const done = await Promise.all(steps.map((s) => s[2]));
+  const n = done.filter(Boolean).length;
+  if (n === steps.length) return;
+  box.innerHTML = `<div class="card card-soft p-4 mb-4 start-card">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1"><h2 class="h6 fw-bold mb-0"><i class="bi bi-flag text-brand"></i> ${t("start_here")}</h2>
+      <span class="small text-muted">${n} / ${steps.length}</span>
+      <button type="button" class="btn btn-sm btn-link text-muted ms-auto" id="hideStart">${t("hide_list")}</button></div>
+    <progress class="start-progress mb-3" value="${n}" max="${steps.length}" aria-label="${t("start_here")}"></progress>
+    <ol class="start-list">${steps.map(([k, href], i) => `<li class="${done[i] ? "done" : ""}">
+      <i class="bi ${done[i] ? "bi-check-circle-fill" : "bi-circle"}" aria-hidden="true"></i>
+      <span class="flex-grow-1"><span class="fw-semibold">${t("st_" + k)}</span><small class="d-block text-muted">${t("st_" + k + "_hint")}</small></span>
+      ${done[i] ? `<span class="badge text-bg-success">${t("done")}</span>` : `<a href="${href}" class="btn btn-sm btn-brand btn-wide">${t("start")}</a>`}</li>`).join("")}</ol></div>`;
+  box.querySelector("#hideStart").addEventListener("click", async () => {
+    await fs.setDoc(ref("settings", "onboarding"), { hidden: true, at: fs.serverTimestamp() }).catch(() => {});
+    box.innerHTML = "";
+  });
 }

@@ -1,9 +1,9 @@
 // محرك عام لصفحات القوايم والفورمز (كورسات، طلاب، محاضرين، مجموعات)
-import { db, fs } from "./firebase.js?v=20261129191303";
-import { t } from "./i18n.js?v=20261129191303";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129191303";
-import { col, ref, audit, nextEntityCode, softDelete, session } from "./data.js?v=20261129191303";
-import { can } from "./perms.js?v=20261129191303";
+import { db, fs } from "./firebase.js?v=20261129192000";
+import { t } from "./i18n.js?v=20261129192000";
+import { esc, toast, openModal, confirmBox, UserError, pagerHtml, bindPager, PAGE_SIZE } from "./util.js?v=20261129192000";
+import { col, ref, audit, nextEntityCode, softDelete, session } from "./data.js?v=20261129192000";
+import { can } from "./perms.js?v=20261129192000";
 
 export const STATUS_BADGE = {
   active: "text-bg-success", available: "text-bg-success", open: "text-bg-success", running: "text-bg-primary",
@@ -51,6 +51,7 @@ export function readFields(form, fields) {
 export function crudView(cfg) {
   let showArchived = false;
   let query = "";
+  let page = 0;
 
   async function render(root) {
     const S = session();
@@ -62,13 +63,15 @@ export function crudView(cfg) {
           <input class="form-control form-control-sm list-filter" placeholder="${t("filter")}" value="${esc(query)}">
           <div class="form-check form-switch mb-0 text-nowrap"><input class="form-check-input" type="checkbox" id="arch" ${showArchived ? "checked" : ""}>
             <label class="form-check-label small" for="arch">${t("show_archived")}</label></div>
+          <button type="button" class="btn btn-sm btn-outline-success text-nowrap" id="xlsBtn" title="${t("export_excel")}"><i class="bi bi-file-earmark-excel"></i> <span class="d-none d-md-inline">Excel</span></button>
           ${canAdd ? `<button class="btn btn-brand btn-sm text-nowrap" id="addBtn"><i class="bi bi-plus-lg"></i> ${t(cfg.addLabel)}</button>` : ""}
         </div>
       </div>
       <div class="card card-soft"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
         <thead><tr>${cfg.columns.map((c) => `<th>${t(c.label)}</th>`).join("")}<th></th></tr></thead>
         <tbody id="rows"><tr><td colspan="${cfg.columns.length + 1}" class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm"></div></td></tr></tbody>
-      </table></div></div>`;
+      </table></div></div>
+      <div id="pager"></div>`;
     const reload = () => render(root);
     if (canAdd) root.querySelector("#addBtn").addEventListener("click", () => openForm(null, reload));
     root.querySelector("#arch").addEventListener("change", (e) => { showArchived = e.target.checked; reload(); });
@@ -78,11 +81,27 @@ export function crudView(cfg) {
     items.sort((a, b) => ts(b) - ts(a) || (b.code || "").localeCompare(a.code || ""));
     const filterInput = root.querySelector(".list-filter");
     const body = root.querySelector("#rows");
-    const draw = () => {
+    const filtered = () => {
       const q = query.toLowerCase();
-      const list = q ? items.filter((x) => [x.code, x.name, x.phone, x.email, x.courseName].some((v) => String(v || "").toLowerCase().includes(q))) : items;
+      return q ? items.filter((x) => [x.code, x.name, x.phone, x.email, x.courseName].some((v) => String(v || "").toLowerCase().includes(q))) : items;
+    };
+    // التصدير بياخد كل النتايج (مش الصفحة الحالية بس)
+    root.querySelector("#xlsBtn").addEventListener("click", async () => {
+      const { exportXlsx, cellValue } = await import("./excel.js?v=20261129192000");
+      const tmp = document.createElement("div");
+      const text = (html) => { tmp.innerHTML = html; return cellValue(tmp.textContent); };
+      const rows = [cfg.columns.map((c) => t(c.label)), ...filtered().map((x) => cfg.columns.map((c) => (c.render ? text(c.render(x)) : cellValue(x[c.key] ?? ""))))];
+      exportXlsx(`${t(cfg.title)} ${new Date().toISOString().slice(0, 10)}`, [{ name: t(cfg.title), rows }]);
+    });
+    const pagerBox = root.querySelector("#pager");
+    const draw = () => {
+      const list = filtered();
+      const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
+      if (page >= pages) page = pages - 1;
+      pagerBox.innerHTML = pagerHtml(list.length, page);
+      bindPager(pagerBox, (p) => { page = p; draw(); root.scrollIntoView({ block: "start" }); });
       if (!list.length) { body.innerHTML = `<tr><td colspan="${cfg.columns.length + 1}" class="text-center text-muted py-4">${t("no_data")}</td></tr>`; return; }
-      body.innerHTML = list.map((x) => `<tr class="${cfg.detail ? "row-link" : ""}" data-id="${x.id}">
+      body.innerHTML = list.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((x) => `<tr class="${cfg.detail ? "row-link" : ""}" data-id="${x.id}">
         ${cfg.columns.map((c) => `<td>${c.render ? c.render(x) : esc(x[c.key] ?? "-")}</td>`).join("")}
         <td class="text-end text-nowrap">
           ${can(S, cfg.coll, "edit") ? `<button class="btn btn-sm btn-outline-secondary" data-edit="${x.id}" title="${t("edit")}"><i class="bi bi-pencil-square"></i></button>` : ""}
@@ -100,7 +119,7 @@ export function crudView(cfg) {
       }));
       if (cfg.detail) body.querySelectorAll("tr.row-link").forEach((tr) => tr.addEventListener("click", () => { location.hash = `#${cfg.detail}/${tr.dataset.id}`; }));
     };
-    filterInput.addEventListener("input", () => { query = filterInput.value; draw(); });
+    filterInput.addEventListener("input", () => { query = filterInput.value; page = 0; draw(); });
     draw();
   }
 

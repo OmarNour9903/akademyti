@@ -1,8 +1,8 @@
 // جرس الإشعارات في بوابة الطالب والمحاضر
-import { fs } from "./firebase.js?v=20261129191303";
-import { session, col, ref } from "./data.js?v=20261129191303";
-import { t, currentLang } from "./i18n.js?v=20261129191303";
-import { esc, fill, openModal } from "./util.js?v=20261129191303";
+import { fs } from "./firebase.js?v=20261129192000";
+import { session, col, ref } from "./data.js?v=20261129192000";
+import { t, currentLang } from "./i18n.js?v=20261129192000";
+import { esc, fill, openModal } from "./util.js?v=20261129192000";
 
 const ICON = {
   pay_approved: "bi-check-circle", pay_rejected: "bi-x-circle", enrolled: "bi-journal-plus", transferred: "bi-arrow-left-right",
@@ -38,7 +38,7 @@ export function startBell(btn) {
   }, (e) => console.warn("bell", e.code || e));
 
   btn.addEventListener("click", async () => {
-    const body = openModal(t("notifications"), `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "md", submitLabel: t("close") });
+    const body = openModal(t("notifications"), `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "md", submitLabel: t("close"), noCancel: true });
     try {
       const snap = await fs.getDocs(fs.query(col("notifications"), fs.where("to", "==", me()), fs.limit(40)));
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));

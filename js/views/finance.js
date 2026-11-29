@@ -1,11 +1,11 @@
-import { db, fs } from "../firebase.js?v=20261129191303";
-import { t } from "../i18n.js?v=20261129191303";
-import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261129191303";
-import { col, ref, audit, session, listActive } from "../data.js?v=20261129191303";
-import { can } from "../perms.js?v=20261129191303";
-import { fmtMoney } from "../crud.js?v=20261129191303";
-import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261129191303";
-import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261129191303";
+import { db, fs } from "../firebase.js?v=20261129192000";
+import { t } from "../i18n.js?v=20261129192000";
+import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261129192000";
+import { col, ref, audit, session, listActive } from "../data.js?v=20261129192000";
+import { can } from "../perms.js?v=20261129192000";
+import { fmtMoney } from "../crud.js?v=20261129192000";
+import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261129192000";
+import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261129192000";
 
 let tab = "payments";
 const monthStart = () => today().slice(0, 8) + "01";
@@ -25,16 +25,21 @@ export async function render(root) {
   const want = location.hash.split("/")[1];
   if (want && tabs.find((x) => x[0] === want)) { tab = want; history.replaceState(null, "", "#finance"); }
   if (!tabs.find((x) => x[0] === tab)) tab = tabs[0] ? tabs[0][0] : "";
-  root.innerHTML = `<h1 class="h4 fw-bold mb-3">${t("finance")}</h1>
+  root.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h1 class="h4 fw-bold mb-0">${t("finance")}</h1>
+      <button type="button" class="btn btn-sm btn-outline-success btn-wide ms-auto" id="xlsBtn"><i class="bi bi-file-earmark-excel"></i> ${t("export_excel")}</button></div>
     <ul class="nav nav-pills mb-3 flex-wrap">${tabs.map(([k, i, l]) => `<li class="nav-item"><a class="nav-link ${k === tab ? "active" : ""}" href="javascript:void(0)" data-tab="${k}"><i class="bi ${i}"></i> ${t(l)}${k === "requests" ? ` <span class="badge text-bg-danger d-none" id="reqCount"></span>` : ""}</a></li>`).join("")}</ul>
     <div id="tabBody"><div class="text-center py-4"><div class="spinner-border"></div></div></div>`;
   root.querySelectorAll("[data-tab]").forEach((a) => a.addEventListener("click", () => { tab = a.dataset.tab; render(root); }));
   const box = root.querySelector("#tabBody");
   const reload = () => render(root);
-  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261129191303").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
+  root.querySelector("#xlsBtn").addEventListener("click", async () => {
+    const label = t((tabs.find((x) => x[0] === tab) || [])[2] || "finance");
+    (await import("../excel.js?v=20261129192000")).exportTables(`${t("finance")} - ${label} ${today()}`, box);
+  });
+  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261129192000").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
   try {
     if (tab === "payments") await payments(box, reload);
-    else if (tab === "requests") await (await import("../payreq.js?v=20261129191303")).requestsTab(box, reload);
+    else if (tab === "requests") await (await import("../payreq.js?v=20261129192000")).requestsTab(box, reload);
     else if (tab === "expenses") await expenses(box, reload);
     else if (tab === "moves") await moves(box, reload);
     else if (tab === "overdue") await overdue(box);

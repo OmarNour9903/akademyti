@@ -1,12 +1,12 @@
-import { t } from "../i18n.js?v=20261129185730";
-import { esc, toast } from "../util.js?v=20261129185730";
-import { session, ref, audit } from "../data.js?v=20261129185730";
-import { fs } from "../firebase.js?v=20261129185730";
-import { can, hasSpecial } from "../perms.js?v=20261129185730";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129185730";
-import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129185730";
-import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129185730";
-import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129185730";
+import { t } from "../i18n.js?v=20261129185858";
+import { esc, toast, openModal } from "../util.js?v=20261129185858";
+import { session, ref, audit } from "../data.js?v=20261129185858";
+import { fs } from "../firebase.js?v=20261129185858";
+import { can, hasSpecial } from "../perms.js?v=20261129185858";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129185858";
+import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129185858";
+import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129185858";
+import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129185858";
 
 const statuses = ["active", "suspended", "archived"];
 
@@ -84,7 +84,10 @@ export async function renderDetail(root, id) {
       <span class="badge text-bg-dark font-monospace fs-6">${esc(s.code)}</span>
       <h1 class="h4 fw-bold mb-0">${esc(s.name)}</h1> ${statusBadge(s.status)}
       ${susp ? `<span class="badge ds-in_force"><i class="bi bi-slash-circle"></i> ${t("suspended_until")} <bdi>${esc(susp.endDate)}</bdi></span>` : ""}
-      ${can(S, "students", "edit") ? `<button id="editBtn" class="btn btn-sm btn-outline-secondary ms-auto"><i class="bi bi-pencil-square"></i> ${t("edit")}</button>` : ""}
+      <span class="ms-auto d-flex flex-wrap gap-2">
+        <button id="qrBtn" type="button" class="btn btn-sm btn-outline-secondary btn-wide"><i class="bi bi-qr-code"></i> ${t("att_card")}</button>
+        ${can(S, "students", "edit") ? `<button id="editBtn" class="btn btn-sm btn-outline-secondary btn-wide"><i class="bi bi-pencil-square"></i> ${t("edit")}</button>` : ""}
+      </span>
     </div>
     <div class="row g-3">
       <div class="col-12"><div class="card card-soft p-4">
@@ -107,8 +110,20 @@ export async function renderDetail(root, id) {
     </div>`;
   const reload = () => renderDetail(root, id);
   root.querySelector("#editBtn")?.addEventListener("click", () => view.openForm(s, reload));
+  root.querySelector("#qrBtn").addEventListener("click", async () => {
+    const qr = await import("../qr.js?v=20261129185858");
+    const svg = await qr.qrSvg(qr.qrPayload(S.tenant.id, s.id), 8);
+    const card = `<div class="qr-card print-card"><div class="small text-muted">${esc(S.tenant.name)}</div><div class="qr-img">${svg}</div>
+      <div class="fw-bold fs-5 mt-2">${esc(s.name)}</div><bdi class="code-chip">${esc(s.code)}</bdi></div>`;
+    openModal(t("att_card"), `${card}<p class="small text-muted text-center mt-3 mb-0">${t("att_card_note")}</p>`, () => {
+      const area = document.getElementById("printArea");
+      area.innerHTML = `<div class="print-qr">${card}</div>`;
+      window.print();
+      return false;
+    }, { size: "md", submitLabel: t("print"), allowInPreview: true });
+  });
   root.querySelector("#resetBtn")?.addEventListener("click", async () => { await sendReset(s.email); await audit("update", "students", s.id, `${s.code} ${s.name} — ${t("send_reset")}`, null, { email: s.email }); toast(t("reset_sent_to") + " " + s.email); });
-  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129185730").then((m) => m.openCreateLogin("students", "student", s, reload)));
+  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129185858").then((m) => m.openCreateLogin("students", "student", s, reload)));
 
   const draw = () => {
     const cid = courseFilter[id] || "";

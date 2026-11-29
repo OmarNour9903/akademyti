@@ -1,10 +1,10 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261129185730";
-import { t } from "./i18n.js?v=20261129185730";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129185730";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261129185730";
-import { can } from "./perms.js?v=20261129185730";
-import { today } from "./enroll.js?v=20261129185730";
+import { fs } from "./firebase.js?v=20261129185858";
+import { t } from "./i18n.js?v=20261129185858";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129185858";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261129185858";
+import { can } from "./perms.js?v=20261129185858";
+import { today } from "./enroll.js?v=20261129185858";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;
@@ -57,7 +57,7 @@ export async function studentSessionsList(studentId) {
 }
 
 // سياسة الحضور من الإعدادات: التأخير والانصراف المبكر من غير عذر بيتحسبوا كام % من المحاضرة
-export const ATT_POLICY_DEFAULT = { late: 50, early: 50 };
+export const ATT_POLICY_DEFAULT = { late: 50, early: 50, lateAfter: 15 };
 let policy = { ...ATT_POLICY_DEFAULT };
 export async function loadAttPolicy() {
   try { const s = await fs.getDoc(ref("settings", "attendance")); policy = { ...ATT_POLICY_DEFAULT, ...(s.exists() ? s.data() : {}) }; } catch (e) { policy = { ...ATT_POLICY_DEFAULT }; }
@@ -124,7 +124,7 @@ export async function groupSessions(box, group, onChange, { onLinkChange } = {})
           </td></tr>`; }).join("")}</tbody></table></div>` : empty("no_sessions")}`;
   const find = (id) => list.find((x) => x.id === id);
   box.querySelector("#addSession")?.addEventListener("click", () => openSession(group, null, list, reload));
-  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261129185730").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
+  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261129185858").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
   box.querySelectorAll("[data-link-edit]").forEach((b) => b.addEventListener("click", () => openLinkEditor(group, find(b.dataset.linkEdit), onLinkChange || reload)));
   box.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => openAttendance(find(b.dataset.att), group, reload)));
   box.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openSession(group, find(b.dataset.edit), list, reload)));
@@ -228,8 +228,13 @@ export async function openAttendance(sess, group, done, { roster } = {}) {
   };
   const html = `<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
       <span class="small text-muted">${esc(group.code)} — ${t("session")} ${esc(sess.no || "")} — <bdi>${esc(sess.date)}</bdi></span>
-      <button type="button" class="btn btn-sm btn-outline-success ms-auto" id="restPresent"><i class="bi bi-check2-all"></i> ${t("mark_rest_present")}</button>
+      <span class="ms-auto d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-brand" id="scanBtn"><i class="bi bi-qr-code-scan"></i> ${t("scan_qr")}</button>
+        <button type="button" class="btn btn-sm btn-outline-success" id="restPresent"><i class="bi bi-check2-all"></i> ${t("mark_rest_present")}</button>
+      </span>
     </div>
+    <div id="scanBox"></div>
+    <div id="scanMsg" aria-live="assertive"></div>
     <p class="form-text mt-0">${t("att_note")}</p>
     <div class="small mb-2" id="attCount" aria-live="polite"></div>
     <div class="att-list">${students.map(row).join("")}</div>`;
@@ -271,6 +276,48 @@ export async function openAttendance(sess, group, done, { roster } = {}) {
     if (rowEl) sync(rowEl.dataset.i);
     body.querySelector("#appModalError")?.classList.add("d-none");
     count();
+  });
+  // ===== المسح بالـ QR =====
+  let stopScan = null;
+  const scanBtn = body.querySelector("#scanBtn"), scanMsg = body.querySelector("#scanMsg");
+  const say = (html, cls) => { scanMsg.innerHTML = `<div class="scan-msg ${cls}">${html}</div>`; };
+  const stop = () => { if (stopScan) { stopScan(); stopScan = null; } scanBtn.innerHTML = `<i class="bi bi-qr-code-scan"></i> ${t("scan_qr")}`; };
+  document.getElementById("appModal").addEventListener("hidden.bs.modal", stop, { once: true });
+  await loadAttPolicy();
+  const lateNow = () => {
+    if (sess.date !== today() || !sess.startTime) return false;
+    const [h, m] = sess.startTime.split(":").map(Number), n = new Date();
+    return n.getHours() * 60 + n.getMinutes() > h * 60 + m + (Number(policy.lateAfter) || 0);
+  };
+  scanBtn.addEventListener("click", async () => {
+    if (stopScan) { stop(); return; }
+    const qr = await import("./qr.js?v=20261129185858");
+    try {
+      stopScan = await qr.startScanner(body.querySelector("#scanBox"), async (text) => {
+        const p = qr.parsePayload(text, session().tenant.id);
+        if (p.error) { say(`<i class="bi bi-x-octagon"></i> ${t("qr_invalid")}`, "bad"); return; }
+        const i = students.findIndex((s) => s.id === p.studentId && !s.former);
+        if (i < 0) {
+          let name = "";
+          try { const d = await fs.getDoc(ref("students", p.studentId)); if (d.exists()) name = `${d.data().code} ${d.data().name}`; } catch (e) { /* المحاضر مش بيشوف بيانات الطالب */ }
+          say(`<i class="bi bi-exclamation-octagon-fill"></i> <b>${esc(name || t("this_student"))}</b> ${t("qr_wrong_group")}`, "bad");
+          return;
+        }
+        const s = students[i], cur = body.querySelector(`input[name="a_${i}"]:checked`);
+        if (cur && (cur.value === "present" || cur.value === "late")) { say(`<i class="bi bi-info-circle"></i> <b>${esc(s.name)}</b> ${t("qr_already")}`, "info"); return; }
+        const st = lateNow() ? "late" : "present";
+        body.querySelector(`#a_${i}_${st}`).checked = true;
+        sync(i); count();
+        const rowEl = body.querySelector(`.att-row[data-i="${i}"]`);
+        rowEl.classList.add("just-scanned"); setTimeout(() => rowEl.classList.remove("just-scanned"), 2500);
+        say(`<i class="bi bi-check-circle-fill"></i> <b>${esc(s.name)}</b> — ${t("att_" + st)}`, "ok");
+      });
+      scanBtn.innerHTML = `<i class="bi bi-stop-circle"></i> ${t("stop_scan")}`;
+      say(`<i class="bi bi-camera"></i> ${t("qr_point_camera")}`, "info");
+    } catch (e) {
+      console.error(e);
+      say(`<i class="bi bi-camera-video-off"></i> ${t("camera_denied")}`, "bad");
+    }
   });
   body.querySelector("#restPresent").addEventListener("click", () => {
     students.forEach((s, i) => { if (!body.querySelector(`input[name="a_${i}"]:checked`)) { body.querySelector(`#a_${i}_present`).checked = true; sync(i); } });

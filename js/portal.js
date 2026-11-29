@@ -1,15 +1,15 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129185730";
-import { auth, authMod, fs } from "./firebase.js?v=20261129185730";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129185730";
-import { requireSession, logout } from "./session.js?v=20261129185730";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129185730";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129185730";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129185730";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129185730";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange } from "./ops.js?v=20261129185730";
-import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129185730";
-import { loadVisibility } from "./visibility.js?v=20261129185730";
+import "./update-check.js?v=20261129185858";
+import { auth, authMod, fs } from "./firebase.js?v=20261129185858";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129185858";
+import { requireSession, logout } from "./session.js?v=20261129185858";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129185858";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129185858";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129185858";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129185858";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange } from "./ops.js?v=20261129185858";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129185858";
+import { loadVisibility } from "./visibility.js?v=20261129185858";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -160,6 +160,7 @@ function homeView() {
     <div class="portal-head">
       <span class="avatar-lg">${esc((stu.name || "?").trim().charAt(0))}</span>
       <div class="min-w-0"><h1 class="h4 fw-bold mb-1">${esc(stu.name)}</h1>${stu.code ? `<bdi class="code-chip">${esc(stu.code)}</bdi>` : ""}</div>
+      <button type="button" class="btn btn-brand ms-auto btn-wide" id="myQr"><i class="bi bi-qr-code"></i> ${t("my_qr")}</button>
     </div>
     ${alertsHtml()}
     <div class="row g-3">
@@ -173,7 +174,19 @@ function homeView() {
       ${v.discipline && discs.length ? card("discipline_log", disciplineTable(discs, () => {}, { withCourse: true }), "bi-exclamation-octagon") : ""}
     </div>`;
   root.querySelector("#editMe").addEventListener("click", () => openEditMe(stu));
+  root.querySelector("#myQr").addEventListener("click", () => showQr(stu));
   root.querySelector("#emailMe").addEventListener("click", () => openEmail(stu));
+}
+
+// كود الحضور: الطالب بيفتحه من موبايله والموظف أو المحاضر يصوّره
+async function showQr(stu) {
+  const body = openModal(t("my_qr"), `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "md", submitLabel: t("close") });
+  try {
+    const qr = await import("./qr.js?v=20261129185858");
+    body.innerHTML = `<div class="qr-card"><div class="qr-img">${await qr.qrSvg(qr.qrPayload(S.tenant.id, stu.id), 8)}</div>
+      <div class="fw-bold fs-5 mt-2">${esc(stu.name)}</div><bdi class="code-chip">${esc(stu.code)}</bdi>
+      <p class="small text-muted mt-3 mb-0">${t("my_qr_note")}</p></div>`;
+  } catch (e) { body.innerHTML = `<div class="alert alert-danger">${t("err_generic")}</div>`; }
 }
 
 // ===== صفحة الكورس =====

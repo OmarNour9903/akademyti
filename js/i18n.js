@@ -697,7 +697,23 @@ const dict = {
     sched_need_rows: "اكتب تاريخ محاضرة واحدة على الأقل.",
     sched_create: "اعمل المحاضرات",
     sched_variable_text: "مواعيد متغيرة (شوف المحاضرات)",
-    upcoming: "جاية"
+    upcoming: "جاية",
+    scan_qr: "امسح QR",
+    stop_scan: "وقف الكاميرا",
+    qr_invalid: "الكود ده مش كود حضور من الأكاديمية.",
+    this_student: "الطالب ده",
+    qr_wrong_group: "مش في المجموعة دي. خليه يرجع للريسبشن يتأكد من مجموعته ومواعيده.",
+    qr_already: "متسجل حضوره قبل كده.",
+    qr_point_camera: "وجّه الكاميرا على كود الطالب. الحضور بيتعلّم لوحده، وفي الآخر دوس احفظ الحضور.",
+    camera_denied: "مش قادر أفتح الكاميرا. اسمح للمتصفح يستخدمها من إعداداته وجرب تاني.",
+    late_after: "التأخير بعد",
+    minutes: "دقيقة",
+    late_after_hint: "لو الطالب اتصوّر كوده بعد بداية المحاضرة بالمدة دي، بيتعلّم متأخر.",
+    err_minutes: "المدة من 0 لـ 180 دقيقة.",
+    my_qr: "كود الحضور",
+    my_qr_note: "افتح الكود ده لما توصل المحاضرة، والموظف أو المحاضر هيصوّره عشان يسجل حضورك.",
+    att_card: "كارت الحضور",
+    att_card_note: "اطبع الكارت ده للطالب، أو خليه يفتح الكود من بوابته."
   },
   en: {
     brand: "Akademyti",
@@ -1397,7 +1413,23 @@ const dict = {
     sched_need_rows: "Enter at least one session date.",
     sched_create: "Create sessions",
     sched_variable_text: "Variable schedule (see sessions)",
-    upcoming: "Upcoming"
+    upcoming: "Upcoming",
+    scan_qr: "Scan QR",
+    stop_scan: "Stop camera",
+    qr_invalid: "This isn't an attendance code from this academy.",
+    this_student: "This student",
+    qr_wrong_group: "isn't in this group. Send them to reception to check their group and schedule.",
+    qr_already: "is already marked present.",
+    qr_point_camera: "Point the camera at the student's code. Attendance is marked automatically; tap Save attendance at the end.",
+    camera_denied: "Couldn't open the camera. Allow camera access in the browser settings and try again.",
+    late_after: "Late after",
+    minutes: "min",
+    late_after_hint: "If a code is scanned this long after the session starts, the student is marked late.",
+    err_minutes: "Enter 0 to 180 minutes.",
+    my_qr: "Attendance code",
+    my_qr_note: "Show this code when you arrive; staff or your instructor will scan it to mark you present.",
+    att_card: "Attendance card",
+    att_card_note: "Print this card for the student, or they can open the code in their portal."
   }
 };
 

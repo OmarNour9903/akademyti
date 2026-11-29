@@ -1,6 +1,6 @@
 // تنبيه "فيه تحديث": لو اترفعت نسخة جديدة والصفحة مفتوحة على القديمة، بيظهر شريط فيه زرار "تحديث"
 // الفحص كل دقيقة، ولما الموظف يرجع للتاب. رقم النسخة بيتكتب في version.json من tools/bump-version.py
-import { t } from "./i18n.js?v=20261129185730";
+import { t } from "./i18n.js?v=20261129185858";
 
 const CURRENT = new URL(import.meta.url).searchParams.get("v") || "";
 const EVERY = 60 * 1000;

@@ -386,3 +386,7 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .report-tabs .nav-link.active { background: var(--ink); border-color: var(--ink); color: #fff; }
 .print-report { padding: 1rem; font-family: var(--bs-body-font-family); }
 .print-report .card { border: 1px solid #ccc !important; break-inside: avoid; }
+
+/* تفاصيل التغيير في سجل النشاط */
+.audit-diff { margin-top: .35rem; padding: .5rem .65rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-sm); font-size: .85rem; }
+.audit-diff del { color: var(--danger); }

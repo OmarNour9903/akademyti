@@ -27,7 +27,10 @@ service cloud.firestore {
         || (request.resource.data.type == 'instructor' && can(request.resource.data.tenantId, 'instructors', 'add') && !request.resource.data.keys().hasAny(['perms', 'special']));
       // الصلاحيات والحالة بيعدّلها المدير بس
       allow update: if isOwner()
-        || (isTenantAdmin(resource.data.tenantId) && request.resource.data.tenantId == resource.data.tenantId);
+        || (isTenantAdmin(resource.data.tenantId) && request.resource.data.tenantId == resource.data.tenantId)
+        // المستخدم بيحدّث إيميله بس بعد ما غيّره في حساب الدخول وأكده
+        || (request.auth.uid == uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email'])
+            && request.resource.data.email == request.auth.token.email);
       allow delete: if false;
     }
 
@@ -275,6 +278,12 @@ service cloud.firestore {
           return coll == 'students' && changed().hasOnly(['courseIds'])
             && (can(t, 'enrollments', 'add') || can(t, 'enrollments', 'edit') || hasSpecial(t, 'refund') || hasSpecial(t, 'transferStudent'));
         }
+        // الطالب بيعدّل بياناته الشخصية بس (الاسم والكود في إيد الأكاديمية)، والإيميل لازم يطابق حساب الدخول
+        function studentSelfEdit() {
+          return coll == 'students' && isStudent() && id == myRef()
+            && changed().hasOnly(['phone', 'university', 'faculty', 'year', 'address', 'birthDate', 'email', 'selfUpdatedAt'])
+            && (!changed().hasAny(['email']) || request.resource.data.email == request.auth.token.email);
+        }
         allow read: if generic() && (can(t, coll, 'view') || portalRead());
         allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll)
           && (coll != 'groups' || request.resource.data.get('link', '') == '' || can(t, 'links', 'add'));
@@ -282,7 +291,7 @@ service cloud.firestore {
           && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll) && (coll != 'groups' || linkOk()))
             || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll)
             || (coll == 'groups' && changed().hasOnly(['link', 'sessionLinks']) && linkOk())
-            || instructorAttendance() || courseIdsOk());
+            || instructorAttendance() || courseIdsOk() || studentSelfEdit());
         allow delete: if generic() && isTenantAdmin(t);
       }
     }

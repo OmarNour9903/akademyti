@@ -1,4 +1,4 @@
-import { db, fs } from "./firebase.js?v=20261129153702";
+import { db, fs } from "./firebase.js?v=20261129154501";
 
 let S;
 export const setSession = (s) => { S = s; };
@@ -59,7 +59,7 @@ export async function audit(action, entity, entityId, label, before = null, afte
     await fs.addDoc(col("auditLog"), {
       action, entity, entityId, label: label || "",
       before: plain(before), after: plain(after),
-      actorUid: S.user.uid, actorName: S.profile.name || S.user.email,
+      actorUid: S.user.uid, actorName: S.profile.name || S.user.email, actorType: S.role || "",
       at: fs.serverTimestamp()
     });
   } catch (e) { console.error("audit failed", e); }

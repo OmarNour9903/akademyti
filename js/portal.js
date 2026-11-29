@@ -1,14 +1,14 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129153702";
-import { auth, authMod, fs } from "./firebase.js?v=20261129153702";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129153702";
-import { requireSession, logout } from "./session.js?v=20261129153702";
-import { setSession, col, ref } from "./data.js?v=20261129153702";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129153702";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129153702";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129153702";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129153702";
-import { loadVisibility } from "./visibility.js?v=20261129153702";
+import "./update-check.js?v=20261129154501";
+import { auth, authMod, fs } from "./firebase.js?v=20261129154501";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129154501";
+import { requireSession, logout } from "./session.js?v=20261129154501";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129154501";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129154501";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129154501";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129154501";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129154501";
+import { loadVisibility } from "./visibility.js?v=20261129154501";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -63,6 +63,17 @@ async function studentPortal() {
     v.evaluations ? safe(q("evaluations", fs.where("studentId", "==", sid)).then(rows)) : []
   ]);
   const stu = stuSnap && stuSnap.exists() ? { id: stuSnap.id, ...stuSnap.data() } : { id: sid, name: S.profile.name, code: "" };
+  // الطالب غيّر إيميل الدخول وأكده: نحدّث ملفه وحسابه، ويتسجل في سجل النشاط
+  const authEmail = (S.user.email || "").toLowerCase();
+  if (authEmail && stuSnap && stuSnap.exists() && authEmail !== (stu.email || "").toLowerCase()) {
+    try {
+      const old = stu.email || "";
+      await fs.updateDoc(ref("students", sid), { email: authEmail, selfUpdatedAt: fs.serverTimestamp() });
+      if ((S.profile.email || "").toLowerCase() !== authEmail) await fs.updateDoc(userRef(S.user.uid), { email: authEmail });
+      await audit("update", "students", sid, `${stu.code} ${stu.name} — ${t("email_changed")}`, { email: old }, { email: authEmail });
+      stu.email = authEmail;
+    } catch (e) { console.error(e); }
+  }
   const susp = activeSuspension(discs);
   const blocked = (r) => !!susp && (susp.restrictions || []).includes(r);
 
@@ -101,6 +112,10 @@ async function studentPortal() {
     <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
       ${stu.code ? `<span class="badge text-bg-dark font-monospace fs-6">${esc(stu.code)}</span>` : ""}
       <h1 class="h4 fw-bold mb-0">${esc(stu.name)}</h1>
+      <span class="ms-auto d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-wide" id="editMe"><i class="bi bi-pencil-square"></i> ${t("edit_my_data")}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary btn-wide" id="emailMe"><i class="bi bi-envelope"></i> ${t("change_email")}</button>
+      </span>
     </div>
     ${overdue.n ? `<div class="alert alert-danger d-flex gap-2 align-items-start"><i class="bi bi-exclamation-triangle-fill"></i><div>${t("portal_overdue")} <b>${overdue.n}</b> — ${t("amount")}: <b>${fmtMoney(overdue.amt)}</b></div></div>` : ""}
     ${susp ? `<div class="alert alert-warning d-flex gap-2 align-items-start"><i class="bi bi-slash-circle"></i><div>${t("suspended_until")} <bdi class="fw-semibold">${esc(susp.endDate)}</bdi> — ${esc(susp.reason)}${(susp.restrictions || []).length ? `<div class="small">${t("disc_blocked")}: ${susp.restrictions.map((r) => t("rs_" + r)).join("، ")}</div>` : ""}</div></div>` : ""}
@@ -130,7 +145,7 @@ async function studentPortal() {
       const st = attStats(SE, stu.id);
       out.push(card("attendance", SE.length ? `<div class="att-summary mb-3">${["present", "late", "early", "absent"].map((a) => `<span>${attBadge(a)} <b>${st[a]}</b></span>`).join("")}${st.excused ? `<span>${t("of_them_excused")}: <b>${st.excused}</b></span>` : ""}<span>${t("attendance_rate")}: <b>${pctText(st.pct)}</b></span></div>
         <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("date")}</th><th>${t("course")}</th><th>${t("topic")}</th><th>${t("status")}</th></tr></thead>
-        <tbody>${[...SE].reverse().map((x) => `<tr><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td class="small">${esc(x.courseName)}</td><td>${esc(x.topic || "-")}</td><td>${attBadge((x.attendance || {})[stu.id])}</td></tr>`).join("")}</tbody></table></div>` : none("no_att_yet"), "bi-calendar-check"));
+        <tbody>${[...SE].sort((a, b) => (b.date || "").localeCompare(a.date || "")).map((x) => `<tr><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td class="small">${esc(x.courseName)}</td><td>${esc(x.topic || "-")}</td><td>${attBadge((x.attendance || {})[stu.id])}</td></tr>`).join("")}</tbody></table></div>` : none("no_att_yet"), "bi-calendar-check"));
     }
     if (v.evaluations) {
       const ev = E.filter((e) => evals.find((x) => x.id === e.id) || (v.attendance && SE.some((s) => s.courseId === e.courseId)));
@@ -160,7 +175,56 @@ async function studentPortal() {
     root.querySelector("#pRows").innerHTML = out.join("") || card("portal", none("portal_nothing"));
   };
   root.querySelectorAll(".cf-btn").forEach((b) => b.addEventListener("click", () => { studentFilter.c = b.dataset.course; draw(); }));
+  root.querySelector("#editMe").addEventListener("click", () => openEditMe(stu));
+  root.querySelector("#emailMe").addEventListener("click", () => openEmail(stu));
   draw();
+}
+
+// ===== الطالب بيعدّل بياناته الشخصية (الاسم والكود في إيد الأكاديمية) =====
+const SELF_FIELDS = [["phone", "phone", "tel"], ["birthDate", "birth_date", "date"], ["university", "university", "text"], ["faculty", "faculty", "text"], ["year", "study_year", "text"], ["address", "address", "text"]];
+function openEditMe(stu) {
+  const html = `<p class="small text-muted">${t("edit_my_data_note")}</p><div class="row g-3">${SELF_FIELDS.map(([k, l, type]) => `<div class="col-md-6">
+    <label class="form-label" for="me_${k}">${t(l)}${k === "phone" ? ' <span class="text-danger">*</span>' : ""}</label>
+    <input id="me_${k}" name="${k}" type="${type}" class="form-control" value="${esc(stu[k] || "")}" ${type === "tel" ? 'dir="ltr" inputmode="tel" autocomplete="tel"' : ""} ${k === "phone" ? "required" : ""}></div>`).join("")}</div>`;
+  openModal(t("edit_my_data"), html, async (form) => {
+    const after = {}, before = {};
+    for (const [k] of SELF_FIELDS) {
+      const v = form.elements[k].value.trim();
+      if ((stu[k] || "") !== v) { after[k] = v; before[k] = stu[k] || ""; }
+    }
+    if (form.elements.phone.value.trim() === "") throw new UserError("required");
+    if (!Object.keys(after).length) return;
+    await fs.updateDoc(ref("students", stu.id), { ...after, selfUpdatedAt: fs.serverTimestamp() });
+    await audit("update", "students", stu.id, `${stu.code} ${stu.name} — ${t("self_edit")}`, before, after);
+    toast(t("saved"));
+    start();
+  }, { size: "md" });
+}
+
+// ===== تغيير إيميل الدخول: بيوصل إيميل تأكيد على الإيميل الجديد، والتغيير بيحصل بعد التأكيد =====
+function openEmail(stu) {
+  const html = `<p class="small text-muted">${t("change_email_note")}</p><div class="row g-3">
+    <div class="col-12"><label class="form-label">${t("current_email")}</label><input class="form-control" dir="ltr" value="${esc(S.user.email)}" disabled></div>
+    <div class="col-12"><label class="form-label" for="newEmail">${t("new_email")}</label><input id="newEmail" name="email" type="email" class="form-control" dir="ltr" autocomplete="email" required></div>
+    <div class="col-12"><label class="form-label" for="emPw">${t("current_password")}</label><input id="emPw" name="pw" type="password" class="form-control" dir="ltr" autocomplete="current-password" required></div>
+  </div>`;
+  openModal(t("change_email"), html, async (form) => {
+    const email = form.email.value.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new UserError("err_invalid_email");
+    if (email === (S.user.email || "").toLowerCase()) throw new UserError("same_email");
+    try {
+      const user = auth.currentUser;
+      await authMod.reauthenticateWithCredential(user, authMod.EmailAuthProvider.credential(user.email, form.pw.value));
+      await authMod.verifyBeforeUpdateEmail(user, email);
+    } catch (e) {
+      console.error(e);
+      const c = e.code || "";
+      throw new UserError(["auth/wrong-password", "auth/invalid-credential", "auth/invalid-login-credentials"].includes(c) ? "wrong_current_password"
+        : c === "auth/email-already-in-use" ? "err_email_used" : c === "auth/invalid-email" ? "err_invalid_email" : "err_generic");
+    }
+    await audit("update", "students", stu.id, `${stu.code} ${stu.name} — ${t("email_change_requested")}`, { email: S.user.email }, { email });
+    toast(`${t("email_verify_sent")} ${email}`);
+  }, { size: "md", submitLabel: t("send_verification") });
 }
 
 // ================= بوابة المحاضر =================

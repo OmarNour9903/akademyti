@@ -1,11 +1,11 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs } from "../firebase.js?v=20261129153702";
-import { t } from "../i18n.js?v=20261129153702";
-import { esc } from "../util.js?v=20261129153702";
-import { col, session } from "../data.js?v=20261129153702";
-import { can, MODULES, label } from "../perms.js?v=20261129153702";
-import { fmtMoney } from "../crud.js?v=20261129153702";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129153702";
+import { fs } from "../firebase.js?v=20261129154501";
+import { t } from "../i18n.js?v=20261129154501";
+import { esc } from "../util.js?v=20261129154501";
+import { col, session } from "../data.js?v=20261129154501";
+import { can, MODULES, label } from "../perms.js?v=20261129154501";
+import { fmtMoney } from "../crud.js?v=20261129154501";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129154501";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>

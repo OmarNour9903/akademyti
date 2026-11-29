@@ -1,8 +1,8 @@
 // إشعارات الطالب والمحاضر جوه البوابة (أيقونة الجرس)
 // كل إشعار: { to: "student:<id>" | "instructor:<id>", kind, p (بيانات النص), link (صفحة في البوابة), read }
 // رقم المستند بيتبني من الوقت بالعكس، فالأحدث بييجي الأول من غير فهرس إضافي
-import { db, fs } from "./firebase.js?v=20261129193419";
-import { session, col } from "./data.js?v=20261129193419";
+import { db, fs } from "./firebase.js?v=20261129193537";
+import { session, col } from "./data.js?v=20261129193537";
 
 const newId = () => String(1e13 - Date.now()).padStart(13, "0") + "_" + Math.random().toString(36).slice(2, 7);
 const clean = (p) => Object.fromEntries(Object.entries(p || {}).filter(([, v]) => v != null && v !== "").map(([k, v]) => [k, typeof v === "number" ? v : String(v).slice(0, 200)]));

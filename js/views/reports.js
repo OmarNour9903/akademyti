@@ -1,11 +1,11 @@
 // التقارير المالية: الأكاديمية لفترة، الكورسات والمجموعات، كشف حساب طالب
-import { fs } from "../firebase.js?v=20261129201233";
-import { t, currentLang } from "../i18n.js?v=20261129201233";
-import { esc } from "../util.js?v=20261129201233";
-import { col, session } from "../data.js?v=20261129201233";
-import { fmtMoney, statusBadge } from "../crud.js?v=20261129201233";
-import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261129201233";
-import { myTreasuries, readBalance } from "../money.js?v=20261129201233";
+import { fs } from "../firebase.js?v=20261129201348";
+import { t, currentLang } from "../i18n.js?v=20261129201348";
+import { esc } from "../util.js?v=20261129201348";
+import { col, session } from "../data.js?v=20261129201348";
+import { fmtMoney, statusBadge } from "../crud.js?v=20261129201348";
+import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261129201348";
+import { myTreasuries, readBalance } from "../money.js?v=20261129201348";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;
@@ -35,7 +35,7 @@ export async function render(root) {
     <div id="repBody"><div class="text-center text-muted py-5"><div class="spinner-border"></div></div></div>`;
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; render(root); }));
   root.querySelector("#xlsRep").addEventListener("click", async () => {
-    (await import("../excel.js?v=20261129201233")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
+    (await import("../excel.js?v=20261129201348")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
   });
   // الطباعة بتنسخ التقرير في منطقة الطباعة (نفس طريقة الإيصال)
   root.querySelector("#printRep").addEventListener("click", () => {

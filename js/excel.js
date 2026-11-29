@@ -1,6 +1,6 @@
 // تصدير Excel بمكتبة SheetJS (بتتحمل أول مرة بس لما حد يدوس تصدير)
-import { t, currentLang } from "./i18n.js?v=20261129192000";
-import { toast } from "./util.js?v=20261129192000";
+import { t, currentLang } from "./i18n.js?v=20261129192447";
+import { toast } from "./util.js?v=20261129192447";
 
 const SRC = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
 let loading = null;
@@ -17,9 +17,12 @@ function loadXlsx() {
 // "1,500 ج.م" أو "75%" بتتحول لرقم عشان Excel يقدر يجمعها
 export function cellValue(text) {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
-  const m = s.match(/^(-?[\d,]+(?:\.\d+)?)\s*(?:ج\.م|EGP|جنيه)?$/);
-  if (m) return Number(m[1].replace(/,/g, ""));
-  return s;
+  const m = s.match(/^(-?[\d,]+(?:\.\d+)?)\s*(ج\.م|EGP|جنيه)?$/);
+  if (!m) return s;
+  // أرقام الموبايل والأكواد (بتبدأ بصفر أو طويلة) بتفضل نص عشان الصفر ما يضيعش
+  const digits = m[1].replace(/[-,.]/g, "");
+  if (!m[2] && (/^0/.test(m[1]) || digits.length >= 9)) return s;
+  return Number(m[1].replace(/,/g, ""));
 }
 
 // الجدول من الصفحة → صفوف (الأعمدة اللي من غير عنوان زي الأزرار بتتشال)

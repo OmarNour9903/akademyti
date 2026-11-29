@@ -1,11 +1,12 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261129185858";
-import { t, currentLang } from "./i18n.js?v=20261129185858";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129185858";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129185858";
-import { can, hasSpecial } from "./perms.js?v=20261129185858";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261129185858";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129185858";
+import { db, fs } from "./firebase.js?v=20261129190758";
+import { t, currentLang } from "./i18n.js?v=20261129190758";
+import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261129190758";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129190758";
+import { can, hasSpecial } from "./perms.js?v=20261129190758";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261129190758";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129190758";
+import { notifyStudent, notifyInstructors } from "./notify.js?v=20261129190758";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -122,6 +123,8 @@ export async function openEnroll(student, done) {
     batch.update(ref("students", student.id), { courseIds });
     await batch.commit();
     await audit("create", "enrollments", eRef.id, `${student.code} ← ${g.code}`, null, { finalPrice, discount, discountReason: doc.discountReason, installments: plan.length });
+    notifyStudent(student.id, "enrolled", { course: g.courseName, group: g.code }, `#course/${eRef.id}`);
+    notifyInstructors(g.instructorIds, "inst_student", { group: g.code, course: g.courseName, student: student.name }, `#group/${g.id}`);
     toast(t("saved"));
     done();
   }, { submitLabel: t("enroll"), size: "lg" });
@@ -236,11 +239,19 @@ export async function openPayment(e, done, preset = {}) {
       tx.update(balRef(treasury.id), { balance: fs.increment(amount), lastTxId: pRef.id, lastTxColl: "payments" });
     });
     await audit("create", "payments", pRef.id, `${code} — ${e.studentCode} — ${amount}`, null, { amount, instNo, treasury: treasury.name });
+    if (preset.requestId) notifyStudent(receipt.studentId, "pay_approved", { amount: fmtMoney(amount), course: receipt.courseName }, `#course/${e.id}`);
     toast(`${t("saved")} — ${code}`);
     printReceipt({ ...receipt, createdAt: null });
     done();
   }, { submitLabel: t("save_and_print"), size: "lg" });
   body.querySelectorAll("input[name=instNo]").forEach((r) => r.addEventListener("change", () => { body.closest("form").amount.value = r.dataset.left; }));
+}
+
+// رسالة واتساب جاهزة بتفكّر الطالب بالقسط المتأخر
+export function reminderLink(phone, name, e, i) {
+  const S = session();
+  const msg = fill(t("reminder_msg"), { name: String(name || "").split(" ")[0], no: i.no, course: e.courseName, amount: fmtMoney(round2(i.amount - (i.paid || 0))), date: i.dueDate, academy: S.tenant.name });
+  return waLink(phone, msg);
 }
 
 // ===== الإيصال =====
@@ -285,7 +296,10 @@ export function renderStudentEnrollments(box, student, list, reload) {
   if (!list.length) { box.innerHTML = head + `<p class="text-muted small mb-0">${t("no_enrollments")}</p>`; }
   else {
     const all = list.reduce((a, e) => { const x = enrollmentTotals(e); a.total += x.total; a.paid += x.paid; a.rem += x.remaining; a.od += x.overdueCount; return a; }, { total: 0, paid: 0, rem: 0, od: 0 });
-    box.innerHTML = head + (all.od ? `<div class="alert alert-danger py-2"><i class="bi bi-exclamation-triangle"></i> ${t("overdue_warning")} (${all.od})</div>` : "") +
+    const firstOd = all.od ? list.filter((e) => e.status === "active").flatMap((e) => (e.installments || []).filter((i) => instState(i) === "overdue").map((i) => ({ e, i })))[0] : null;
+    const remind = firstOd && student.phone ? reminderLink(student.phone, student.name, firstOd.e, firstOd.i) : "";
+    box.innerHTML = head + (all.od ? `<div class="alert alert-danger py-2 d-flex flex-wrap align-items-center gap-2"><span><i class="bi bi-exclamation-triangle"></i> ${t("overdue_warning")} (${all.od})</span>
+      ${remind ? `<a class="btn btn-sm btn-wa btn-wide ms-auto" href="${remind}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> ${t("send_reminder")}</a>` : ""}</div>` : "") +
       list.map((e) => `<div class="enroll-card">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
           <a href="#group/${e.groupId}" class="badge text-bg-light font-monospace text-decoration-none">${esc(e.groupCode)}</a>
@@ -405,6 +419,7 @@ export async function openCancel(e, done) {
       await batch.commit();
     }
     await audit("update", "enrollments", e.id, `${e.studentCode} — ${t("cancel_enrollment")}`, { status: e.status }, { status: "cancelled", reason, refund });
+    notifyStudent(e.studentId, "enroll_cancelled", { course: e.courseName, group: e.groupCode }, "#home");
     toast(t("saved"));
     done();
   }, { submitLabel: t("cancel_enrollment"), danger: true, size: "md" });
@@ -443,6 +458,8 @@ export async function openTransfer(e, done) {
     batch.update(ref("groups", g.id), { enrolledCount: fs.increment(1) });
     await batch.commit();
     await audit("update", "enrollments", e.id, `${e.studentCode}: ${e.groupCode} → ${g.code}`, { group: e.groupCode, finalPrice: e.finalPrice }, { group: g.code, finalPrice, reason });
+    notifyStudent(e.studentId, "transferred", { course: g.courseName, group: g.code }, `#course/${e.id}`);
+    notifyInstructors(g.instructorIds, "inst_student", { group: g.code, course: g.courseName, student: e.studentName }, `#group/${g.id}`);
     toast(t("saved"));
     done();
   }, { submitLabel: t("transfer_student"), size: "md" });

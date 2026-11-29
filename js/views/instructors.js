@@ -1,11 +1,11 @@
-import { fs } from "../firebase.js?v=20261129185858";
-import { t } from "../i18n.js?v=20261129185858";
-import { esc, toast } from "../util.js?v=20261129185858";
-import { col, session, audit } from "../data.js?v=20261129185858";
-import { can, hasSpecial } from "../perms.js?v=20261129185858";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129185858";
-import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129185858";
-import { groupsTable } from "./groups.js?v=20261129185858";
+import { fs } from "../firebase.js?v=20261129190758";
+import { t } from "../i18n.js?v=20261129190758";
+import { esc, toast, phoneLinks } from "../util.js?v=20261129190758";
+import { col, session, audit } from "../data.js?v=20261129190758";
+import { can, hasSpecial } from "../perms.js?v=20261129190758";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129190758";
+import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129190758";
+import { groupsTable } from "./groups.js?v=20261129190758";
 
 const statuses = ["active", "suspended", "archived"];
 const payTypes = ["salary", "percentage", "perStudent", "hourly"];
@@ -61,7 +61,7 @@ export async function renderDetail(root, id) {
     </div>
     <div class="row g-3">
       <div class="col-lg-6"><div class="card card-soft p-4 h-100">
-        ${infoGrid([["specialty", esc(x.specialty)], ["phone", `<span dir="ltr">${esc(x.phone)}</span>`], ["email", `<span dir="ltr">${esc(x.email)}</span>`],
+        ${infoGrid([["specialty", esc(x.specialty)], ["phone", phoneLinks(x.phone)], ["email", `<span dir="ltr">${esc(x.email)}</span>`],
           ["qualifications", esc(x.qualifications)], ["pay_type", payText(x)], ["portal_account", accountBox]])}
       </div></div>
       <div class="col-lg-6"><div class="card card-soft p-4 h-100">
@@ -80,12 +80,12 @@ export async function renderDetail(root, id) {
   const reload = () => renderDetail(root, id);
   root.querySelector("#editBtn")?.addEventListener("click", () => view.openForm(x, reload));
   root.querySelector("#resetBtn")?.addEventListener("click", async () => { await sendReset(x.email); await audit("update", "instructors", x.id, `${x.code} ${x.name} — ${t("send_reset")}`, null, { email: x.email }); toast(t("reset_sent_to") + " " + x.email); });
-  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129185858").then((m) => m.openCreateLogin("instructors", "instructor", x, reload)));
+  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129190758").then((m) => m.openCreateLogin("instructors", "instructor", x, reload)));
   if (!can(S, "groups", "view")) { root.querySelector("#groupsBox").textContent = t("no_permission"); root.querySelector("#duesBox").textContent = t("no_permission"); return; }
   const snap = await fs.getDocs(fs.query(col("groups"), fs.where("instructorIds", "array-contains", id)));
   const groups = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((g) => !g.deleted);
   root.querySelector("#groupsBox").innerHTML = groupsTable(groups);
-  const ops = await import("../ops.js?v=20261129185858");
+  const ops = await import("../ops.js?v=20261129190758");
   const sessions = await ops.instructorSessions(root.querySelector("#sesBox"), id);
-  import("../dues.js?v=20261129185858").then((m) => m.instructorDues(root.querySelector("#duesBox"), x, groups, sessions)).catch((e) => console.error(e));
+  import("../dues.js?v=20261129190758").then((m) => m.instructorDues(root.querySelector("#duesBox"), x, groups, sessions)).catch((e) => console.error(e));
 }

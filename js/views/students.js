@@ -1,12 +1,12 @@
-import { t } from "../i18n.js?v=20261129185858";
-import { esc, toast, openModal } from "../util.js?v=20261129185858";
-import { session, ref, audit } from "../data.js?v=20261129185858";
-import { fs } from "../firebase.js?v=20261129185858";
-import { can, hasSpecial } from "../perms.js?v=20261129185858";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129185858";
-import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129185858";
-import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129185858";
-import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129185858";
+import { t } from "../i18n.js?v=20261129190758";
+import { esc, toast, openModal, phoneLinks } from "../util.js?v=20261129190758";
+import { session, ref, audit } from "../data.js?v=20261129190758";
+import { fs } from "../firebase.js?v=20261129190758";
+import { can, hasSpecial } from "../perms.js?v=20261129190758";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129190758";
+import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129190758";
+import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129190758";
+import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129190758";
 
 const statuses = ["active", "suspended", "archived"];
 
@@ -92,7 +92,7 @@ export async function renderDetail(root, id) {
     <div class="row g-3">
       <div class="col-12"><div class="card card-soft p-4">
         <div class="row">
-          <div class="col-lg-6">${infoGrid([["phone", `<span dir="ltr">${esc(s.phone)}</span>`], ["email", `<span dir="ltr">${esc(s.email)}</span>`], ["birth_date", s.birthDate ? `<span dir="ltr">${esc(s.birthDate)}</span> (${age(s.birthDate)})` : ""], ["address", esc(s.address)]])}</div>
+          <div class="col-lg-6">${infoGrid([["phone", phoneLinks(s.phone)], ["email", `<span dir="ltr">${esc(s.email)}</span>`], ["birth_date", s.birthDate ? `<span dir="ltr">${esc(s.birthDate)}</span> (${age(s.birthDate)})` : ""], ["address", esc(s.address)]])}</div>
           <div class="col-lg-6">${infoGrid([["university", esc(s.university)], ["faculty", esc(s.faculty)], ["study_year", esc(s.year)], ["portal_account", accountBox]])}</div>
         </div>
         ${s.notes ? `<hr><h2 class="h6 fw-bold">${t("notes")}</h2><p class="mb-0 pre-line">${esc(s.notes)}</p>` : ""}
@@ -111,7 +111,7 @@ export async function renderDetail(root, id) {
   const reload = () => renderDetail(root, id);
   root.querySelector("#editBtn")?.addEventListener("click", () => view.openForm(s, reload));
   root.querySelector("#qrBtn").addEventListener("click", async () => {
-    const qr = await import("../qr.js?v=20261129185858");
+    const qr = await import("../qr.js?v=20261129190758");
     const svg = await qr.qrSvg(qr.qrPayload(S.tenant.id, s.id), 8);
     const card = `<div class="qr-card print-card"><div class="small text-muted">${esc(S.tenant.name)}</div><div class="qr-img">${svg}</div>
       <div class="fw-bold fs-5 mt-2">${esc(s.name)}</div><bdi class="code-chip">${esc(s.code)}</bdi></div>`;
@@ -123,7 +123,7 @@ export async function renderDetail(root, id) {
     }, { size: "md", submitLabel: t("print"), allowInPreview: true });
   });
   root.querySelector("#resetBtn")?.addEventListener("click", async () => { await sendReset(s.email); await audit("update", "students", s.id, `${s.code} ${s.name} — ${t("send_reset")}`, null, { email: s.email }); toast(t("reset_sent_to") + " " + s.email); });
-  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129185858").then((m) => m.openCreateLogin("students", "student", s, reload)));
+  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129190758").then((m) => m.openCreateLogin("students", "student", s, reload)));
 
   const draw = () => {
     const cid = courseFilter[id] || "";

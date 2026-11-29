@@ -1,11 +1,11 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs } from "../firebase.js?v=20261129185858";
-import { t } from "../i18n.js?v=20261129185858";
-import { esc } from "../util.js?v=20261129185858";
-import { col, session } from "../data.js?v=20261129185858";
-import { can, MODULES, label } from "../perms.js?v=20261129185858";
-import { fmtMoney } from "../crud.js?v=20261129185858";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129185858";
+import { fs } from "../firebase.js?v=20261129190758";
+import { t } from "../i18n.js?v=20261129190758";
+import { esc } from "../util.js?v=20261129190758";
+import { col, session } from "../data.js?v=20261129190758";
+import { can, MODULES, label } from "../perms.js?v=20261129190758";
+import { fmtMoney } from "../crud.js?v=20261129190758";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129190758";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -73,7 +73,7 @@ export async function render(root) {
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261129185858");
+    const ops = await import("../ops.js?v=20261129190758");
     const list = rows(snap).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {

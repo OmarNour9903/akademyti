@@ -1,11 +1,12 @@
 // الدفع أونلاين: طرق الدفع (المدير بيحددها)، طلب دفع من الطالب بصورة التحويل، ومراجعة الأكاديمية
-import { db, fs } from "./firebase.js?v=20261129185858";
-import { t } from "./i18n.js?v=20261129185858";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129185858";
-import { col, ref, audit, session } from "./data.js?v=20261129185858";
-import { can } from "./perms.js?v=20261129185858";
-import { fmtMoney } from "./crud.js?v=20261129185858";
-import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261129185858";
+import { db, fs } from "./firebase.js?v=20261129190758";
+import { t } from "./i18n.js?v=20261129190758";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129190758";
+import { col, ref, audit, session } from "./data.js?v=20261129190758";
+import { can } from "./perms.js?v=20261129190758";
+import { fmtMoney } from "./crud.js?v=20261129190758";
+import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261129190758";
+import { notifyStudent } from "./notify.js?v=20261129190758";
 
 export const PAY_TYPES = ["instapay", "transfer", "vodafone", "cash"];
 const TYPE_ICON = { instapay: "bi-lightning-charge", transfer: "bi-bank", vodafone: "bi-phone", cash: "bi-cash-coin" };
@@ -47,7 +48,7 @@ export async function payMethodsSettings(box, treasuries) {
   }));
   box.querySelectorAll("[data-pm-del]").forEach((b) => b.addEventListener("click", async () => {
     const old = list.find((x) => x.id === b.dataset.pmDel);
-    const { confirmBox } = await import("./util.js?v=20261129185858");
+    const { confirmBox } = await import("./util.js?v=20261129190758");
     if (!(await confirmBox(`${t("confirm_delete")} "${old.title}"؟`))) return;
     save(list.filter((x) => x.id !== old.id), `${t("delete")} ${old.title}`, old, null);
   }));
@@ -253,6 +254,7 @@ function rejectRequest(r, done) {
     const S = session();
     await fs.updateDoc(ref("paymentRequests", r.id), { status: "rejected", rejectReason: reason, reviewedBy: S.profile.name || "", reviewedByUid: S.user.uid, reviewedAt: fs.serverTimestamp() });
     await audit("update", "paymentRequests", r.id, `${r.studentCode} — ${t("reject")} ${r.amount}`, { status: "pending" }, { status: "rejected", reason });
+    notifyStudent(r.studentId, "pay_rejected", { amount: fmtMoney(r.amount), course: r.courseName, reason }, `#course/${r.enrollmentId}`);
     toast(t("saved"));
     done();
   }, { size: "md", danger: true, submitLabel: t("reject") });

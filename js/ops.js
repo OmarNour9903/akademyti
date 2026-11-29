@@ -1,10 +1,11 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261129185858";
-import { t } from "./i18n.js?v=20261129185858";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129185858";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261129185858";
-import { can } from "./perms.js?v=20261129185858";
-import { today } from "./enroll.js?v=20261129185858";
+import { fs } from "./firebase.js?v=20261129190758";
+import { t } from "./i18n.js?v=20261129190758";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129190758";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261129190758";
+import { can } from "./perms.js?v=20261129190758";
+import { today } from "./enroll.js?v=20261129190758";
+import { notifyStudent, notifyGroup, notifyCourse } from "./notify.js?v=20261129190758";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;
@@ -124,7 +125,7 @@ export async function groupSessions(box, group, onChange, { onLinkChange } = {})
           </td></tr>`; }).join("")}</tbody></table></div>` : empty("no_sessions")}`;
   const find = (id) => list.find((x) => x.id === id);
   box.querySelector("#addSession")?.addEventListener("click", () => openSession(group, null, list, reload));
-  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261129185858").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
+  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261129190758").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
   box.querySelectorAll("[data-link-edit]").forEach((b) => b.addEventListener("click", () => openLinkEditor(group, find(b.dataset.linkEdit), onLinkChange || reload)));
   box.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => openAttendance(find(b.dataset.att), group, reload)));
   box.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openSession(group, find(b.dataset.edit), list, reload)));
@@ -166,6 +167,8 @@ function openSession(group, existing, list, done) {
     if (existing) {
       await fs.updateDoc(ref("sessions", existing.id), { ...data, updatedAt: fs.serverTimestamp() });
       await audit("update", "sessions", existing.id, `${group.code} — ${t("session")} ${existing.no || ""}`, { date: existing.date, startTime: existing.startTime || "", endTime: existing.endTime || "", topic: existing.topic }, data);
+      if (date >= today() && (date !== existing.date || data.startTime !== (existing.startTime || "") || data.endTime !== (existing.endTime || "")))
+        notifyGroup(group, "session_changed", { no: existing.no || "", date, time: timeRange(data) });
       toast(t("saved"));
       done();
       return;
@@ -176,6 +179,7 @@ function openSession(group, existing, list, done) {
       attendance: {}, studentIds: [], names: {}, deleted: false, createdAt: fs.serverTimestamp(), createdBy: byName() };
     await fs.setDoc(r, doc);
     await audit("create", "sessions", r.id, `${group.code} — ${t("session")} ${no} (${date})`, null, data);
+    if (date >= today()) notifyGroup(group, "session_added", { no, date, time: timeRange(data) });
     toast(t("saved"));
     // بعد الحفظ على طول نفتح الحضور لو معاه صلاحية التعديل
     if (can(session(), "sessions", "edit")) afterClose(() => openAttendance({ id: r.id, ...doc }, group, done));
@@ -291,7 +295,7 @@ export async function openAttendance(sess, group, done, { roster } = {}) {
   };
   scanBtn.addEventListener("click", async () => {
     if (stopScan) { stop(); return; }
-    const qr = await import("./qr.js?v=20261129185858");
+    const qr = await import("./qr.js?v=20261129190758");
     try {
       stopScan = await qr.startScanner(body.querySelector("#scanBox"), async (text) => {
         const p = qr.parsePayload(text, session().tenant.id);
@@ -352,6 +356,7 @@ export function openEvaluation(e, stats, ev, done) {
     if (ev) await fs.updateDoc(r, data);
     else await fs.setDoc(r, { ...data, enrollmentId: e.id, studentId: e.studentId, studentCode: e.studentCode, studentName: e.studentName,
       groupId: e.groupId, groupCode: e.groupCode, courseId: e.courseId, courseName: e.courseName, deleted: false, createdAt: fs.serverTimestamp() });
+    notifyStudent(e.studentId, "eval_added", { course: e.courseName, group: e.groupCode }, `#course/${e.id}`);
     await audit(ev ? "update" : "create", "evaluations", e.id, `${e.studentCode} — ${e.groupCode}`, ev ? { attendanceGrade: ev.attendanceGrade ?? null, participationGrade: ev.participationGrade ?? null } : null, { attendanceGrade: a, participationGrade: p });
     toast(t("saved"));
     done();
@@ -435,6 +440,7 @@ export function bindDiscipline(box, list, reload) {
       if (!reason) throw new UserError("required");
       await fs.updateDoc(ref("discipline", d.id), { liftedAt: fs.serverTimestamp(), liftedBy: byName(), liftReason: reason, updatedAt: fs.serverTimestamp() });
       await audit("update", "discipline", d.id, `${d.studentCode} — ${t("lift_suspension")}`, null, { reason });
+      notifyStudent(d.studentId, "disc_lifted", { typeKey: "disc_" + d.type }, "#home");
       toast(t("saved"));
       reload();
     }, { submitLabel: t("lift_suspension"), size: "md" });
@@ -479,6 +485,7 @@ export function openDiscipline(student, courses, selCourse, done) {
     const r = fs.doc(col("discipline"));
     await fs.setDoc(r, data);
     await audit("create", "discipline", r.id, `${student.code} — ${t("disc_" + type)}`, null, { type, reason, date, days: data.days || null });
+    notifyStudent(student.id, "disc_added", { typeKey: "disc_" + type }, "#home");
     toast(t("saved"));
     done();
   }, { size: "md" });
@@ -545,6 +552,8 @@ function openContent(scope, existing, done) {
       const r = fs.doc(col("content"));
       await fs.setDoc(r, { ...data, courseId: scope.courseId, courseName: scope.courseName, by: byName(), deleted: false, createdAt: fs.serverTimestamp() });
       await audit("create", "content", r.id, title, null, data);
+      if (data.groupId) notifyGroup(scope.group, "content_added", { title }, { instructors: false });
+      else notifyCourse(scope.courseId, "content_added", { title });
     }
     toast(t("saved"));
     done();
@@ -593,6 +602,9 @@ export function onlineBlock(group) {
 }
 
 // تعديل اللينك: sess لو موجودة يقدر يختار "المحاضرة دي بس" أو "كل المحاضرات"
+// زرار جروب الواتساب بتاع المجموعة
+export const waGroupBtn = (g) => g && g.waGroup ? `<a class="btn btn-wa btn-sm btn-wide mt-2" href="${esc(g.waGroup)}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> ${t("wa_group_join")}</a>` : "";
+
 export function openLinkEditor(group, sess, done) {
   const cur = { all: group.link || "", one: sess ? sessionLink(group, sess.id) : "" };
   const startScope = sess ? "one" : "all";
@@ -616,6 +628,7 @@ export function openLinkEditor(group, sess, done) {
     else upd[`sessionLinks.${sess.id}`] = url ? { link: url, date: sess.date || "", no: sess.no || "", topic: sess.topic || "" } : fs.deleteField();
     await fs.updateDoc(ref("groups", group.id), upd);
     await audit("update", "groups", group.id, `${group.code} — ${t("manage_link")}${scope === "one" ? ` (${t("session")} ${sess.no || ""})` : ""}`, { link: old }, { link: url, scope });
+    if (url) notifyGroup(group, "link_changed", scope === "one" ? { no: sess.no || "" } : {});
     toast(t("saved"));
     done();
   }, { size: "md" });

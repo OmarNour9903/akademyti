@@ -1,10 +1,11 @@
-import { fs } from "../firebase.js?v=20261129185858";
-import { t } from "../i18n.js?v=20261129185858";
-import { esc, UserError } from "../util.js?v=20261129185858";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129185858";
-import { can, hasSpecial } from "../perms.js?v=20261129185858";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129185858";
-import { linkBtn, linkEditBtn } from "../ops.js?v=20261129185858";
+import { fs } from "../firebase.js?v=20261129190758";
+import { t } from "../i18n.js?v=20261129190758";
+import { esc, UserError } from "../util.js?v=20261129190758";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129190758";
+import { can, hasSpecial } from "../perms.js?v=20261129190758";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129190758";
+import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261129190758";
+import { notifyInstructors } from "../notify.js?v=20261129190758";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
@@ -52,6 +53,7 @@ export const view = crudView({
       { name: "capacity", label: "capacity", type: "number", min: 1, required: true },
       { name: "location", label: "location" },
       { name: "price", label: "group_price", type: "number", min: 0, disabled: lockPrice, hint: lockPrice ? "price_from_course" : "price_default_hint" },
+      { name: "waGroup", label: "wa_group", type: "url", ltr: true, col: "col-12", hint: "wa_group_hint" },
       { name: "instructorIds", label: "instructors", type: "checks", col: "col-12", options: cache.instructors.map((i) => ({ value: i.id, label: `${i.code} — ${i.name}` })) }
     ];
   },
@@ -64,9 +66,15 @@ export const view = crudView({
       if (data.price == null) data.price = Number(course.price) || 0;
     } else if (data.price == null && !("price" in data)) { /* السعر مقفول */ }
     if (data.capacity < 1) throw new UserError("err_capacity");
+    if (data.waGroup && !/^https:\/\/chat\.whatsapp\.com\//i.test(data.waGroup)) throw new UserError("err_wa_group");
     if (data.instructorIds) data.instructorNames = data.instructorIds.map((iid) => (cache.instructors.find((i) => i.id === iid) || {}).name || "");
     data.name = data.courseName || existing?.courseName || "";
     return data;
+  },
+  // المحاضر الجديد على المجموعة بيوصله إشعار
+  afterSave: async (id, doc, existing) => {
+    const added = (doc.instructorIds || []).filter((i) => !((existing && existing.instructorIds) || []).includes(i));
+    if (added.length) notifyInstructors(added, "inst_group", { group: doc.code, course: doc.courseName }, `#group/${id}`);
   },
   columns: [
     { key: "code", label: "code", render: (x) => `<span class="badge text-bg-light font-monospace">${esc(x.code)}</span>` },
@@ -95,7 +103,7 @@ export async function renderDetail(root, id) {
     <div class="row g-3">
       <div class="col-lg-6"><div class="card card-soft p-4 h-100">
         ${infoGrid([["start_date", `<span dir="ltr">${esc(g.startDate)}</span>`], ["end_date", `<span dir="ltr">${esc(g.endDate)}</span>`], ["schedule", esc(g.schedule)],
-          ["mode", t("mode_" + (g.mode || "offline"))], ["location", esc(g.location)], ["online_link", `${linkBtn(g.link, { label: true })} ${linkEditBtn("")}`],
+          ["mode", t("mode_" + (g.mode || "offline"))], ["location", esc(g.location)], ["online_link", `${linkBtn(g.link, { label: true })} ${linkEditBtn("")}`], ["wa_group", g.waGroup ? waGroupBtn(g) : ""],
           ["group_price", fmtMoney(g.price)], ["seats", `${seats(g)} / ${esc(g.capacity)}`]])}
       </div></div>
       <div class="col-lg-6"><div class="card card-soft p-4 h-100">
@@ -107,8 +115,8 @@ export async function renderDetail(root, id) {
       <div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3">${t("group_evaluations")}</h2><div id="evBox"></div></div></div>
       <div class="col-12"><div class="card card-soft p-4" id="contentBox"></div></div>
     </div>`;
-  import("../enroll.js?v=20261129185858").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261129185858").then((m) => {
+  import("../enroll.js?v=20261129190758").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261129190758").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه

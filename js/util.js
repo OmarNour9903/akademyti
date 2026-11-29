@@ -1,4 +1,23 @@
-import { t } from "./i18n.js?v=20261129185858";
+import { t } from "./i18n.js?v=20261129190758";
+
+// "اهلاً {name}" + {name:"عمر"}
+export const fill = (s, p = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => (p[k] ?? ""));
+// رقم مصري للواتساب: 01xxxxxxxxx → 201xxxxxxxxx
+export function waNumber(phone) {
+  let d = String(phone || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.length === 11 && d.startsWith("0")) d = "2" + d;
+  else if (d.length === 10 && d.startsWith("1")) d = "20" + d;
+  return d.length >= 10 ? d : "";
+}
+export const waLink = (phone, text = "") => { const n = waNumber(phone); return n ? `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ""}` : ""; };
+export function phoneLinks(phone) {
+  if (!phone) return "-";
+  const n = waNumber(phone);
+  return `<span class="phone-links"><span dir="ltr">${esc(phone)}</span>${n ? `
+    <a class="btn btn-sm btn-wa" href="${waLink(phone)}" target="_blank" rel="noopener" title="${t("whatsapp")}" aria-label="${t("whatsapp")}"><i class="bi bi-whatsapp"></i></a>
+    <a class="btn btn-sm btn-outline-secondary" href="tel:${esc(String(phone).replace(/[^\d+]/g, ""))}" title="${t("call")}" aria-label="${t("call")}"><i class="bi bi-telephone"></i></a>` : ""}</span>`;
+}
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

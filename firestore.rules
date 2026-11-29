@@ -241,6 +241,17 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // الإشعارات: الموظفين بيبعتوها، وكل طالب/محاضر بيقرا بتاعته ويعلّمها مقروءة بس
+      match /notifications/{id} {
+        function mine() { return (isStudent() || isInstructor()) && resource.data.to == me().type + ':' + myRef(); }
+        allow read: if mine();
+        allow create: if (isTenantAdmin(t) || isEmployee(t))
+          && request.resource.data.keys().hasOnly(['to', 'kind', 'p', 'link', 'read', 'by', 'createdAt'])
+          && request.resource.data.read == false && request.resource.data.to is string && request.resource.data.kind is string;
+        allow update: if mine() && changed().hasOnly(['read', 'readAt']) && request.resource.data.read == true;
+        allow delete: if false;
+      }
+
       // تغيير السعر محتاج صلاحية "تعديل الأسعار"
       function priceChangeOk(coll) {
         return !(coll in ['courses', 'groups']) || request.resource.data.get('price', null) == resource.data.get('price', null) || hasSpecial(t, 'changePrice');
@@ -264,7 +275,7 @@ service cloud.firestore {
 
       // باقي الأجزاء حسب الصلاحيات. المسح = سلة ومحتاج "يمسح"، والمسح النهائي للمدير بس
       match /{coll}/{id} {
-        function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs']); }
+        function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs', 'notifications']); }
         // الطالب والمحاضر: بياناتهم بس، وفي حدود إعدادات الظهور
         function portalRead() {
           return (coll == 'students' && isStudent() && id == myRef())

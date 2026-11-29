@@ -458,3 +458,19 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .print-qr { display: flex; justify-content: center; padding-top: 2cm; }
 .print-qr .qr-card { border: 1px dashed #999; border-radius: 12px; padding: 1.25rem 1.75rem; width: 8cm; }
 @media (prefers-reduced-motion: reduce) { .att-row.just-scanned { transition: none; } }
+
+/* الإشعارات */
+.bell-btn { position: relative; }
+.bell-count { position: absolute; top: -4px; inset-inline-end: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--danger); color: #fff; font-size: .7rem; font-weight: 700; line-height: 18px; text-align: center; }
+.note-list { list-style: none; margin: 0; padding: 0; }
+.note-list li + li { border-top: 1px solid var(--line); }
+.note-item { display: flex; align-items: flex-start; gap: .75rem; padding: .75rem .5rem; color: inherit; text-decoration: none; border-radius: var(--radius-sm); }
+.note-item:hover, .note-item:focus-visible { background: var(--paper); }
+.note-item.unread { background: var(--stamp-tint); }
+.note-icon { font-size: 1.25rem; color: var(--brand); flex-shrink: 0; margin-top: .1rem; }
+.note-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--danger); flex-shrink: 0; margin-top: .5rem; }
+/* واتساب واتصال */
+.btn-wa { background: #1FA855; border-color: #1FA855; color: #fff; }
+.btn-wa:hover, .btn-wa:focus-visible { background: #178C46; border-color: #178C46; color: #fff; }
+.phone-links { display: inline-flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.phone-links .btn { padding: .15rem .45rem; }

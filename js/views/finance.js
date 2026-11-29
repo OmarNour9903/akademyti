@@ -1,11 +1,11 @@
-import { db, fs } from "../firebase.js?v=20261129185858";
-import { t } from "../i18n.js?v=20261129185858";
-import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261129185858";
-import { col, ref, audit, session, listActive } from "../data.js?v=20261129185858";
-import { can } from "../perms.js?v=20261129185858";
-import { fmtMoney } from "../crud.js?v=20261129185858";
-import { paymentsTable, bindReprint, instState, today } from "../enroll.js?v=20261129185858";
-import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261129185858";
+import { db, fs } from "../firebase.js?v=20261129190758";
+import { t } from "../i18n.js?v=20261129190758";
+import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261129190758";
+import { col, ref, audit, session, listActive } from "../data.js?v=20261129190758";
+import { can } from "../perms.js?v=20261129190758";
+import { fmtMoney } from "../crud.js?v=20261129190758";
+import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261129190758";
+import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261129190758";
 
 let tab = "payments";
 const monthStart = () => today().slice(0, 8) + "01";
@@ -31,10 +31,10 @@ export async function render(root) {
   root.querySelectorAll("[data-tab]").forEach((a) => a.addEventListener("click", () => { tab = a.dataset.tab; render(root); }));
   const box = root.querySelector("#tabBody");
   const reload = () => render(root);
-  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261129185858").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
+  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261129190758").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
   try {
     if (tab === "payments") await payments(box, reload);
-    else if (tab === "requests") await (await import("../payreq.js?v=20261129185858")).requestsTab(box, reload);
+    else if (tab === "requests") await (await import("../payreq.js?v=20261129190758")).requestsTab(box, reload);
     else if (tab === "expenses") await expenses(box, reload);
     else if (tab === "moves") await moves(box, reload);
     else if (tab === "overdue") await overdue(box);
@@ -216,17 +216,21 @@ async function overdue(box) {
     (e.installments || []).forEach((i) => { if (instState(i) === "overdue") rows.push({ e, i }); });
   });
   rows.sort((a, b) => (a.i.dueDate || "").localeCompare(b.i.dueDate || ""));
+  // أرقام الطلاب عشان زرار رسالة التذكير
+  const phones = {};
+  if (can(session(), "students", "view")) await Promise.all([...new Set(rows.map((r) => r.e.studentId))].map((id) => fs.getDoc(ref("students", id)).then((d) => { phones[id] = d.exists() ? d.data().phone || "" : ""; }).catch(() => {})));
   const total = rows.reduce((s, r) => s + (r.i.amount - (r.i.paid || 0)), 0);
   box.innerHTML = `<div class="card card-soft p-3">
     <div class="mb-3">${t("overdue_total")}: <b class="text-danger fs-5">${fmtMoney(Math.round(total * 100) / 100)}</b> <span class="text-muted small">(${rows.length})</span></div>
     ${rows.length ? `<div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
-      <thead><tr><th>${t("student")}</th><th>${t("group")}</th><th>${t("installment")}</th><th>${t("due_date")}</th><th>${t("days_late")}</th><th>${t("left")}</th></tr></thead>
+      <thead><tr><th>${t("student")}</th><th>${t("group")}</th><th>${t("installment")}</th><th>${t("due_date")}</th><th>${t("days_late")}</th><th>${t("left")}</th><th></th></tr></thead>
       <tbody>${rows.map(({ e, i }) => `<tr class="row-link" data-href="#student/${e.studentId}">
         <td>${esc(e.studentCode)} ${esc(e.studentName)}</td><td class="small">${esc(e.groupCode)}</td><td>#${i.no}</td>
         <td dir="ltr" class="text-end">${esc(i.dueDate)}</td><td class="text-danger">${Math.round((new Date(today()) - new Date(i.dueDate)) / 864e5)}</td>
-        <td class="fw-semibold text-danger">${fmtMoney(Math.round((i.amount - (i.paid || 0)) * 100) / 100)}</td></tr>`).join("")}</tbody></table></div>`
+        <td class="fw-semibold text-danger">${fmtMoney(Math.round((i.amount - (i.paid || 0)) * 100) / 100)}</td>
+        <td>${phones[e.studentId] ? `<a class="btn btn-sm btn-wa btn-wide" href="${reminderLink(phones[e.studentId], e.studentName, e, i)}" target="_blank" rel="noopener" data-stop><i class="bi bi-whatsapp"></i> ${t("send_reminder")}</a>` : ""}</td></tr>`).join("")}</tbody></table></div>`
       : `<p class="text-muted text-center mb-0 py-3">${t("no_overdue")}</p>`}</div>`;
-  box.querySelectorAll("tr[data-href]").forEach((tr) => tr.addEventListener("click", () => { location.hash = tr.dataset.href; }));
+  box.querySelectorAll("tr[data-href]").forEach((tr) => tr.addEventListener("click", (ev) => { if (ev.target.closest("[data-stop]")) return; location.hash = tr.dataset.href; }));
 }
 
 // ===== الخزن =====

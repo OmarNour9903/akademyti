@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261129192909";
-import { t } from "../i18n.js?v=20261129192909";
-import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261129192909";
-import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261129192909";
+import { db, fs } from "../firebase.js?v=20261129193048";
+import { t } from "../i18n.js?v=20261129193048";
+import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261129193048";
+import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261129193048";
 
 const ENTITIES = [["students", "students"], ["courses", "courses"], ["instructors", "instructors"], ["employees", "employees"], ["groups", "groups_suffix"]];
 
@@ -10,8 +10,8 @@ export async function render(root) {
   resetCodeCache();
   const fmts = {};
   for (const [k] of ENTITIES) fmts[k] = await codeFormat(k);
-  const { loadAttPolicy } = await import("../ops.js?v=20261129192909");
-  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261129192909");
+  const { loadAttPolicy } = await import("../ops.js?v=20261129193048");
+  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261129193048");
   const vis = await loadVisibility();
   const pol = await loadAttPolicy();
   const cats = (await fs.getDocs(col("expenseCategories"))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted);
@@ -64,7 +64,7 @@ export async function render(root) {
       <button id="saveCodes" class="btn btn-brand">${t("save")}</button>
     </div></div>
   </div>`;
-  Promise.all([import("../payreq.js?v=20261129192909"), import("../money.js?v=20261129192909")]).then(async ([pr, mo]) => pr.payMethodsSettings(root.querySelector("#payMethodsBox"), await mo.myTreasuries()));
+  Promise.all([import("../payreq.js?v=20261129193048"), import("../money.js?v=20261129193048")]).then(async ([pr, mo]) => pr.payMethodsSettings(root.querySelector("#payMethodsBox"), await mo.myTreasuries()));
   const rows = [...root.querySelectorAll("tr[data-ent]")];
   const read = (tr) => ({ prefix: tr.querySelector(".c-prefix").value.trim().toUpperCase(), sep: tr.querySelector(".c-sep").value, digits: Math.min(8, Math.max(1, Number(tr.querySelector(".c-digits").value) || 1)) });
   const preview = () => rows.forEach((tr) => {

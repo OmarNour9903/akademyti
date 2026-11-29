@@ -1,11 +1,11 @@
-import { fs } from "../firebase.js?v=20261129192909";
-import { t } from "../i18n.js?v=20261129192909";
-import { esc, UserError } from "../util.js?v=20261129192909";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129192909";
-import { can, hasSpecial } from "../perms.js?v=20261129192909";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129192909";
-import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261129192909";
-import { notifyInstructors } from "../notify.js?v=20261129192909";
+import { fs } from "../firebase.js?v=20261129193048";
+import { t } from "../i18n.js?v=20261129193048";
+import { esc, UserError } from "../util.js?v=20261129193048";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129193048";
+import { can, hasSpecial } from "../perms.js?v=20261129193048";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129193048";
+import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261129193048";
+import { notifyInstructors } from "../notify.js?v=20261129193048";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
@@ -107,7 +107,7 @@ export async function renderDetail(root, id) {
       </span>
     </div>
     <div class="group-summary">
-      <span><i class="bi bi-calendar-week"></i> ${esc(g.schedule || t("no_schedule_yet"))}</span>
+      ${g.schedule ? `<span><i class="bi bi-calendar-week"></i> ${esc(g.schedule)}</span>` : ""}
       <span><i class="bi bi-people"></i> ${t("seats")}: <b>${seats(g)} / ${esc(g.capacity)}</b></span>
       <span><i class="bi bi-person-video3"></i> ${esc((g.instructorNames || []).join("، ") || "-")}</span>
       <span><i class="bi bi-${g.mode === "online" ? "camera-video" : "geo-alt"}"></i> ${t("mode_" + (g.mode || "offline"))}${g.location && g.mode !== "online" ? ` · ${esc(g.location)}` : ""}</span>
@@ -138,8 +138,8 @@ export async function renderDetail(root, id) {
   };
   root.querySelectorAll("[data-gtab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.gtab)));
   showTab(groupTab);
-  import("../enroll.js?v=20261129192909").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261129192909").then((m) => {
+  import("../enroll.js?v=20261129193048").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261129193048").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه
@@ -150,7 +150,7 @@ export async function renderDetail(root, id) {
   });
   // Excel المجموعة: كشف الحضور (طالب × محاضرة) + جداول الصفحة
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
-    const [xl, ops] = await Promise.all([import("../excel.js?v=20261129192909"), import("../ops.js?v=20261129192909")]);
+    const [xl, ops] = await Promise.all([import("../excel.js?v=20261129193048"), import("../ops.js?v=20261129193048")]);
     const sheets = [];
     if (can(S, "sessions", "view") && can(S, "enrollments", "view")) {
       const [sessions, enr, policy] = await Promise.all([ops.groupSessionsList(g.id),

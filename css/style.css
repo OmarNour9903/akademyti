@@ -508,3 +508,8 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .group-summary { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
 .group-summary > span { display: inline-flex; align-items: center; gap: .4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .35rem .85rem; font-size: .9rem; }
 .group-summary .bi { color: var(--stamp); }
+/* التواريخ والأرقام اللي اتجاهها ltr: العنوان يفضل يمين في كروت الموبايل */
+@media (max-width: 767.98px) {
+  [dir="rtl"] .table.stackable > tbody > tr > td[dir="ltr"] { flex-direction: row-reverse; justify-content: flex-end; }
+  [dir="rtl"] .table.stackable > tbody > tr > td[dir="ltr"]::before { margin-inline-end: 0; margin-inline-start: auto; padding-inline-end: 0; padding-inline-start: .6rem; }
+}

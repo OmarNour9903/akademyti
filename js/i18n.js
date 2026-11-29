@@ -782,7 +782,8 @@ const dict = {
     group_info: "بيانات المجموعة",
     transfer_short: "نقل",
     cancel_short: "إلغاء الاشتراك",
-    no_schedule_yet: "لسه مفيش مواعيد"
+    no_schedule_yet: "لسه مفيش مواعيد",
+    view_and_pay: "التفاصيل والدفع"
   },
   en: {
     brand: "Akademyti",
@@ -1567,7 +1568,8 @@ const dict = {
     group_info: "Group details",
     transfer_short: "Transfer",
     cancel_short: "Cancel enrollment",
-    no_schedule_yet: "No schedule yet"
+    no_schedule_yet: "No schedule yet",
+    view_and_pay: "Details & pay"
   }
 };
 

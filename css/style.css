@@ -513,3 +513,7 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
   [dir="rtl"] .table.stackable > tbody > tr > td[dir="ltr"] { flex-direction: row-reverse; justify-content: flex-end; }
   [dir="rtl"] .table.stackable > tbody > tr > td[dir="ltr"]::before { margin-inline-end: 0; margin-inline-start: auto; padding-inline-end: 0; padding-inline-start: .6rem; }
 }
+/* البوابة: الكروت الصغيرة فيها قيم من سطرين (تاريخ + مبلغ)، فبتفضل عمود على الموبايل */
+@media (max-width: 767.98px) {
+  .portal .stat-tile { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: .1rem; }
+}

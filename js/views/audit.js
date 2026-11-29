@@ -1,8 +1,8 @@
-import { fs } from "../firebase.js?v=20261129193048";
-import { t } from "../i18n.js?v=20261129193048";
-import { esc } from "../util.js?v=20261129193048";
-import { col } from "../data.js?v=20261129193048";
-import { MODULES, label } from "../perms.js?v=20261129193048";
+import { fs } from "../firebase.js?v=20261129193419";
+import { t } from "../i18n.js?v=20261129193419";
+import { esc } from "../util.js?v=20261129193419";
+import { col } from "../data.js?v=20261129193419";
+import { MODULES, label } from "../perms.js?v=20261129193419";
 
 const entityLabel = (e) => {
   const m = MODULES.find((x) => x.key === e);
@@ -39,7 +39,7 @@ export async function render(root) {
   };
   more.addEventListener("click", load);
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
-    const { exportXlsx } = await import("../excel.js?v=20261129193048");
+    const { exportXlsx } = await import("../excel.js?v=20261129193419");
     exportXlsx(`${t("audit_log")} ${new Date().toISOString().slice(0, 10)}`, [{ name: t("audit_log"), rows: [
       [t("when"), t("actor"), t("action"), t("section"), t("item"), t("show_changes")],
       ...rows.map((x) => [fmt(x.at), x.actorName || "", t("a_" + x.action), entityLabel(x.entity), x.label || "", changes(x).map(([k, b, a]) => `${fieldName(k)}: ${b !== undefined ? `${val(b)} ← ` : ""}${val(a)}`).join(" | ")])] }]);

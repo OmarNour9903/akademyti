@@ -1,12 +1,12 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261129193048";
-import { t, currentLang } from "./i18n.js?v=20261129193048";
-import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261129193048";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129193048";
-import { can, hasSpecial } from "./perms.js?v=20261129193048";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261129193048";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129193048";
-import { notifyStudent, notifyInstructors } from "./notify.js?v=20261129193048";
+import { db, fs } from "./firebase.js?v=20261129193419";
+import { t, currentLang } from "./i18n.js?v=20261129193419";
+import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261129193419";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129193419";
+import { can, hasSpecial } from "./perms.js?v=20261129193419";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261129193419";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129193419";
+import { notifyStudent, notifyInstructors } from "./notify.js?v=20261129193419";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

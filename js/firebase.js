@@ -1,4 +1,4 @@
-import { firebaseConfig, SDK } from "./config.js?v=20261129193048";
+import { firebaseConfig, SDK } from "./config.js?v=20261129193419";
 // الثلاث ملفات بيتحملوا مع بعض بدل ورا بعض (أسرع في أول فتح)
 const [{ initializeApp, deleteApp }, authMod, fs] = await Promise.all([
   import(`${SDK}/firebase-app.js`), import(`${SDK}/firebase-auth.js`), import(`${SDK}/firebase-firestore.js`)

@@ -1,16 +1,16 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129193048";
-import { auth, authMod, fs } from "./firebase.js?v=20261129193048";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129193048";
-import { requireSession, logout } from "./session.js?v=20261129193048";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129193048";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129193048";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129193048";
-import { enrollmentTotals, installmentsTable, today, instNos } from "./enroll.js?v=20261129193048";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange, waGroupBtn } from "./ops.js?v=20261129193048";
-import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129193048";
-import { loadVisibility } from "./visibility.js?v=20261129193048";
-import { startBell } from "./bell.js?v=20261129193048";
+import "./update-check.js?v=20261129193419";
+import { auth, authMod, fs } from "./firebase.js?v=20261129193419";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129193419";
+import { requireSession, logout } from "./session.js?v=20261129193419";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129193419";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129193419";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129193419";
+import { enrollmentTotals, installmentsTable, today, instNos } from "./enroll.js?v=20261129193419";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange, waGroupBtn } from "./ops.js?v=20261129193419";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129193419";
+import { loadVisibility } from "./visibility.js?v=20261129193419";
+import { startBell } from "./bell.js?v=20261129193419";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -133,7 +133,9 @@ function alertsHtml(only) {
   const { susp } = SD;
   const enrolls = only ? [only] : SD.enrolls;
   const od = enrolls.filter((e) => e.status === "active").reduce((a, e) => { const x = enrollmentTotals(e); a.n += x.overdueCount; a.amt += x.overdueAmount; return a; }, { n: 0, amt: 0 });
-  return `${od.n ? `<div class="alert alert-danger d-flex gap-2 align-items-start"><i class="bi bi-exclamation-triangle-fill"></i><div>${t("portal_overdue")} <b>${od.n}</b> — ${t("amount")}: <b>${fmtMoney(od.amt)}</b></div></div>` : ""}
+  const firstOd = !only && SD.v.finance ? enrolls.find((e) => e.status === "active" && enrollmentTotals(e).overdueCount) : null;
+  return `${od.n ? `<div class="alert alert-danger d-flex flex-wrap gap-2 align-items-center"><i class="bi bi-exclamation-triangle-fill"></i><div class="flex-grow-1">${t("portal_overdue")} <b>${od.n}</b> — ${t("amount")}: <b>${fmtMoney(od.amt)}</b></div>
+      ${firstOd ? `<a href="#course/${firstOd.id}" class="btn btn-sm btn-danger btn-wide" data-fin="${firstOd.id}"><i class="bi bi-wallet2"></i> ${t("view_and_pay")}</a>` : ""}</div>` : ""}
     ${susp ? `<div class="alert alert-warning d-flex gap-2 align-items-start"><i class="bi bi-slash-circle"></i><div>${t("suspended_until")} <bdi class="fw-semibold">${esc(susp.endDate)}</bdi> — ${esc(susp.reason)}${(susp.restrictions || []).length ? `<div class="small">${t("disc_blocked")}: ${susp.restrictions.map((r) => t("rs_" + r)).join("، ")}</div>` : ""}</div></div>` : ""}`;
 }
 
@@ -166,15 +168,16 @@ function homeView() {
     </div>
     ${alertsHtml()}
     <div class="row g-3">
+      ${v.courses ? `<div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3"><i class="bi bi-journal-bookmark text-brand"></i> ${t("my_courses")} <span class="text-muted fw-normal">(${enrolls.length})</span></h2>
+        ${enrolls.length ? `<div class="row g-3">${enrolls.map(tile).join("")}</div>` : none("no_enrollments")}</div></div>` : ""}
       <div class="col-12"><div class="card card-soft p-4">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-person text-brand"></i> ${t("personal_data")}</h2><span class="ms-auto d-flex flex-wrap gap-2">${editBtns}</span></div>
         ${v.profile ? infoGrid([["code", `<span class="font-monospace">${esc(stu.code)}</span>`], ["phone", `<span dir="ltr">${esc(stu.phone)}</span>`], ["email", `<span dir="ltr">${esc(stu.email || S.user.email)}</span>`],
           ["birth_date", `<bdi>${esc(stu.birthDate)}</bdi>`], ["university", esc(stu.university)], ["faculty", esc(stu.faculty)], ["study_year", esc(stu.year)], ["address", esc(stu.address)]]) : ""}
       </div></div>
-      ${v.courses ? `<div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3"><i class="bi bi-journal-bookmark text-brand"></i> ${t("my_courses")} <span class="text-muted fw-normal">(${enrolls.length})</span></h2>
-        ${enrolls.length ? `<div class="row g-3">${enrolls.map(tile).join("")}</div>` : none("no_enrollments")}</div></div>` : ""}
       ${v.discipline && discs.length ? card("discipline_log", disciplineTable(discs, () => {}, { withCourse: true }), "bi-exclamation-octagon") : ""}
     </div>`;
+  root.querySelectorAll("[data-fin]").forEach((a) => a.addEventListener("click", () => { courseTab[a.dataset.fin] = "my_finance"; }));
   root.querySelector("#editMe").addEventListener("click", () => openEditMe(stu));
   root.querySelector("#myQr").addEventListener("click", () => showQr(stu));
   root.querySelector("#emailMe").addEventListener("click", () => openEmail(stu));
@@ -184,7 +187,7 @@ function homeView() {
 async function showQr(stu) {
   const body = openModal(t("my_qr"), `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "md", submitLabel: t("close") });
   try {
-    const qr = await import("./qr.js?v=20261129193048");
+    const qr = await import("./qr.js?v=20261129193419");
     body.innerHTML = `<div class="qr-card"><div class="qr-img">${await qr.qrSvg(qr.qrPayload(S.tenant.id, stu.id), 8)}</div>
       <div class="fw-bold fs-5 mt-2">${esc(stu.name)}</div><bdi class="code-chip">${esc(stu.code)}</bdi>
       <p class="small text-muted mt-3 mb-0">${t("my_qr_note")}</p></div>`;

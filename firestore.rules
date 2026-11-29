@@ -44,6 +44,18 @@ service cloud.firestore {
         return isTenantAdmin(t) || (inTenant(t) && get(tPath('treasuries', tid)).data.get('access', {}).get(request.auth.uid, {}).get(p, false) == true);
       }
 
+      // ===== البوابات: الطالب والمحاضر بيقروا بياناتهم بس =====
+      function isStudent() { return inTenant(t) && me().type == 'student'; }
+      function isInstructor() { return inTenant(t) && me().type == 'instructor'; }
+      function myRef() { return me().refId; }
+      // إعداد الظهور من settings/portal، والافتراضي لازم يطابق js/visibility.js
+      function pv(who, key, def) {
+        return exists(tPath('settings', 'portal'))
+          ? get(tPath('settings', 'portal')).data.get(who, {}).get(key, def) == true
+          : def;
+      }
+      function teaches(groupId) { return get(tPath('groups', groupId)).data.get('instructorIds', []).hasAny([myRef()]); }
+
       match /settings/{doc} {
         allow read: if inTenant(t);
         allow create: if isOwner() || isTenantAdmin(t);
@@ -79,7 +91,9 @@ service cloud.firestore {
 
       // ===== الاشتراكات =====
       match /enrollments/{id} {
-        allow read: if can(t, 'enrollments', 'view') || can(t, 'payments', 'add');
+        allow read: if can(t, 'enrollments', 'view') || can(t, 'payments', 'add')
+          || (isStudent() && resource.data.studentId == myRef())
+          || (isInstructor() && (pv('instructor', 'students', true) || pv('instructor', 'takeAttendance', false)) && teaches(resource.data.groupId));
         allow create: if can(t, 'enrollments', 'add')
           && request.resource.data.paid == 0
           && request.resource.data.status == 'active'
@@ -128,7 +142,8 @@ service cloud.firestore {
 
       // ===== الدفعات: إضافة بس (التصحيح بحركة عكسية) =====
       match /payments/{id} {
-        allow read: if can(t, 'payments', 'view');
+        allow read: if can(t, 'payments', 'view')
+          || (isStudent() && pv('student', 'finance', true) && resource.data.studentId == myRef());
         allow create: if can(t, 'payments', 'add')
           && request.resource.data.amount > 0
           && request.resource.data.receivedByUid == request.auth.uid
@@ -143,7 +158,8 @@ service cloud.firestore {
       // ===== الحركات: مصروف، تحويل، استرداد، عكسية =====
       match /transactions/{id} {
         allow read: if can(t, 'expenses', 'view') || can(t, 'reports', 'view') || tAccess(resource.data.treasuryId, 'viewTx')
-          || (inTenant(t) && resource.data.createdByUid == request.auth.uid);
+          || (inTenant(t) && resource.data.createdByUid == request.auth.uid)
+          || (isInstructor() && pv('instructor', 'dues', false) && resource.data.get('instructorId', '') == myRef());
         allow create: if inTenant(t)
           && request.resource.data.createdByUid == request.auth.uid
           && request.resource.data.amount > 0
@@ -223,10 +239,37 @@ service cloud.firestore {
       // باقي الأجزاء حسب الصلاحيات. المسح = سلة ومحتاج "يمسح"، والمسح النهائي للمدير بس
       match /{coll}/{id} {
         function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories']); }
-        allow read: if generic() && can(t, coll, 'view');
+        // الطالب والمحاضر: بياناتهم بس، وفي حدود إعدادات الظهور
+        function portalRead() {
+          return (coll == 'students' && isStudent() && id == myRef())
+            || (coll == 'instructors' && isInstructor() && id == myRef())
+            || (coll == 'courses' && (isStudent() || isInstructor()))
+            || (coll == 'groups' && (isStudent() || (isInstructor() && resource.data.get('instructorIds', []).hasAny([myRef()]))))
+            || (coll == 'sessions' && (
+                 (isStudent() && pv('student', 'attendance', true) && resource.data.get('studentIds', []).hasAny([myRef()]))
+              || (isInstructor() && resource.data.get('instructorIds', []).hasAny([myRef()]))))
+            || (coll == 'evaluations' && isStudent() && pv('student', 'evaluations', true) && resource.data.studentId == myRef())
+            || (coll == 'discipline' && isStudent() && resource.data.studentId == myRef())
+            || (coll == 'content' && (
+                 (isStudent() && pv('student', 'content', true) && resource.data.courseId in get(tPath('students', myRef())).data.get('courseIds', []))
+              || isInstructor()));
+        }
+        // المحاضر يسجل حضور محاضرات مجموعاته (لو المدير فعّلها)
+        function instructorAttendance() {
+          return coll == 'sessions' && isInstructor() && pv('instructor', 'takeAttendance', false)
+            && resource.data.get('instructorIds', []).hasAny([myRef()])
+            && changed().hasOnly(['attendance', 'studentIds', 'names', 'takenBy', 'takenAt', 'updatedAt']);
+        }
+        // قايمة كورسات الطالب (بتفتح له المحتوى) بتتحدث مع الاشتراك والإلغاء والنقل
+        function courseIdsOk() {
+          return coll == 'students' && changed().hasOnly(['courseIds'])
+            && (can(t, 'enrollments', 'add') || can(t, 'enrollments', 'edit') || hasSpecial(t, 'refund') || hasSpecial(t, 'transferStudent'));
+        }
+        allow read: if generic() && (can(t, coll, 'view') || portalRead());
         allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll);
         allow update: if generic()
-          && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll)) || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll));
+          && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll)) || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll)
+            || instructorAttendance() || courseIdsOk());
         allow delete: if generic() && isTenantAdmin(t);
       }
     }

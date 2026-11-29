@@ -1,10 +1,10 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261128083523";
-import { t } from "./i18n.js?v=20261128083523";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261128083523";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261128083523";
-import { can } from "./perms.js?v=20261128083523";
-import { today } from "./enroll.js?v=20261128083523";
+import { fs } from "./firebase.js?v=20261129120413";
+import { t } from "./i18n.js?v=20261129120413";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129120413";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261129120413";
+import { can } from "./perms.js?v=20261129120413";
+import { today } from "./enroll.js?v=20261129120413";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;
@@ -133,7 +133,9 @@ function openSession(group, existing, list, done) {
     const data = {
       date, topic: form.topic.value.trim(), notes: form.notes.value.trim(),
       hours: form.hours.value === "" ? null : Number(form.hours.value),
-      instructorId: iid, instructorName: idx >= 0 ? (group.instructorNames || [])[idx] || "" : ""
+      instructorId: iid, instructorName: idx >= 0 ? (group.instructorNames || [])[idx] || "" : "",
+      // محاضرين المجموعة: عشان بوابة المحاضر تقرا محاضرات مجموعاته
+      instructorIds: [...new Set([...(group.instructorIds || []), ...(iid ? [iid] : [])])]
     };
     if (data.hours != null && (data.hours < 0 || Number.isNaN(data.hours))) throw new UserError("err_hours");
     if (existing) {
@@ -157,11 +159,23 @@ function openSession(group, existing, list, done) {
 }
 
 // شاشة الحضور: كل طالب بيبدأ فاضي. الموظف بيختار الحالة، ولو فيه عذر بيعلّم "بعذر" ويكتب السبب
-export async function openAttendance(sess, group, done) {
+export async function openAttendance(sess, group, done, { roster } = {}) {
   let students = [];
-  if (can(session(), "enrollments", "view")) {
+  if (roster) students = roster.map((s) => ({ ...s }));
+  else if (can(session(), "enrollments", "view")) {
     const snap = await fs.getDocs(fs.query(col("enrollments"), fs.where("groupId", "==", group.id), fs.where("status", "==", "active")));
     students = clean(snap).map((e) => ({ id: e.studentId, code: e.studentCode, name: e.studentName }));
+  }
+  // الطلاب المفصولين والممنوعين من الحضور بيظهر جنبهم تنبيه
+  if (can(session(), "discipline", "view") && students.length) {
+    const ids = students.map((s) => s.id), now = today();
+    for (let k = 0; k < ids.length; k += 30) {
+      try {
+        const snap = await fs.getDocs(fs.query(col("discipline"), fs.where("studentId", "in", ids.slice(k, k + 30))));
+        snap.docs.map((d) => d.data()).filter((d) => !d.deleted && d.type === "suspension" && !d.liftedAt && d.date <= now && now <= d.endDate && (d.restrictions || []).includes("attend"))
+          .forEach((d) => { const st = students.find((x) => x.id === d.studentId); if (st) st.blockedUntil = d.endDate; });
+      } catch (e) { console.error(e); }
+    }
   }
   const att = sess.attendance || {};
   // اللي اتسجل حضوره قبل كده ونُقل أو اتلغى اشتراكه يفضل ظاهر
@@ -176,7 +190,7 @@ export async function openAttendance(sess, group, done) {
   const row = (s, i) => {
     const cur = normAtt(att[s.id]) || { s: "", x: false, r: "" };
     return `<div class="att-row" data-i="${i}">
-      <div class="att-who"><span class="code-chip">${esc(s.code)}</span> <span class="fw-semibold">${esc(s.name)}</span>${s.former ? ` <span class="badge text-bg-light">${t("att_former")}</span>` : ""}</div>
+      <div class="att-who"><span class="code-chip">${esc(s.code)}</span> <span class="fw-semibold">${esc(s.name)}</span>${s.former ? ` <span class="badge text-bg-light">${t("att_former")}</span>` : ""}${s.blockedUntil ? ` <span class="badge ds-in_force"><i class="bi bi-slash-circle"></i> ${t("blocked_attend")} <bdi>${esc(s.blockedUntil)}</bdi></span>` : ""}</div>
       <div class="att-ctrl">
         <div class="att-opts" role="radiogroup" aria-label="${esc(s.name)}">${ATT.map((a) => `
           <input type="radio" class="btn-check" name="a_${i}" id="a_${i}_${a}" value="${a}" ${cur.s === a ? "checked" : ""} autocomplete="off">
@@ -402,7 +416,7 @@ export function openDiscipline(student, courses, selCourse, done) {
 
 // ===== المحتوى (لينكات لحد ما ننقل على Blaze ونفعّل رفع الملفات) =====
 export const CONTENT_TYPES = ["video", "pdf", "slides", "image", "file", "link"];
-const CT_ICON = { video: "bi-play-btn", pdf: "bi-file-earmark-pdf", slides: "bi-easel", image: "bi-image", file: "bi-file-earmark-zip", link: "bi-link-45deg" };
+export const CT_ICON = { video: "bi-play-btn", pdf: "bi-file-earmark-pdf", slides: "bi-easel", image: "bi-image", file: "bi-file-earmark-zip", link: "bi-link-45deg" };
 
 // scope: { courseId, courseName, group? } — في صفحة الكورس بيظهر كل محتوى الكورس، وفي صفحة المجموعة محتوى الكورس العام + المجموعة دي
 export async function contentSection(box, scope) {

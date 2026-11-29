@@ -1,16 +1,34 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261128083523";
-import { t, currentLang } from "./i18n.js?v=20261128083523";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261128083523";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261128083523";
-import { can, hasSpecial } from "./perms.js?v=20261128083523";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261128083523";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261128083523";
+import { db, fs } from "./firebase.js?v=20261129120413";
+import { t, currentLang } from "./i18n.js?v=20261129120413";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129120413";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129120413";
+import { can, hasSpecial } from "./perms.js?v=20261129120413";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261129120413";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129120413";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 export const today = () => localISO(new Date());
 const round2 = (n) => Math.round(Number(n) * 100) / 100;
+
+// الكورسات اللي الطالب مشترك فيها حالياً (بتتخزن عند الطالب عشان بوابته تفتح محتوى كورساته بس)
+export async function courseIdsAfter(studentId, { exclude = "", add = "" } = {}) {
+  const snap = await fs.getDocs(fs.query(col("enrollments"), fs.where("studentId", "==", studentId)));
+  const ids = new Set(snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted && x.status === "active" && x.id !== exclude).map((x) => x.courseId));
+  if (add) ids.add(add);
+  return [...ids];
+}
+
+// قيود الفصل المؤقت الساري على طالب (لو الموظف مالوش صلاحية يشوف الانضباط بنرجع فاضي)
+export async function activeRestrictions(studentId) {
+  try {
+    const snap = await fs.getDocs(fs.query(col("discipline"), fs.where("studentId", "==", studentId)));
+    const now = today();
+    const d = snap.docs.map((x) => x.data()).find((x) => !x.deleted && x.type === "suspension" && !x.liftedAt && x.date <= now && now <= x.endDate);
+    return d ? { until: d.endDate, list: d.restrictions || [] } : { until: "", list: [] };
+  } catch (e) { return { until: "", list: [] }; }
+}
 
 export function instState(i) {
   const paid = Number(i.paid) || 0, amt = Number(i.amount) || 0;
@@ -51,6 +69,8 @@ function splitPlan(total, count, firstDate) {
 // ===== اشتراك جديد =====
 export async function openEnroll(student, done) {
   const S = session();
+  const rs = await activeRestrictions(student.id);
+  if (rs.list.includes("enroll")) { toast(`${t("blocked_enroll")} ${rs.until}`, "danger"); return; }
   const snap = await fs.getDocs(fs.query(col("groups"), fs.where("status", "in", ["open", "running"])));
   const groups = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((g) => !g.deleted);
   if (!groups.length) { toast(t("no_open_groups"), "warning"); return; }
@@ -95,9 +115,11 @@ export async function openEnroll(student, done) {
       finalPrice, paid: 0, installments: plan, status: "active", deleted: false,
       createdAt: fs.serverTimestamp(), createdBy: S.profile.name || ""
     };
+    const courseIds = await courseIdsAfter(student.id, { add: g.courseId });
     const batch = fs.writeBatch(db);
     batch.set(eRef, doc);
     batch.update(ref("groups", g.id), { enrolledCount: fs.increment(1) });
+    batch.update(ref("students", student.id), { courseIds });
     await batch.commit();
     await audit("create", "enrollments", eRef.id, `${student.code} ← ${g.code}`, null, { finalPrice, discount, discountReason: doc.discountReason, installments: plan.length });
     toast(t("saved"));
@@ -365,17 +387,19 @@ export async function openCancel(e, done) {
     const refund = form.refund ? round2(Number(form.refund.value) || 0) : 0;
     if (refund < 0 || refund > (e.paid || 0)) throw new UserError("err_refund_amount");
     const eRef = ref("enrollments", e.id);
+    const courseIds = await courseIdsAfter(e.studentId, { exclude: e.id });
     const upd = { status: "cancelled", cancelReason: reason, cancelledBy: S.profile.name || "", cancelledAt: fs.serverTimestamp(), refunded: refund, updatedAt: fs.serverTimestamp() };
     if (refund > 0) {
       const tr = treasuries.find((x) => x.id === form.treasuryId.value);
       if (!tr) throw new UserError("no_withdraw_treasury");
       await recordTx({ type: "refund", amount: refund, treasuryId: tr.id, treasuryName: tr.name, deltas: { [tr.id]: -refund }, reason, date: today(),
         enrollmentId: e.id, studentId: e.studentId, studentCode: e.studentCode, studentName: e.studentName, groupId: e.groupId },
-      { write: (tx, txId) => { tx.update(eRef, { ...upd, lastRefundId: txId }); tx.update(ref("groups", e.groupId), { enrolledCount: fs.increment(-1) }); } });
+      { write: (tx, txId) => { tx.update(eRef, { ...upd, lastRefundId: txId }); tx.update(ref("groups", e.groupId), { enrolledCount: fs.increment(-1) }); tx.update(ref("students", e.studentId), { courseIds }); } });
     } else {
       const batch = fs.writeBatch(db);
       batch.update(eRef, upd);
       batch.update(ref("groups", e.groupId), { enrolledCount: fs.increment(-1) });
+      batch.update(ref("students", e.studentId), { courseIds });
       await batch.commit();
     }
     await audit("update", "enrollments", e.id, `${e.studentCode} — ${t("cancel_enrollment")}`, { status: e.status }, { status: "cancelled", reason, refund });
@@ -409,7 +433,9 @@ export async function openTransfer(e, done) {
     if (finalPrice < (e.paid || 0)) throw new UserError("err_transfer_paid");
     const insts = adjustPlan(e.installments || [], round2(finalPrice - e.finalPrice));
     const hist = [...(e.transfers || []), { from: e.groupCode, to: g.code, reason, by: S.profile.name || "", at: today() }];
+    const courseIds = await courseIdsAfter(e.studentId, { exclude: e.id, add: g.courseId });
     const batch = fs.writeBatch(db);
+    batch.update(ref("students", e.studentId), { courseIds });
     batch.update(ref("enrollments", e.id), { groupId: g.id, groupCode: g.code, courseId: g.courseId, courseName: g.courseName, originalPrice: original, finalPrice, installments: insts, transfers: hist, updatedAt: fs.serverTimestamp() });
     batch.update(ref("groups", e.groupId), { enrolledCount: fs.increment(-1) });
     batch.update(ref("groups", g.id), { enrolledCount: fs.increment(1) });

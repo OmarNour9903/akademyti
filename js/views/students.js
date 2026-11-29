@@ -1,11 +1,12 @@
-import { t } from "../i18n.js?v=20261128083523";
-import { esc, toast } from "../util.js?v=20261128083523";
-import { session } from "../data.js?v=20261128083523";
-import { can, hasSpecial } from "../perms.js?v=20261128083523";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261128083523";
-import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261128083523";
-import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261128083523";
-import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261128083523";
+import { t } from "../i18n.js?v=20261129120413";
+import { esc, toast } from "../util.js?v=20261129120413";
+import { session, ref } from "../data.js?v=20261129120413";
+import { fs } from "../firebase.js?v=20261129120413";
+import { can, hasSpecial } from "../perms.js?v=20261129120413";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129120413";
+import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129120413";
+import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129120413";
+import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129120413";
 
 const statuses = ["active", "suspended", "archived"];
 
@@ -68,6 +69,11 @@ export async function renderDetail(root, id) {
   [...sessions, ...pays, ...evals, ...discs].forEach((x) => addCourse(x.courseId, x.courseName));
   if (courseFilter[id] && !courses.find((c) => c.id === courseFilter[id])) courseFilter[id] = "";
   const susp = activeSuspension(discs);
+  // تصحيح تلقائي لقايمة كورسات الطالب (اللي بتفتح له المحتوى في البوابة) لو مش مطابقة لاشتراكاته
+  if (P.enr && (can(S, "enrollments", "add") || can(S, "enrollments", "edit"))) {
+    const active = [...new Set(enrolls.filter((e) => e.status === "active").map((e) => e.courseId))].sort();
+    if (JSON.stringify(active) !== JSON.stringify([...(s.courseIds || [])].sort())) fs.updateDoc(ref("students", id), { courseIds: active }).catch((e) => console.error(e));
+  }
 
   const accountBox = s.uid
     ? `<span class="badge text-bg-success">${t("has_portal")}</span> ${hasSpecial(S, "resetPassword") && s.email ? `<button id="resetBtn" class="btn btn-sm btn-outline-primary ms-2">${t("send_reset")}</button>` : ""}`
@@ -102,7 +108,7 @@ export async function renderDetail(root, id) {
   const reload = () => renderDetail(root, id);
   root.querySelector("#editBtn")?.addEventListener("click", () => view.openForm(s, reload));
   root.querySelector("#resetBtn")?.addEventListener("click", async () => { await sendReset(s.email); toast(t("reset_sent_to") + " " + s.email); });
-  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261128083523").then((m) => m.openCreateLogin("students", "student", s, reload)));
+  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129120413").then((m) => m.openCreateLogin("students", "student", s, reload)));
 
   const draw = () => {
     const cid = courseFilter[id] || "";

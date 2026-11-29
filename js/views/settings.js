@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261128083523";
-import { t } from "../i18n.js?v=20261128083523";
-import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261128083523";
-import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261128083523";
+import { db, fs } from "../firebase.js?v=20261129120413";
+import { t } from "../i18n.js?v=20261129120413";
+import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261129120413";
+import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261129120413";
 
 const ENTITIES = [["students", "students"], ["courses", "courses"], ["instructors", "instructors"], ["employees", "employees"], ["groups", "groups_suffix"]];
 
@@ -10,7 +10,9 @@ export async function render(root) {
   resetCodeCache();
   const fmts = {};
   for (const [k] of ENTITIES) fmts[k] = await codeFormat(k);
-  const { loadAttPolicy } = await import("../ops.js?v=20261128083523");
+  const { loadAttPolicy } = await import("../ops.js?v=20261129120413");
+  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261129120413");
+  const vis = await loadVisibility();
   const pol = await loadAttPolicy();
   const cats = (await fs.getDocs(col("expenseCategories"))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted);
   root.innerHTML = `<h1 class="h4 fw-bold mb-4">${t("settings")}</h1>
@@ -25,6 +27,17 @@ export async function render(root) {
       <p class="text-muted small">${t("expense_categories_hint")}</p>
       <div class="d-flex flex-wrap gap-2 mb-3" id="catList">${cats.map((c) => `<span class="badge text-bg-light fs-6 fw-normal">${esc(c.name)} <a href="javascript:void(0)" class="text-danger ms-1" data-delcat="${c.id}"><i class="bi bi-x"></i></a></span>`).join("") || `<span class="text-muted small">${t("no_data")}</span>`}</div>
       <div class="input-group"><input id="catName" class="form-control" placeholder="${t("category_ph")}"><button id="addCat" class="btn btn-outline-primary">${t("add")}</button></div>
+    </div></div>
+    <div class="col-12"><div class="card card-soft p-4">
+      <h2 class="h6 fw-bold mb-1">${t("portal_settings")}</h2>
+      <p class="text-muted small">${t("portal_settings_hint")}</p>
+      <div class="row g-4">${["student", "instructor"].map((who) => `<div class="col-md-6">
+        <h3 class="h6 fw-semibold mb-2">${t("pv_" + who)}</h3>
+        ${PORTAL_KEYS[who].map(([k]) => `<div class="form-check form-switch mb-2">
+          <input class="form-check-input pv-switch" type="checkbox" role="switch" id="pv_${who}_${k}" data-who="${who}" data-key="${k}" ${vis[who][k] ? "checked" : ""}>
+          <label class="form-check-label" for="pv_${who}_${k}">${t("pv_" + who + "_" + k)}</label></div>`).join("")}
+      </div>`).join("")}</div>
+      <button id="savePortal" class="btn btn-brand mt-2">${t("save")}</button>
     </div></div>
     <div class="col-12"><div class="card card-soft p-4">
       <h2 class="h6 fw-bold mb-1">${t("att_policy")}</h2>
@@ -72,6 +85,16 @@ export async function render(root) {
       await fs.setDoc(ref("settings", "codes"), { ...data, updatedAt: fs.serverTimestamp() });
       await audit("update", "settings", "codes", t("code_formats"), null, data);
       resetCodeCache();
+      toast(t("saved"));
+    } catch (e) { toast(e.userMessage || t("err_generic"), "danger"); console.error(e); }
+  });
+  root.querySelector("#savePortal").addEventListener("click", async () => {
+    try {
+      guard();
+      const data = { student: {}, instructor: {} };
+      root.querySelectorAll(".pv-switch").forEach((el) => { data[el.dataset.who][el.dataset.key] = el.checked; });
+      await fs.setDoc(ref("settings", "portal"), { ...data, updatedAt: fs.serverTimestamp() });
+      await audit("update", "settings", "portal", t("portal_settings"), vis, data);
       toast(t("saved"));
     } catch (e) { toast(e.userMessage || t("err_generic"), "danger"); console.error(e); }
   });

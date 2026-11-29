@@ -656,7 +656,11 @@ const dict = {
     close: "إغلاق",
     all: "الكل",
     enrollment_not_active: "الاشتراك ده مش نشط. ارفض الطلب واكتب السبب.",
-    pending_pay_requests: "طلبات دفع مستنية"
+    pending_pay_requests: "طلبات دفع مستنية",
+    next_session: "المحاضرة الجاية",
+    sessions_without_att: "محاضرات من غير حضور",
+    open_group: "تفاصيل المجموعة",
+    avg_attendance: "متوسط الحضور"
   },
   en: {
     brand: "Akademyti",
@@ -1315,7 +1319,11 @@ const dict = {
     close: "Close",
     all: "All",
     enrollment_not_active: "This enrollment isn't active. Reject the request and write the reason.",
-    pending_pay_requests: "Payment requests waiting"
+    pending_pay_requests: "Payment requests waiting",
+    next_session: "Next session",
+    sessions_without_att: "sessions without attendance",
+    open_group: "Group details",
+    avg_attendance: "Average attendance"
   }
 };
 

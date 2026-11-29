@@ -1,15 +1,15 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129160052";
-import { auth, authMod, fs } from "./firebase.js?v=20261129160052";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129160052";
-import { requireSession, logout } from "./session.js?v=20261129160052";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129160052";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129160052";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129160052";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129160052";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129160052";
-import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129160052";
-import { loadVisibility } from "./visibility.js?v=20261129160052";
+import "./update-check.js?v=20261129160841";
+import { auth, authMod, fs } from "./firebase.js?v=20261129160841";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129160841";
+import { requireSession, logout } from "./session.js?v=20261129160841";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129160841";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129160841";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129160841";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129160841";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129160841";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129160841";
+import { loadVisibility } from "./visibility.js?v=20261129160841";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -296,64 +296,152 @@ function openEmail(stu) {
 }
 
 // ================= بوابة المحاضر =================
+// صفحتين: الرئيسية (محاضرات النهارده + مجموعاتي + البروفايل + المستحقات)، وصفحة لكل مجموعة بتابات
+let ID = null;
+const groupTab = {};
+
 async function instructorPortal() {
   const v = V.instructor, iid = S.profile.refId;
   const q = (c, ...w) => fs.getDocs(fs.query(col(c), ...w));
   const [instSnap, groups, sessions, payouts] = await Promise.all([
     safe(fs.getDoc(ref("instructors", iid)), null),
     safe(q("groups", fs.where("instructorIds", "array-contains", iid)).then(rows)),
-    (v.attendance || v.schedule || v.dues) ? safe(q("sessions", fs.where("instructorIds", "array-contains", iid)).then(rows)) : [],
+    (v.attendance || v.schedule || v.dues || v.takeAttendance) ? safe(q("sessions", fs.where("instructorIds", "array-contains", iid)).then(rows)) : [],
     v.dues ? safe(q("transactions", fs.where("instructorId", "==", iid)).then((s) => s.docs.map((d) => d.data()).filter((x) => x.type === "expense" && !x.reversedBy))) : []
   ]);
   const inst = instSnap && instSnap.exists() ? { id: iid, ...instSnap.data() } : { id: iid, name: S.profile.name };
-  const current = groups.filter((g) => ["open", "running"].includes(g.status));
+  const current = groups.filter((g) => ["open", "running"].includes(g.status)).sort((a, b) => (a.startDate || "").localeCompare(b.startDate || ""));
   const past = groups.filter((g) => !["open", "running"].includes(g.status));
   const rosters = {};
   if (v.students || v.takeAttendance) {
     await Promise.all(current.map(async (g) => {
-      rosters[g.id] = await safe(q("enrollments", fs.where("groupId", "==", g.id), fs.where("status", "==", "active")).then((s) => rows(s).map((e) => ({ id: e.studentId, code: e.studentCode, name: e.studentName }))));
+      rosters[g.id] = await safe(q("enrollments", fs.where("groupId", "==", g.id), fs.where("status", "==", "active")).then((s) => rows(s).map((e) => ({ id: e.studentId, code: e.studentCode, name: e.studentName })).sort((a, b) => (a.code || "").localeCompare(b.code || ""))));
     }));
   }
   if (v.attendance) await loadAttPolicy();
-  const now = new Date(), todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const byGroup = (gid) => sessions.filter((s) => s.groupId === gid).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-  const out = [];
-  if (v.profile) out.push(card("profile", infoGrid([["code", `<span class="font-monospace">${esc(inst.code)}</span>`], ["specialty", esc(inst.specialty)], ["phone", `<span dir="ltr">${esc(inst.phone)}</span>`], ["email", `<span dir="ltr">${esc(inst.email || S.user.email)}</span>`], ["qualifications", esc(inst.qualifications)]]), "bi-person-badge"));
-  if (v.groups) {
-    out.push(card("current_groups", current.length ? current.map((g) => {
-      const ses = byGroup(g.id), roster = rosters[g.id] || [];
-      return `<div class="enroll-card">
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2"><bdi class="code-chip">${esc(g.code)}</bdi> <span class="fw-semibold">${esc(g.courseName)}</span> ${statusBadge(g.status)}</div>
-        ${v.schedule ? infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`], ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)]]) +
-          onlineBlock(g) : ""}
-        ${v.students ? `<h3 class="h6 fw-semibold mt-3 mb-2">${t("group_students")} <span class="text-muted small">(${roster.length})</span></h3>${roster.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
-          <thead><tr><th>${t("code")}</th><th>${t("full_name")}</th>${v.attendance ? `<th>${t("attendance_rate")}</th>` : ""}</tr></thead>
-          <tbody>${roster.map((s) => `<tr><td class="font-monospace small">${esc(s.code)}</td><td>${esc(s.name)}</td>${v.attendance ? `<td>${pctText(attStats(ses, s.id).pct)}</td>` : ""}</tr>`).join("")}</tbody></table></div>` : none("no_group_students")}` : ""}
-        ${v.attendance ? `<h3 class="h6 fw-semibold mt-3 mb-2">${t("sessions")}</h3>${ses.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
-          <thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th><th>${t("attendance")}</th><th></th></tr></thead>
-          <tbody>${ses.map((x) => { const vals = Object.values(x.attendance || {}).map(normAtt); return `<tr><td class="text-muted">${esc(x.no || "")}</td><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td>${esc(x.topic || "-")} ${x.date >= todayStr ? linkBtn(effectiveLink(g, x.id)) : ""}</td>
-            <td>${vals.length ? `${vals.filter((a) => a.s !== "absent").length} / ${vals.length}` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</td>
-            <td class="text-end">${v.takeAttendance ? `<button class="btn btn-sm btn-wide btn-success" data-att="${x.id}" data-g="${g.id}"><i class="bi bi-person-check"></i> ${t(vals.length ? "edit_attendance" : "take_attendance")}</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>` : none("no_sessions")}` : ""}
-      </div>`; }).join("") : none("no_current_groups"), "bi-collection"));
-    if (past.length) out.push(card("past_groups", `<div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("code")}</th><th>${t("course")}</th><th>${t("start_date")}</th><th>${t("end_date")}</th><th>${t("status")}</th></tr></thead>
-      <tbody>${past.map((g) => `<tr><td><bdi class="code-chip">${esc(g.code)}</bdi></td><td>${esc(g.courseName)}</td><td dir="ltr" class="text-end">${esc(g.startDate || "-")}</td><td dir="ltr" class="text-end">${esc(g.endDate || "-")}</td><td>${statusBadge(g.status)}</td></tr>`).join("")}</tbody></table></div>`, "bi-archive"));
-  }
-  if (v.dues) {
-    const mine = sessions.filter((s) => s.instructorId === iid);
-    const hours = Math.round(mine.reduce((a, s) => a + (Number(s.hours) || 0), 0) * 10) / 10;
-    const paid = payouts.reduce((a, x) => a + x.amount, 0);
-    const scheme = inst.payType ? "pay_" + inst.payType : "";
-    out.push(card("my_dues", `${infoGrid([["pay_type", scheme ? `${t(scheme)} — ${inst.payType === "percentage" ? `${esc(inst.payAmount)}%` : fmtMoney(inst.payAmount)}` : ""], ["total_hours", hours], ["dues_paid", `<b class="text-success">${fmtMoney(paid)}</b>`]])}
-      ${payouts.length ? `<div class="table-responsive mt-3"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("date")}</th><th>${t("reason")}</th><th>${t("amount")}</th></tr></thead>
-        <tbody>${payouts.sort((a, b) => (b.date || "").localeCompare(a.date || "")).map((x) => `<tr><td dir="ltr" class="text-end">${esc(x.date)}</td><td class="small">${esc(x.reason)}</td><td class="fw-semibold text-success">${fmtMoney(x.amount)}</td></tr>`).join("")}</tbody></table></div>` : ""}
-      <p class="small text-muted mt-3 mb-0">${t("dues_portal_note")}</p>`, "bi-cash-stack"));
-  }
-  root.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-3">${inst.code ? `<span class="badge text-bg-dark font-monospace fs-6">${esc(inst.code)}</span>` : ""}<h1 class="h4 fw-bold mb-0">${esc(inst.name)}</h1></div>
-    <div class="row g-3">${out.join("") || card("portal", none("portal_nothing"))}</div>`;
-  root.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => {
-    const g = groups.find((x) => x.id === b.dataset.g), sess = sessions.find((x) => x.id === b.dataset.att);
-    openAttendance(sess, g, start, { roster: rosters[g.id] || [] });
+  ID = { v, iid, inst, groups, current, past, sessions, payouts, rosters };
+  window.onhashchange = routeInstructor;
+  routeInstructor();
+}
+
+function routeInstructor() {
+  const [name, id] = location.hash.slice(1).split("/");
+  if (name === "group" && ID.current.find((g) => g.id === id)) groupView(id);
+  else instHome();
+  window.scrollTo(0, 0);
+}
+
+const sesOf = (gid) => ID.sessions.filter((s) => s.groupId === gid).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+const taken = (x) => Object.keys(x.attendance || {}).length > 0;
+const attBtn = (x, g) => `<button type="button" class="btn btn-sm btn-wide ${taken(x) ? "btn-outline-success" : "btn-success"}" data-att="${x.id}" data-g="${g.id}"><i class="bi bi-person-check"></i> ${t(taken(x) ? "edit_attendance" : "take_attendance")}</button>`;
+function bindAtt(scope) {
+  scope.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => {
+    const g = ID.groups.find((x) => x.id === b.dataset.g), sess = ID.sessions.find((x) => x.id === b.dataset.att);
+    openAttendance(sess, g, start, { roster: ID.rosters[g.id] || [] });
   }));
+}
+
+// ===== الرئيسية =====
+function instHome() {
+  const { v, inst, current, past, sessions, payouts, iid } = ID;
+  const now = todayISO();
+  const todays = sessions.filter((s) => s.date === now);
+  const tile = (g) => {
+    const ses = sesOf(g.id);
+    const next = ses.find((s) => s.date >= now);
+    const missing = ses.filter((s) => s.date <= now && !taken(s)).length;
+    return `<div class="col-md-6"><a href="#group/${g.id}" class="course-tile">
+      <div class="d-flex align-items-start gap-2 mb-2">
+        <div class="flex-grow-1 min-w-0"><div class="ct-title">${esc(g.courseName)}</div><bdi class="code-chip">${esc(g.code)}</bdi> <span class="small text-muted">· ${t("mode_" + (g.mode || "offline"))}</span></div>
+        ${statusBadge(g.status)}
+      </div>
+      <div class="ct-stats">
+        ${v.students ? `<div><span>${t("students")}</span><b>${(ID.rosters[g.id] || []).length}</b></div>` : ""}
+        ${v.attendance || v.schedule ? `<div><span>${t("sessions")}</span><b>${ses.length}</b></div>` : ""}
+        ${v.schedule ? `<div><span>${t("next_session")}</span><b>${next ? `<bdi>${esc(next.date)}</bdi>` : "-"}</b></div>` : ""}
+      </div>
+      ${v.takeAttendance && missing ? `<div class="mb-2"><span class="badge text-bg-warning">${missing} ${t("sessions_without_att")}</span></div>` : ""}
+      <span class="ct-go">${t("open_group")} <i class="bi bi-chevron-left"></i></span>
+    </a></div>`;
+  };
+  const mine = sessions.filter((s) => s.instructorId === iid);
+  const hours = Math.round(mine.reduce((a, s) => a + (Number(s.hours) || 0), 0) * 10) / 10;
+  const paid = payouts.reduce((a, x) => a + x.amount, 0);
+  root.innerHTML = `
+    <div class="portal-head">
+      <span class="avatar-lg">${esc((inst.name || "?").trim().charAt(0))}</span>
+      <div class="min-w-0"><h1 class="h4 fw-bold mb-1">${esc(inst.name)}</h1>${inst.code ? `<bdi class="code-chip">${esc(inst.code)}</bdi>` : ""}${inst.specialty ? ` <span class="small text-muted">· ${esc(inst.specialty)}</span>` : ""}</div>
+    </div>
+    <div class="row g-3">
+      ${todays.length && (v.attendance || v.schedule || v.takeAttendance) ? `<div class="col-12"><div class="card card-soft p-4 today-card">
+        <h2 class="h6 fw-bold mb-3"><i class="bi bi-calendar-event text-brand"></i> ${t("today_sessions")}</h2>
+        <ul class="list-unstyled mb-0 dash-list">${todays.map((x) => { const g = ID.groups.find((y) => y.id === x.groupId) || {}; return `<li>
+          <bdi class="code-chip">${esc(x.groupCode)}</bdi><span class="flex-grow-1 min-w-0 text-truncate">${esc(x.courseName)}${x.topic ? ` — ${esc(x.topic)}` : ""}</span>
+          ${linkBtn(effectiveLink(g, x.id))} ${v.takeAttendance ? attBtn(x, g) : ""}</li>`; }).join("")}</ul></div></div>` : ""}
+      ${v.groups ? `<div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3"><i class="bi bi-collection text-brand"></i> ${t("current_groups")} <span class="text-muted fw-normal">(${current.length})</span></h2>
+        ${current.length ? `<div class="row g-3">${current.map(tile).join("")}</div>` : none("no_current_groups")}</div></div>` : ""}
+      ${v.profile ? card("profile", infoGrid([["code", `<span class="font-monospace">${esc(inst.code)}</span>`], ["specialty", esc(inst.specialty)], ["phone", `<span dir="ltr">${esc(inst.phone)}</span>`], ["email", `<span dir="ltr">${esc(inst.email || S.user.email)}</span>`], ["qualifications", esc(inst.qualifications)]]), "bi-person-badge") : ""}
+      ${v.dues ? card("my_dues", `${infoGrid([["pay_type", inst.payType ? `${t("pay_" + inst.payType)} — ${inst.payType === "percentage" ? `${esc(inst.payAmount)}%` : fmtMoney(inst.payAmount)}` : ""], ["total_hours", hours], ["dues_paid", `<b class="text-success">${fmtMoney(paid)}</b>`]])}
+        ${payouts.length ? `<div class="table-responsive mt-3"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("date")}</th><th>${t("reason")}</th><th>${t("amount")}</th></tr></thead>
+          <tbody>${[...payouts].sort((a, b) => (b.date || "").localeCompare(a.date || "")).map((x) => `<tr><td dir="ltr" class="text-end">${esc(x.date)}</td><td class="small">${esc(x.reason)}</td><td class="fw-semibold text-success">${fmtMoney(x.amount)}</td></tr>`).join("")}</tbody></table></div>` : ""}
+        <p class="small text-muted mt-3 mb-0">${t("dues_portal_note")}</p>`, "bi-cash-stack") : ""}
+      ${v.groups && past.length ? `<div class="col-12"><details class="card card-soft p-4 past-box"><summary class="h6 fw-bold mb-0"><i class="bi bi-archive text-brand"></i> ${t("past_groups")} <span class="text-muted fw-normal">(${past.length})</span></summary>
+        <div class="table-responsive mt-3"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("code")}</th><th>${t("course")}</th><th>${t("start_date")}</th><th>${t("end_date")}</th><th>${t("status")}</th></tr></thead>
+        <tbody>${past.map((g) => `<tr><td><bdi class="code-chip">${esc(g.code)}</bdi></td><td>${esc(g.courseName)}</td><td dir="ltr" class="text-end">${esc(g.startDate || "-")}</td><td dir="ltr" class="text-end">${esc(g.endDate || "-")}</td><td>${statusBadge(g.status)}</td></tr>`).join("")}</tbody></table></div></details></div>` : ""}
+    </div>`;
+  bindAtt(root);
+}
+
+// ===== صفحة المجموعة =====
+function groupView(gid) {
+  const { v } = ID;
+  const g = ID.current.find((x) => x.id === gid);
+  const ses = sesOf(gid), roster = ID.rosters[gid] || [];
+  const now = todayISO();
+  const tabs = [["overview", "bi-info-circle"]];
+  if (v.students) tabs.push(["group_students", "bi-people"]);
+  if (v.attendance || v.takeAttendance || v.schedule) tabs.push(["sessions", "bi-calendar-check"]);
+  if (!tabs.find((x) => x[0] === groupTab[gid])) groupTab[gid] = "overview";
+  const cur = groupTab[gid];
+  const statTile = (label, value) => `<div class="stat-tile"><span class="st-label">${t(label)}</span><span class="st-value">${value}</span></div>`;
+  let body = "";
+  if (cur === "overview") {
+    const next = ses.find((s) => s.date >= now);
+    const done = ses.filter((s) => taken(s));
+    const avg = v.attendance && roster.length && done.length ? Math.round(roster.reduce((a, s) => a + (attStats(ses, s.id).pct || 0), 0) / roster.length) : null;
+    body = `<div class="stat-row mb-3">
+        ${v.students ? statTile("students", roster.length) : ""}
+        ${statTile("sessions", ses.length)}
+        ${v.attendance ? statTile("avg_attendance", pctText(avg)) : ""}
+        ${v.schedule ? statTile("next_session", next ? `<bdi>${esc(next.date)}</bdi>` : "-") : ""}
+      </div>
+      ${v.schedule ? infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`],
+        ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)]]) + onlineBlock(g) : ""}`;
+  } else if (cur === "group_students") {
+    body = roster.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>${t("code")}</th><th>${t("full_name")}</th>${v.attendance ? `<th>${t("attendance_rate")}</th><th>${t("absences")}</th>` : ""}</tr></thead>
+      <tbody>${roster.map((s) => { const st = attStats(ses, s.id); return `<tr><td class="font-monospace small">${esc(s.code)}</td><td>${esc(s.name)}</td>
+        ${v.attendance ? `<td class="fw-semibold">${pctText(st.pct)}</td><td>${st.absent ? `<span class="text-danger">${st.absent}</span>` : "0"}</td>` : ""}</tr>`; }).join("")}</tbody></table></div>` : none("no_group_students");
+  } else if (cur === "sessions") {
+    body = ses.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th>${v.attendance ? `<th>${t("attendance")}</th>` : ""}<th></th></tr></thead>
+      <tbody>${[...ses].reverse().map((x) => { const vals = Object.values(x.attendance || {}).map(normAtt); return `<tr>
+        <td class="text-muted">${esc(x.no || "")}</td><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td>${esc(x.topic || "-")}</td>
+        ${v.attendance ? `<td>${vals.length ? `${vals.filter((a) => a.s !== "absent").length} / ${vals.length}` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</td>` : ""}
+        <td class="text-end text-nowrap">${x.date >= now ? linkBtn(effectiveLink(g, x.id)) : ""} ${v.takeAttendance && x.date <= now ? attBtn(x, g) : ""}</td></tr>`; }).join("")}</tbody></table></div>` : none("no_sessions");
+  }
+  root.innerHTML = `
+    <a href="#home" class="small text-decoration-none d-inline-flex align-items-center gap-1 mb-3"><i class="bi bi-arrow-right"></i> ${t("current_groups")}</a>
+    <div class="card card-soft p-4 mb-3">
+      <div class="d-flex flex-wrap align-items-center gap-2"><h1 class="h4 fw-bold mb-0">${esc(g.courseName)}</h1> ${statusBadge(g.status)}</div>
+      <div class="small text-muted mt-1"><bdi class="code-chip">${esc(g.code)}</bdi> · ${t("mode_" + (g.mode || "offline"))}${g.schedule ? ` · ${esc(g.schedule)}` : ""}</div>
+    </div>
+    <div class="course-filter mb-3" role="tablist">
+      ${tabs.map(([k, icon]) => `<button type="button" class="cf-btn ${k === cur ? "active" : ""}" role="tab" aria-selected="${k === cur}" data-tab="${k}"><i class="bi ${icon}"></i> ${t(k)}</button>`).join("")}
+    </div>
+    <div class="card card-soft p-4">${body}</div>`;
+  root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { groupTab[gid] = b.dataset.tab; groupView(gid); }));
+  bindAtt(root);
 }
 
 // ===== تغيير الباسورد (المستخدم بيكتب الباسورد بنفسه) =====

@@ -418,3 +418,8 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .badge.pr-approved { background: var(--stamp-tint); color: var(--stamp-dark); }
 .badge.pr-rejected { background: var(--danger-tint); color: var(--danger); }
 .pay-online-btn { padding-inline: 1.25rem; }
+.today-card { border-color: var(--stamp); background: linear-gradient(0deg, var(--surface), var(--surface)), var(--stamp-tint); }
+.past-box summary { cursor: pointer; list-style: none; }
+.past-box summary::-webkit-details-marker { display: none; }
+.past-box summary::after { content: "\F282"; font-family: "bootstrap-icons"; float: inline-end; transition: transform .15s; }
+.past-box[open] summary::after { transform: rotate(180deg); }

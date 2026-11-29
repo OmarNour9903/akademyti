@@ -1,12 +1,12 @@
 // الدفع أونلاين: طرق الدفع (المدير بيحددها)، طلب دفع من الطالب بصورة التحويل، ومراجعة الأكاديمية
-import { db, fs } from "./firebase.js?v=20261129201111";
-import { t } from "./i18n.js?v=20261129201111";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129201111";
-import { col, ref, audit, session } from "./data.js?v=20261129201111";
-import { can } from "./perms.js?v=20261129201111";
-import { fmtMoney } from "./crud.js?v=20261129201111";
-import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261129201111";
-import { notifyStudent } from "./notify.js?v=20261129201111";
+import { db, fs } from "./firebase.js?v=20261129201233";
+import { t } from "./i18n.js?v=20261129201233";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129201233";
+import { col, ref, audit, session } from "./data.js?v=20261129201233";
+import { can } from "./perms.js?v=20261129201233";
+import { fmtMoney } from "./crud.js?v=20261129201233";
+import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261129201233";
+import { notifyStudent } from "./notify.js?v=20261129201233";
 
 export const PAY_TYPES = ["instapay", "transfer", "vodafone", "cash"];
 const TYPE_ICON = { instapay: "bi-lightning-charge", transfer: "bi-bank", vodafone: "bi-phone", cash: "bi-cash-coin" };
@@ -54,7 +54,7 @@ export async function payMethodsSettings(box, treasuries) {
   }));
   box.querySelectorAll("[data-pm-del]").forEach((b) => b.addEventListener("click", async () => {
     const old = list.find((x) => x.id === b.dataset.pmDel);
-    const { confirmBox } = await import("./util.js?v=20261129201111");
+    const { confirmBox } = await import("./util.js?v=20261129201233");
     if (!(await confirmBox(`${t("confirm_delete")} "${old.title}"؟`))) return;
     save((cur) => cur.filter((x) => x.id !== old.id), `${t("delete")} ${old.title}`, old, null);
   }));

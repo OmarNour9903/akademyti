@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261129201111";
-import { t } from "../i18n.js?v=20261129201111";
-import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261129201111";
-import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261129201111";
+import { db, fs } from "../firebase.js?v=20261129201233";
+import { t } from "../i18n.js?v=20261129201233";
+import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261129201233";
+import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261129201233";
 
 const ENTITIES = [["students", "students"], ["courses", "courses"], ["instructors", "instructors"], ["employees", "employees"], ["groups", "groups_suffix"]];
 
@@ -10,8 +10,8 @@ export async function render(root) {
   resetCodeCache();
   const fmts = {};
   for (const [k] of ENTITIES) fmts[k] = await codeFormat(k);
-  const { loadAttPolicy } = await import("../ops.js?v=20261129201111");
-  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261129201111");
+  const { loadAttPolicy } = await import("../ops.js?v=20261129201233");
+  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261129201233");
   const vis = await loadVisibility();
   const pol = await loadAttPolicy();
   const cats = (await fs.getDocs(col("expenseCategories"))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted);
@@ -25,7 +25,7 @@ export async function render(root) {
     <div class="col-lg-7"><div class="card card-soft p-4 h-100">
       <h2 class="h6 fw-bold mb-1">${t("expense_categories")}</h2>
       <p class="text-muted small">${t("expense_categories_hint")}</p>
-      <div class="d-flex flex-wrap gap-2 mb-3" id="catList">${cats.map((c) => `<span class="badge text-bg-light fs-6 fw-normal">${esc(c.name)} <a href="javascript:void(0)" class="text-danger ms-1" data-delcat="${c.id}"><i class="bi bi-x"></i></a></span>`).join("") || `<span class="text-muted small">${t("no_data")}</span>`}</div>
+      <div class="d-flex flex-wrap gap-2 mb-3" id="catList">${cats.map((c) => `<span class="badge text-bg-light fs-6 fw-normal">${esc(c.name)} <a href="javascript:void(0)" class="text-danger ms-1" data-delcat="${c.id}" title="${t("delete")}" aria-label="${t("delete")}"><i class="bi bi-x"></i></a></span>`).join("") || `<span class="text-muted small">${t("no_data")}</span>`}</div>
       <div class="input-group"><input id="catName" class="form-control" placeholder="${t("category_ph")}"><button id="addCat" class="btn btn-outline-primary">${t("add")}</button></div>
     </div></div>
     <div class="col-12"><div class="card card-soft p-4" id="payMethodsBox"></div></div>
@@ -64,7 +64,7 @@ export async function render(root) {
       <button id="saveCodes" class="btn btn-brand">${t("save")}</button>
     </div></div>
   </div>`;
-  Promise.all([import("../payreq.js?v=20261129201111"), import("../money.js?v=20261129201111")]).then(async ([pr, mo]) => pr.payMethodsSettings(root.querySelector("#payMethodsBox"), await mo.myTreasuries()));
+  Promise.all([import("../payreq.js?v=20261129201233"), import("../money.js?v=20261129201233")]).then(async ([pr, mo]) => pr.payMethodsSettings(root.querySelector("#payMethodsBox"), await mo.myTreasuries()));
   const rows = [...root.querySelectorAll("tr[data-ent]")];
   const read = (tr) => ({ prefix: tr.querySelector(".c-prefix").value.trim().toUpperCase(), sep: tr.querySelector(".c-sep").value, digits: Math.min(8, Math.max(1, Number(tr.querySelector(".c-digits").value) || 1)) });
   const preview = () => rows.forEach((tr) => {

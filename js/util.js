@@ -1,4 +1,4 @@
-import { t } from "./i18n.js?v=20261129201111";
+import { t } from "./i18n.js?v=20261129201233";
 
 // "اهلاً {name}" + {name:"عمر"}
 export const fill = (s, p = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => (p[k] ?? ""));
@@ -32,6 +32,13 @@ export function pagerHtml(total, page, size = PAGE_SIZE) {
   </nav>`;
 }
 export function bindPager(box, go) { box.querySelectorAll("[data-page]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.page)))); }
+
+// الأزرار اللي عليها أيقونة بس: لما الماوس يقف عليها يظهر اسمها (من aria-label)
+export function autoTitles(root = document.body) {
+  const fix = (scope) => scope.querySelectorAll("button[aria-label]:not([title]), a[aria-label]:not([title])").forEach((el) => { el.title = el.getAttribute("aria-label"); });
+  fix(root);
+  new MutationObserver(() => fix(root)).observe(root, { childList: true, subtree: true });
+}
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

@@ -580,7 +580,9 @@ const dict = {
     credit: "له",
     balance_due: "الرصيد المستحق",
     open_student_file: "افتح ملف الطالب",
-    printed_at: "اتطبع"
+    printed_at: "اتطبع",
+    portal_cancelled: "الاشتراك ده اتلغى.",
+    portal_cancelled_fin: "الاشتراك اتلغى، ومفيش أقساط مطلوبة عليه."
   },
   en: {
     brand: "Akademyti",
@@ -1163,7 +1165,9 @@ const dict = {
     credit: "Credit",
     balance_due: "Balance due",
     open_student_file: "Open student file",
-    printed_at: "Printed"
+    printed_at: "Printed",
+    portal_cancelled: "This enrollment was cancelled.",
+    portal_cancelled_fin: "This enrollment was cancelled; no installments are due."
   }
 };
 

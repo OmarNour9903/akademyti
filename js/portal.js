@@ -1,14 +1,14 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129141917";
-import { auth, authMod, fs } from "./firebase.js?v=20261129141917";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129141917";
-import { requireSession, logout } from "./session.js?v=20261129141917";
-import { setSession, col, ref } from "./data.js?v=20261129141917";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129141917";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129141917";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129141917";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129141917";
-import { loadVisibility } from "./visibility.js?v=20261129141917";
+import "./update-check.js?v=20261129153345";
+import { auth, authMod, fs } from "./firebase.js?v=20261129153345";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129153345";
+import { requireSession, logout } from "./session.js?v=20261129153345";
+import { setSession, col, ref } from "./data.js?v=20261129153345";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129153345";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129153345";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129153345";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129153345";
+import { loadVisibility } from "./visibility.js?v=20261129153345";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -111,7 +111,8 @@ async function studentPortal() {
     if (v.courses) out.push(card("my_courses", E.length ? E.map((e) => {
       const g = groups[e.groupId];
       return `<div class="enroll-card mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><bdi class="code-chip">${esc(e.groupCode)}</bdi> <span class="fw-semibold">${esc(e.courseName)}</span> ${statusBadge(e.status)}</div>
-        ${g ? `<div class="mt-2">${infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`], ["mode", t("mode_" + (g.mode || "offline"))],
+        ${e.status === "cancelled" ? `<p class="small text-muted mt-2 mb-0">${t("portal_cancelled")}</p>` : ""}
+        ${g && e.status !== "cancelled" ? `<div class="mt-2">${infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`], ["mode", t("mode_" + (g.mode || "offline"))],
           g.mode === "online" ? null : ["location", esc(g.location)]])}
           ${e.status === "active" ? onlineBlock(g) : ""}</div>` : ""}
       </div>`; }).join("") : none("no_enrollments"), "bi-journal-bookmark"));
@@ -132,11 +133,13 @@ async function studentPortal() {
     }
     if (v.finance) {
       const tot = E.reduce((a, e) => { const x = enrollmentTotals(e); a.total += x.total; a.paid += x.paid; a.rem += x.remaining; return a; }, { total: 0, paid: 0, rem: 0 });
-      out.push(card("my_finance", E.length ? E.map((e) => `<div class="enroll-card"><div class="fw-semibold mb-2">${esc(e.courseName)} <bdi class="code-chip">${esc(e.groupCode)}</bdi> ${statusBadge(e.status)}</div>${installmentsTable(e)}</div>`).join("") +
+      out.push(card("my_finance", E.length ? E.map((e) => `<div class="enroll-card"><div class="fw-semibold mb-2">${esc(e.courseName)} <bdi class="code-chip">${esc(e.groupCode)}</bdi> ${statusBadge(e.status)}</div>${e.status === "cancelled"
+        ? `<p class="small mb-0">${t("portal_cancelled_fin")} ${t("collected")}: <b>${fmtMoney(enrollmentTotals(e).paid)}</b>${e.refunded ? ` · ${t("refunded")}: <b>${fmtMoney(e.refunded)}</b>` : ""}</p>`
+        : installmentsTable(e)}</div>`).join("") +
         `<div class="totals-bar grand"><span>${t("grand_required")}: <b>${fmtMoney(tot.total)}</b></span><span>${t("grand_collected")}: <b class="text-success">${fmtMoney(tot.paid)}</b></span><span>${t("grand_remaining")}: <b class="${tot.rem > 0 ? "text-danger" : ""}">${fmtMoney(tot.rem)}</b></span></div>` +
         (PY.length ? `<h3 class="h6 fw-semibold mt-4 mb-2">${t("payments_history")}</h3><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("code")}</th><th>${t("pay_date")}</th><th>${t("course")}</th><th>${t("installment")}</th><th>${t("amount")}</th></tr></thead>
           <tbody>${PY.sort((a, b) => (b.date || "").localeCompare(a.date || "")).map((p) => `<tr><td class="font-monospace small">${esc(p.code)}</td><td dir="ltr" class="text-end">${esc(p.date)}</td><td class="small">${esc(p.courseName || p.groupCode)}</td><td>#${esc(p.installmentNo)}</td>
-            <td class="fw-semibold ${p.reversedBy ? "text-decoration-line-through text-muted" : "text-success"}">${fmtMoney(p.amount)}</td></tr>`).join("")}</tbody></table></div>` : "")
+            <td class="fw-semibold ${p.reversedBy ? "text-decoration-line-through text-muted" : "text-success"}">${fmtMoney(p.amount)}${p.reversedBy ? ` <span class="badge text-bg-light">${t("reversed")}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "")
         : none("no_enrollments"), "bi-wallet2"));
     }
     if (v.content) {

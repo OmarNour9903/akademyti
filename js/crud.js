@@ -1,9 +1,9 @@
 // محرك عام لصفحات القوايم والفورمز (كورسات، طلاب، محاضرين، مجموعات)
-import { db, fs } from "./firebase.js?v=20261129192447";
-import { t } from "./i18n.js?v=20261129192447";
-import { esc, toast, openModal, confirmBox, UserError, pagerHtml, bindPager, PAGE_SIZE } from "./util.js?v=20261129192447";
-import { col, ref, audit, nextEntityCode, softDelete, session } from "./data.js?v=20261129192447";
-import { can } from "./perms.js?v=20261129192447";
+import { db, fs } from "./firebase.js?v=20261129192909";
+import { t } from "./i18n.js?v=20261129192909";
+import { esc, toast, openModal, confirmBox, UserError, pagerHtml, bindPager, PAGE_SIZE } from "./util.js?v=20261129192909";
+import { col, ref, audit, nextEntityCode, softDelete, session } from "./data.js?v=20261129192909";
+import { can } from "./perms.js?v=20261129192909";
 
 export const STATUS_BADGE = {
   active: "text-bg-success", available: "text-bg-success", open: "text-bg-success", running: "text-bg-primary",
@@ -58,8 +58,8 @@ export function crudView(cfg) {
     const canAdd = can(S, cfg.coll, "add");
     root.innerHTML = `
       <div class="d-flex flex-wrap align-items-center gap-2 mb-4">
-        <h1 class="h4 fw-bold mb-0">${t(cfg.title)}</h1>
-        <div class="ms-auto d-flex gap-2 align-items-center">
+        <h1 class="h4 fw-bold mb-0">${t(cfg.title)} <span class="list-count" id="listCount"></span></h1>
+        <div class="ms-auto d-flex gap-2 align-items-center list-tools">
           <input class="form-control form-control-sm list-filter" placeholder="${t("filter")}" value="${esc(query)}">
           <div class="form-check form-switch mb-0 text-nowrap"><input class="form-check-input" type="checkbox" id="arch" ${showArchived ? "checked" : ""}>
             <label class="form-check-label small" for="arch">${t("show_archived")}</label></div>
@@ -68,7 +68,7 @@ export function crudView(cfg) {
         </div>
       </div>
       <div class="card card-soft"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
-        <thead><tr>${cfg.columns.map((c) => `<th>${t(c.label)}</th>`).join("")}<th></th></tr></thead>
+        <thead><tr>${cfg.columns.map((c) => `<th class="${c.sm === false ? "hide-sm" : ""}">${t(c.label)}</th>`).join("")}<th></th></tr></thead>
         <tbody id="rows"><tr><td colspan="${cfg.columns.length + 1}" class="text-center text-muted py-4"><div class="spinner-border spinner-border-sm"></div></td></tr></tbody>
       </table></div></div>
       <div id="pager"></div>`;
@@ -87,7 +87,7 @@ export function crudView(cfg) {
     };
     // التصدير بياخد كل النتايج (مش الصفحة الحالية بس)
     root.querySelector("#xlsBtn").addEventListener("click", async () => {
-      const { exportXlsx, cellValue } = await import("./excel.js?v=20261129192447");
+      const { exportXlsx, cellValue } = await import("./excel.js?v=20261129192909");
       const tmp = document.createElement("div");
       const text = (html) => { tmp.innerHTML = html; return cellValue(tmp.textContent); };
       const rows = [cfg.columns.map((c) => t(c.label)), ...filtered().map((x) => cfg.columns.map((c) => (c.render ? text(c.render(x)) : cellValue(x[c.key] ?? ""))))];
@@ -96,13 +96,14 @@ export function crudView(cfg) {
     const pagerBox = root.querySelector("#pager");
     const draw = () => {
       const list = filtered();
+      root.querySelector("#listCount").textContent = list.length ? `(${list.length})` : "";
       const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
       if (page >= pages) page = pages - 1;
       pagerBox.innerHTML = pagerHtml(list.length, page);
       bindPager(pagerBox, (p) => { page = p; draw(); root.scrollIntoView({ block: "start" }); });
       if (!list.length) { body.innerHTML = `<tr><td colspan="${cfg.columns.length + 1}" class="text-center text-muted py-4">${t("no_data")}</td></tr>`; return; }
       body.innerHTML = list.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((x) => `<tr class="${cfg.detail ? "row-link" : ""}" data-id="${x.id}">
-        ${cfg.columns.map((c) => `<td>${c.render ? c.render(x) : esc(x[c.key] ?? "-")}</td>`).join("")}
+        ${cfg.columns.map((c, ci) => `<td class="${c.sm === false ? "hide-sm" : ""} ${ci === 0 ? "cell-head" : ""}">${c.render ? c.render(x) : esc(x[c.key] ?? "-")}</td>`).join("")}
         <td class="text-end text-nowrap">
           ${can(S, cfg.coll, "edit") ? `<button class="btn btn-sm btn-outline-secondary" data-edit="${x.id}" title="${t("edit")}"><i class="bi bi-pencil-square"></i></button>` : ""}
           ${can(S, cfg.coll, "delete") ? `<button class="btn btn-sm btn-outline-danger" data-del="${x.id}" title="${t("delete")}"><i class="bi bi-trash3"></i></button>` : ""}

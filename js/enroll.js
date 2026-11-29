@@ -1,12 +1,12 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261129192447";
-import { t, currentLang } from "./i18n.js?v=20261129192447";
-import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261129192447";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129192447";
-import { can, hasSpecial } from "./perms.js?v=20261129192447";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261129192447";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129192447";
-import { notifyStudent, notifyInstructors } from "./notify.js?v=20261129192447";
+import { db, fs } from "./firebase.js?v=20261129192909";
+import { t, currentLang } from "./i18n.js?v=20261129192909";
+import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261129192909";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129192909";
+import { can, hasSpecial } from "./perms.js?v=20261129192909";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261129192909";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129192909";
+import { notifyStudent, notifyInstructors } from "./notify.js?v=20261129192909";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -175,7 +175,7 @@ export function installmentsTable(e, { selectable = false } = {}) {
       ${selectable ? `<td><input class="form-check-input" type="radio" name="instNo" value="${i.no}" ${left <= 0 ? "disabled" : ""} data-left="${left}"></td>` : ""}
       <td>${i.no}</td><td dir="ltr" class="text-end">${esc(i.dueDate || "-")}</td><td>${fmtMoney(i.amount)}</td><td>${fmtMoney(i.paid || 0)}</td><td class="fw-semibold">${fmtMoney(left)}</td><td>${instBadge(st)}</td></tr>`;
   }).join("");
-  return `<div class="table-responsive"><table class="table table-sm align-middle mb-2 no-stack inst-table">
+  return `<div class="table-responsive"><table class="table table-sm align-middle mb-2 ${selectable ? "no-stack" : ""} inst-table">
     <thead><tr>${selectable ? "<th></th>" : ""}<th>#</th><th>${t("due_date")}</th><th>${t("amount")}</th><th>${t("collected")}</th><th>${t("left")}</th><th>${t("status")}</th></tr></thead>
     <tbody>${rows}</tbody></table></div>
     <div class="totals-bar">
@@ -332,8 +332,8 @@ export function renderStudentEnrollments(box, student, list, reload) {
           ${e.discount ? `<span class="badge text-bg-info" title="${esc(e.discountReason)}">${t("discount")}: ${fmtMoney(e.discount)}</span>` : ""}
           <span class="ms-auto d-flex gap-1">
           ${e.status === "active" && can(S, "payments", "add") && enrollmentTotals(e).remaining > 0 ? `<button class="btn btn-sm btn-success" data-pay="${e.id}"><i class="bi bi-cash-coin"></i> ${t("record_payment")}</button>` : ""}
-          ${e.status === "active" && hasSpecial(S, "transferStudent") ? `<button class="btn btn-sm btn-outline-primary" data-transfer="${e.id}" title="${t("transfer_student")}"><i class="bi bi-arrow-left-right"></i></button>` : ""}
-          ${e.status === "active" && (hasSpecial(S, "refund") || can(S, "enrollments", "edit")) ? `<button class="btn btn-sm btn-outline-danger" data-cancel="${e.id}" title="${t("cancel_enrollment")}"><i class="bi bi-x-circle"></i></button>` : ""}
+          ${e.status === "active" && hasSpecial(S, "transferStudent") ? `<button class="btn btn-sm btn-outline-primary" data-transfer="${e.id}" title="${t("transfer_student")}"><i class="bi bi-arrow-left-right"></i> <span class="d-none d-md-inline">${t("transfer_short")}</span></button>` : ""}
+          ${e.status === "active" && (hasSpecial(S, "refund") || can(S, "enrollments", "edit")) ? `<button class="btn btn-sm btn-outline-danger" data-cancel="${e.id}" title="${t("cancel_enrollment")}"><i class="bi bi-x-circle"></i> <span class="d-none d-md-inline">${t("cancel_short")}</span></button>` : ""}
           </span>
         </div>
         ${e.status === "cancelled" ? `<p class="small text-danger mb-2">${t("cancel_reason")}: ${esc(e.cancelReason)} — ${esc(e.cancelledBy)}${e.refunded ? ` — ${t("refunded")}: ${fmtMoney(e.refunded)}` : ""}</p>` : ""}

@@ -342,7 +342,7 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .cf-btn:hover { border-color: var(--ink-2); }
 .cf-btn.active { background: var(--ink); border-color: var(--ink); color: #fff; }
 
-.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: .6rem; }
 .stat-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .75rem 1rem; display: flex; flex-direction: column; gap: .15rem; }
 .st-label { font-size: .8rem; color: var(--ink-2); }
 .st-value { font-size: 1.2rem; font-weight: 700; color: var(--ink); }
@@ -360,8 +360,10 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
   .att-btn-excuse { margin-inline-start: 0; flex-direction: row !important; gap: .35rem !important; }
   .att-btn { min-width: 0; flex-direction: column; gap: 0; padding: .4rem .2rem; font-size: .78rem; }
   .att-btn i { font-size: 1rem; }
-  .stat-row { grid-template-columns: repeat(2, 1fr); }
-  .st-value { font-size: 1.05rem; }
+  .stat-row { grid-template-columns: repeat(2, 1fr); gap: .45rem; }
+  .stat-tile { padding: .5rem .75rem; flex-direction: row; align-items: center; justify-content: space-between; gap: .5rem; }
+  .stat-row > .stat-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .st-value { font-size: 1rem; }
 }
 
 /* شريط "فيه تحديث": كارت ثابت تحت، فوق شريط التنقل في الموبايل */
@@ -490,3 +492,19 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .start-list li.done { background: var(--paper); }
 .start-list li.done > .bi { color: var(--stamp-dark); }
 .start-list li.done .fw-semibold { text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, .3); }
+
+/* القوايم: العدد جنب العنوان، وكروت الموبايل أخف */
+.list-count { font-size: .95rem; font-weight: 500; color: var(--ink-2); }
+.phone-links { flex-wrap: nowrap; }
+@media (max-width: 767.98px) {
+  .list-tools { flex-wrap: wrap; width: 100%; }
+  .list-tools .list-filter { flex: 1 1 100%; order: -1; }
+  .list-tools #addBtn { margin-inline-start: auto; }
+  .table.stackable .hide-sm { display: none !important; }
+  .table.stackable > tbody > tr > td.cell-head { padding-top: .5rem; }
+  .table.stackable > tbody > tr > td.cell-head::before { content: none; }
+}
+/* ملخص المجموعة فوق التابات */
+.group-summary { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.group-summary > span { display: inline-flex; align-items: center; gap: .4rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .35rem .85rem; font-size: .9rem; }
+.group-summary .bi { color: var(--stamp); }

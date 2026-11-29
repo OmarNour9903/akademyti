@@ -777,7 +777,12 @@ const dict = {
     st_pay_methods: "طرق الدفع الأونلاين",
     st_pay_methods_hint: "من الإعدادات: انستاباي أو تحويل بنكي أو محفظة، عشان الطالب يدفع من البوابة.",
     st_employees: "ضيف الموظفين",
-    st_employees_hint: "كل موظف بحسابه وصلاحياته."
+    st_employees_hint: "كل موظف بحسابه وصلاحياته.",
+    sessions_attendance: "المحاضرات والحضور",
+    group_info: "بيانات المجموعة",
+    transfer_short: "نقل",
+    cancel_short: "إلغاء الاشتراك",
+    no_schedule_yet: "لسه مفيش مواعيد"
   },
   en: {
     brand: "Akademyti",
@@ -1557,7 +1562,12 @@ const dict = {
     st_pay_methods: "Online payment methods",
     st_pay_methods_hint: "In Settings: InstaPay, bank transfer or wallet, so students can pay from the portal.",
     st_employees: "Add your staff",
-    st_employees_hint: "Each employee with their own account and permissions."
+    st_employees_hint: "Each employee with their own account and permissions.",
+    sessions_attendance: "Sessions & attendance",
+    group_info: "Group details",
+    transfer_short: "Transfer",
+    cancel_short: "Cancel enrollment",
+    no_schedule_yet: "No schedule yet"
   }
 };
 

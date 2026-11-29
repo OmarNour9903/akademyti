@@ -1,4 +1,4 @@
-import { t } from "./i18n.js?v=20261129192447";
+import { t } from "./i18n.js?v=20261129192909";
 
 // "اهلاً {name}" + {name:"عمر"}
 export const fill = (s, p = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => (p[k] ?? ""));

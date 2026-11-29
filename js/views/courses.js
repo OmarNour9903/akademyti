@@ -1,10 +1,10 @@
-import { fs } from "../firebase.js?v=20261129192447";
-import { t } from "../i18n.js?v=20261129192447";
-import { esc } from "../util.js?v=20261129192447";
-import { col, session } from "../data.js?v=20261129192447";
-import { can, hasSpecial } from "../perms.js?v=20261129192447";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129192447";
-import { groupsTable } from "./groups.js?v=20261129192447";
+import { fs } from "../firebase.js?v=20261129192909";
+import { t } from "../i18n.js?v=20261129192909";
+import { esc } from "../util.js?v=20261129192909";
+import { col, session } from "../data.js?v=20261129192909";
+import { can, hasSpecial } from "../perms.js?v=20261129192909";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129192909";
+import { groupsTable } from "./groups.js?v=20261129192909";
 
 const statuses = ["available", "paused", "archived"];
 
@@ -23,7 +23,7 @@ export const view = crudView({
   columns: [
     { key: "code", label: "code", render: (x) => `<span class="badge text-bg-light font-monospace">${esc(x.code)}</span>` },
     { key: "name", label: "course_name", render: (x) => `<span class="fw-semibold">${esc(x.name)}</span>` },
-    { key: "category", label: "category" },
+    { key: "category", label: "category", sm: false },
     { key: "price", label: "default_price", render: (x) => fmtMoney(x.price) },
     { key: "status", label: "status", render: (x) => statusBadge(x.status) }
   ]
@@ -61,9 +61,9 @@ export async function renderDetail(root, id) {
       </div></div>
       <div class="col-12"><div class="card card-soft p-4" id="contentBox"></div></div>
     </div>`;
-  import("../ops.js?v=20261129192447").then((m) => m.contentSection(root.querySelector("#contentBox"), { courseId: c.id, courseName: c.name }));
+  import("../ops.js?v=20261129192909").then((m) => m.contentSection(root.querySelector("#contentBox"), { courseId: c.id, courseName: c.name }));
   if (root.querySelector("#editBtn")) root.querySelector("#editBtn").addEventListener("click", () => view.openForm(c, () => renderDetail(root, id)));
-  import("../enroll.js?v=20261129192447").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "courseId", id));
+  import("../enroll.js?v=20261129192909").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "courseId", id));
   if (!can(S, "groups", "view")) { root.querySelector("#groupsBox").innerHTML = `<p class="text-muted small">${t("no_permission")}</p>`; root.querySelector("#instList").textContent = t("no_permission"); return; }
   const snap = await fs.getDocs(fs.query(col("groups"), fs.where("courseId", "==", id)));
   const groups = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((g) => !g.deleted);

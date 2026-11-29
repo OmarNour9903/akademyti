@@ -604,7 +604,8 @@ const dict = {
     f_name: "الاسم",
     next_installment: "القسط الجاي",
     open_course: "تفاصيل الكورس",
-    overview: "نظرة عامة"
+    overview: "نظرة عامة",
+    overdue_installment: "قسط متأخر من"
   },
   en: {
     brand: "Akademyti",
@@ -1211,7 +1212,8 @@ const dict = {
     f_name: "Name",
     next_installment: "Next installment",
     open_course: "Course details",
-    overview: "Overview"
+    overview: "Overview",
+    overdue_installment: "Overdue since"
   }
 };
 

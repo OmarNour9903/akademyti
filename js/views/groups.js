@@ -1,10 +1,10 @@
-import { fs } from "../firebase.js?v=20261129155203";
-import { t } from "../i18n.js?v=20261129155203";
-import { esc, UserError } from "../util.js?v=20261129155203";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129155203";
-import { can, hasSpecial } from "../perms.js?v=20261129155203";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129155203";
-import { linkBtn, linkEditBtn } from "../ops.js?v=20261129155203";
+import { fs } from "../firebase.js?v=20261129155315";
+import { t } from "../i18n.js?v=20261129155315";
+import { esc, UserError } from "../util.js?v=20261129155315";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261129155315";
+import { can, hasSpecial } from "../perms.js?v=20261129155315";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129155315";
+import { linkBtn, linkEditBtn } from "../ops.js?v=20261129155315";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
@@ -107,8 +107,8 @@ export async function renderDetail(root, id) {
       <div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3">${t("group_evaluations")}</h2><div id="evBox"></div></div></div>
       <div class="col-12"><div class="card card-soft p-4" id="contentBox"></div></div>
     </div>`;
-  import("../enroll.js?v=20261129155203").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261129155203").then((m) => {
+  import("../enroll.js?v=20261129155315").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261129155315").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه

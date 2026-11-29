@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261129155203";
-import { t } from "../i18n.js?v=20261129155203";
-import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261129155203";
-import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261129155203";
+import { db, fs } from "../firebase.js?v=20261129155315";
+import { t } from "../i18n.js?v=20261129155315";
+import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261129155315";
+import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261129155315";
 
 const ENTITIES = [["students", "students"], ["courses", "courses"], ["instructors", "instructors"], ["employees", "employees"], ["groups", "groups_suffix"]];
 
@@ -10,8 +10,8 @@ export async function render(root) {
   resetCodeCache();
   const fmts = {};
   for (const [k] of ENTITIES) fmts[k] = await codeFormat(k);
-  const { loadAttPolicy } = await import("../ops.js?v=20261129155203");
-  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261129155203");
+  const { loadAttPolicy } = await import("../ops.js?v=20261129155315");
+  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261129155315");
   const vis = await loadVisibility();
   const pol = await loadAttPolicy();
   const cats = (await fs.getDocs(col("expenseCategories"))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted);

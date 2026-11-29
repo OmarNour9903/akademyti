@@ -1,14 +1,14 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129155203";
-import { auth, authMod, fs } from "./firebase.js?v=20261129155203";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129155203";
-import { requireSession, logout } from "./session.js?v=20261129155203";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129155203";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129155203";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129155203";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129155203";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129155203";
-import { loadVisibility } from "./visibility.js?v=20261129155203";
+import "./update-check.js?v=20261129155315";
+import { auth, authMod, fs } from "./firebase.js?v=20261129155315";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129155315";
+import { requireSession, logout } from "./session.js?v=20261129155315";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129155315";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129155315";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129155315";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129155315";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129155315";
+import { loadVisibility } from "./visibility.js?v=20261129155315";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -124,8 +124,9 @@ function summaryOf(e) {
   return { st, money, next };
 }
 
-function alertsHtml() {
-  const { enrolls, susp } = SD;
+function alertsHtml(only) {
+  const { susp } = SD;
+  const enrolls = only ? [only] : SD.enrolls;
   const od = enrolls.filter((e) => e.status === "active").reduce((a, e) => { const x = enrollmentTotals(e); a.n += x.overdueCount; a.amt += x.overdueAmount; return a; }, { n: 0, amt: 0 });
   return `${od.n ? `<div class="alert alert-danger d-flex gap-2 align-items-start"><i class="bi bi-exclamation-triangle-fill"></i><div>${t("portal_overdue")} <b>${od.n}</b> — ${t("amount")}: <b>${fmtMoney(od.amt)}</b></div></div>` : ""}
     ${susp ? `<div class="alert alert-warning d-flex gap-2 align-items-start"><i class="bi bi-slash-circle"></i><div>${t("suspended_until")} <bdi class="fw-semibold">${esc(susp.endDate)}</bdi> — ${esc(susp.reason)}${(susp.restrictions || []).length ? `<div class="small">${t("disc_blocked")}: ${susp.restrictions.map((r) => t("rs_" + r)).join("، ")}</div>` : ""}</div></div>` : ""}`;
@@ -146,7 +147,7 @@ function homeView() {
       ${e.status === "active" ? `<div class="ct-stats">
         ${v.attendance ? `<div><span>${t("attendance_rate")}</span><b>${pctText(st.pct)}</b></div>` : ""}
         ${v.finance ? `<div><span>${t("left")}</span><b class="${money.remaining > 0 ? "text-danger" : "text-success"}">${fmtMoney(money.remaining)}</b></div>` : ""}
-        ${v.finance && next ? `<div><span>${t("next_installment")}</span><b><bdi>${esc(next.dueDate)}</bdi></b></div>` : ""}
+        ${v.finance && next ? `<div><span>${t(next.dueDate < todayISO() ? "overdue_installment" : "next_installment")}</span><b class="${next.dueDate < todayISO() ? "text-danger" : ""}"><bdi>${esc(next.dueDate)}</bdi></b></div>` : ""}
       </div>` : `<p class="small text-muted mb-0">${t(e.status === "cancelled" ? "portal_cancelled" : "st_" + e.status)}</p>`}
       <span class="ct-go">${t("open_course")} <i class="bi bi-chevron-left"></i></span>
     </a></div>`;
@@ -158,13 +159,13 @@ function homeView() {
     </div>
     ${alertsHtml()}
     <div class="row g-3">
-      ${v.courses ? `<div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3"><i class="bi bi-journal-bookmark text-brand"></i> ${t("my_courses")} <span class="text-muted fw-normal">(${enrolls.length})</span></h2>
-        ${enrolls.length ? `<div class="row g-3">${enrolls.map(tile).join("")}</div>` : none("no_enrollments")}</div></div>` : ""}
       <div class="col-12"><div class="card card-soft p-4">
         <div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-person text-brand"></i> ${t("personal_data")}</h2><span class="ms-auto d-flex flex-wrap gap-2">${editBtns}</span></div>
         ${v.profile ? infoGrid([["code", `<span class="font-monospace">${esc(stu.code)}</span>`], ["phone", `<span dir="ltr">${esc(stu.phone)}</span>`], ["email", `<span dir="ltr">${esc(stu.email || S.user.email)}</span>`],
           ["birth_date", `<bdi>${esc(stu.birthDate)}</bdi>`], ["university", esc(stu.university)], ["faculty", esc(stu.faculty)], ["study_year", esc(stu.year)], ["address", esc(stu.address)]]) : ""}
       </div></div>
+      ${v.courses ? `<div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3"><i class="bi bi-journal-bookmark text-brand"></i> ${t("my_courses")} <span class="text-muted fw-normal">(${enrolls.length})</span></h2>
+        ${enrolls.length ? `<div class="row g-3">${enrolls.map(tile).join("")}</div>` : none("no_enrollments")}</div></div>` : ""}
       ${v.discipline && discs.length ? card("discipline_log", disciplineTable(discs, () => {}, { withCourse: true }), "bi-exclamation-octagon") : ""}
     </div>`;
   root.querySelector("#editMe").addEventListener("click", () => openEditMe(stu));
@@ -196,7 +197,7 @@ function courseView(eid) {
         ${v.attendance ? statTile("attendance_rate", pctText(st.pct)) : ""}
         ${v.evaluations ? statTile("att_grade", gradeText(effectiveAttGrade(ev, st))) : ""}
         ${v.finance ? statTile("left", fmtMoney(money.remaining), money.remaining > 0 ? "text-danger" : "text-success") : ""}
-        ${v.finance && next ? statTile("next_installment", `<bdi>${esc(next.dueDate)}</bdi> <span class="fs-6">${fmtMoney(r2(next.amount - (next.paid || 0)))}</span>`) : ""}
+        ${v.finance && next ? statTile(next.dueDate < todayISO() ? "overdue_installment" : "next_installment", `<bdi>${esc(next.dueDate)}</bdi> <span class="fs-6">${fmtMoney(r2(next.amount - (next.paid || 0)))}</span>`, next.dueDate < todayISO() ? "text-danger" : "") : ""}
       </div>
       ${e.status === "active" && v.schedule ? `${infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`],
         ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)], ["instructors", esc((g.instructorNames || []).join("، "))]])}${onlineBlock(g)}` : ""}
@@ -228,7 +229,7 @@ function courseView(eid) {
       <div class="d-flex flex-wrap align-items-center gap-2"><h1 class="h4 fw-bold mb-0">${esc(e.courseName)}</h1> ${statusBadge(e.status)}</div>
       <div class="small text-muted mt-1"><bdi class="code-chip">${esc(e.groupCode)}</bdi>${g.mode ? ` · ${t("mode_" + g.mode)}` : ""}${(g.instructorNames || []).length ? ` · ${esc(g.instructorNames.join("، "))}` : ""}</div>
     </div>
-    ${alertsHtml()}
+    ${alertsHtml(e)}
     <div class="course-filter mb-3" role="tablist" aria-label="${esc(e.courseName)}">
       ${tabs.map(([k, icon]) => `<button type="button" class="cf-btn ${k === cur ? "active" : ""}" role="tab" aria-selected="${k === cur}" data-tab="${k}"><i class="bi ${icon}"></i> ${t(k === "overview" ? "overview" : k)}</button>`).join("")}
     </div>
@@ -236,6 +237,7 @@ function courseView(eid) {
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { courseTab[eid] = b.dataset.tab; courseView(eid); }));
 }
 const r2 = (n) => Math.round(n * 100) / 100;
+const todayISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
 // ===== الطالب بيعدّل بياناته الشخصية (الاسم والكود في إيد الأكاديمية) =====
 const SELF_FIELDS = [["phone", "phone", "tel"], ["birthDate", "birth_date", "date"], ["university", "university", "text"], ["faculty", "faculty", "text"], ["year", "study_year", "text"], ["address", "address", "text"]];

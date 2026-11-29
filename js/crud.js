@@ -1,9 +1,9 @@
 // محرك عام لصفحات القوايم والفورمز (كورسات، طلاب، محاضرين، مجموعات)
-import { db, fs } from "./firebase.js?v=20261129155203";
-import { t } from "./i18n.js?v=20261129155203";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129155203";
-import { col, ref, audit, nextEntityCode, softDelete, session } from "./data.js?v=20261129155203";
-import { can } from "./perms.js?v=20261129155203";
+import { db, fs } from "./firebase.js?v=20261129155315";
+import { t } from "./i18n.js?v=20261129155315";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129155315";
+import { col, ref, audit, nextEntityCode, softDelete, session } from "./data.js?v=20261129155315";
+import { can } from "./perms.js?v=20261129155315";
 
 export const STATUS_BADGE = {
   active: "text-bg-success", available: "text-bg-success", open: "text-bg-success", running: "text-bg-primary",

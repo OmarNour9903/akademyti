@@ -1,10 +1,10 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261129170454";
-import { t } from "./i18n.js?v=20261129170454";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129170454";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261129170454";
-import { can } from "./perms.js?v=20261129170454";
-import { today } from "./enroll.js?v=20261129170454";
+import { fs } from "./firebase.js?v=20261129185512";
+import { t } from "./i18n.js?v=20261129185512";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129185512";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261129185512";
+import { can } from "./perms.js?v=20261129185512";
+import { today } from "./enroll.js?v=20261129185512";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;
@@ -31,7 +31,23 @@ export const attBadge = (raw) => {
 };
 
 const clean = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted);
-const byDate = (a, b) => (a.date || "").localeCompare(b.date || "") || (a.no || 0) - (b.no || 0);
+const byDate = (a, b) => (a.date || "").localeCompare(b.date || "") || (a.startTime || "").localeCompare(b.startTime || "") || (a.no || 0) - (b.no || 0);
+// الساعات من وقت البداية والنهاية
+export function hoursBetween(a, b) {
+  if (!a || !b) return null;
+  const [h1, m1] = a.split(":").map(Number), [h2, m2] = b.split(":").map(Number);
+  let d = (h2 * 60 + m2) - (h1 * 60 + m1);
+  if (d <= 0) d += 24 * 60;
+  return Math.round((d / 60) * 100) / 100;
+}
+// عرض الوقت 18:00 ← 6:00 م
+export function fmtTime(x) {
+  if (!x) return "";
+  const [h, m] = x.split(":").map(Number);
+  const pm = h >= 12, h12 = h % 12 || 12;
+  return `${h12}:${String(m).padStart(2, "0")} ${t(pm ? "pm" : "am")}`;
+}
+export const timeRange = (s) => (s.startTime ? `${fmtTime(s.startTime)}${s.endTime ? ` – ${fmtTime(s.endTime)}` : ""}` : "");
 
 export async function groupSessionsList(groupId) {
   return clean(await fs.getDocs(fs.query(col("sessions"), fs.where("groupId", "==", groupId)))).sort(byDate);
@@ -88,13 +104,15 @@ export async function groupSessions(box, group, onChange, { onLinkChange } = {})
   const reload = () => { groupSessions(box, group, onChange, { onLinkChange }); if (onChange) onChange(); };
   box.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="h6 fw-bold mb-0">${t("sessions")}</h2>
       <span class="text-muted small">${list.length} ${t("session_unit")}</span>
-      ${canAdd ? `<button class="btn btn-sm btn-brand ms-auto" id="addSession"><i class="bi bi-plus-lg"></i> ${t("add_session")}</button>` : ""}</div>
+      ${canAdd ? `<span class="ms-auto d-flex flex-wrap gap-2"><button class="btn btn-sm btn-brand" id="planSessions" type="button"><i class="bi bi-calendar-plus"></i> ${t("plan_sessions")}</button>
+        <button class="btn btn-sm btn-outline-secondary" id="addSession" type="button"><i class="bi bi-plus-lg"></i> ${t("add_one_session")}</button></span>` : ""}</div>
+    ${group.schedule ? `<p class="small text-muted mb-3"><i class="bi bi-clock"></i> ${esc(group.schedule)}</p>` : ""}
     ${list.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
       <thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th><th>${t("instructor")}</th><th>${t("hours")}</th><th>${t("online")}</th><th>${t("attendance")}</th><th></th></tr></thead>
       <tbody>${list.map((x) => {
         const v = Object.values(x.attendance || {});
         const came = v.filter(attended).length;
-        return `<tr><td class="text-muted">${esc(x.no || "")}</td><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td>${esc(x.topic || "-")}</td>
+        return `<tr><td class="text-muted">${esc(x.no || "")}</td><td class="text-nowrap"><bdi>${esc(x.date)}</bdi>${x.startTime ? `<div class="small text-muted">${esc(timeRange(x))}</div>` : ""}</td><td>${esc(x.topic || "-")}</td>
           <td class="small">${esc(x.instructorName || "-")}</td><td>${esc(x.hours ?? "-")}</td>
           <td class="text-nowrap">${linkBtn(effectiveLink(group, x.id)) || (anyLinkPerm() ? "" : "-")} ${linkEditBtn(x.id)}${sessionLink(group, x.id) ? ` <span class="badge text-bg-light" title="${t("link_this_session")}">${t("link_own")}</span>` : ""}</td>
           <td>${v.length ? `<span class="fw-semibold">${came}</span> / ${v.length}` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</td>
@@ -105,6 +123,7 @@ export async function groupSessions(box, group, onChange, { onLinkChange } = {})
           </td></tr>`; }).join("")}</tbody></table></div>` : empty("no_sessions")}`;
   const find = (id) => list.find((x) => x.id === id);
   box.querySelector("#addSession")?.addEventListener("click", () => openSession(group, null, list, reload));
+  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261129185512").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
   box.querySelectorAll("[data-link-edit]").forEach((b) => b.addEventListener("click", () => openLinkEditor(group, find(b.dataset.linkEdit), onLinkChange || reload)));
   box.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => openAttendance(find(b.dataset.att), group, reload)));
   box.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openSession(group, find(b.dataset.edit), list, reload)));
@@ -122,7 +141,9 @@ function openSession(group, existing, list, done) {
   const opts = ids.map((iid, i) => `<option value="${esc(iid)}" ${existing ? (existing.instructorId === iid ? "selected" : "") : i === 0 ? "selected" : ""}>${esc((group.instructorNames || [])[i] || iid)}</option>`).join("");
   const html = `<div class="row g-3">
     <div class="col-md-6"><label class="form-label">${t("date")} <span class="text-danger">*</span></label><input name="date" type="date" class="form-control" required value="${esc(existing ? existing.date : today())}"></div>
-    <div class="col-md-6"><label class="form-label">${t("hours")}</label><input name="hours" type="number" min="0" step="any" class="form-control" value="${esc(existing ? existing.hours ?? "" : "")}"><div class="form-text">${t("hours_hint")}</div></div>
+    <div class="col-6 col-md-3"><label class="form-label">${t("from_time")}</label><input name="startTime" type="time" class="form-control" value="${esc(existing ? existing.startTime || "" : group.startTime || "")}"></div>
+    <div class="col-6 col-md-3"><label class="form-label">${t("to_time")}</label><input name="endTime" type="time" class="form-control" value="${esc(existing ? existing.endTime || "" : group.endTime || "")}"></div>
+    <div class="col-md-6"><label class="form-label">${t("hours")}</label><input name="hours" type="number" min="0" step="any" class="form-control" value="${esc(existing ? existing.hours ?? "" : "")}"><div class="form-text">${t("hours_hint_auto")}</div></div>
     <div class="col-12"><label class="form-label">${t("topic")}</label><input name="topic" class="form-control" value="${esc(existing ? existing.topic : "")}"></div>
     <div class="col-12"><label class="form-label">${t("instructor")}</label><select name="instructorId" class="form-select"><option value="">—</option>${opts}</select></div>
     <div class="col-12"><label class="form-label">${t("notes")}</label><textarea name="notes" rows="2" class="form-control">${esc(existing ? existing.notes : "")}</textarea></div>
@@ -134,7 +155,8 @@ function openSession(group, existing, list, done) {
     const idx = ids.indexOf(iid);
     const data = {
       date, topic: form.topic.value.trim(), notes: form.notes.value.trim(),
-      hours: form.hours.value === "" ? null : Number(form.hours.value),
+      startTime: form.startTime.value, endTime: form.endTime.value,
+      hours: form.hours.value === "" ? hoursBetween(form.startTime.value, form.endTime.value) : Number(form.hours.value),
       instructorId: iid, instructorName: idx >= 0 ? (group.instructorNames || [])[idx] || "" : "",
       // محاضرين المجموعة: عشان بوابة المحاضر تقرا محاضرات مجموعاته
       instructorIds: [...new Set([...(group.instructorIds || []), ...(iid ? [iid] : [])])]
@@ -142,7 +164,7 @@ function openSession(group, existing, list, done) {
     if (data.hours != null && (data.hours < 0 || Number.isNaN(data.hours))) throw new UserError("err_hours");
     if (existing) {
       await fs.updateDoc(ref("sessions", existing.id), { ...data, updatedAt: fs.serverTimestamp() });
-      await audit("update", "sessions", existing.id, `${group.code} — ${t("session")} ${existing.no || ""}`, { date: existing.date, topic: existing.topic }, data);
+      await audit("update", "sessions", existing.id, `${group.code} — ${t("session")} ${existing.no || ""}`, { date: existing.date, startTime: existing.startTime || "", endTime: existing.endTime || "", topic: existing.topic }, data);
       toast(t("saved"));
       done();
       return;

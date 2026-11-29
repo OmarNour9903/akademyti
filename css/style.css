@@ -430,3 +430,15 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .month-nav .btn:disabled { opacity: .35; }
 .custom-range { margin-top: .5rem; }
 .custom-range summary { cursor: pointer; color: var(--ink-2); text-align: center; }
+
+/* جدولة المحاضرات */
+.sched-mode { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; }
+.sched-mode .btn { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .7rem; }
+.sched-mode .btn small { font-weight: 400; font-size: .78rem; opacity: .8; }
+.sched-mode .btn-check:checked + .btn { background: var(--ink); border-color: var(--ink); color: #fff; }
+.day-picks { display: flex; flex-wrap: wrap; gap: .35rem; }
+.day-picks .btn-check:checked + .btn { background: var(--stamp); border-color: var(--stamp); color: #fff; }
+.sched-preview { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .75rem 1rem; max-height: 260px; overflow-y: auto; }
+.sched-list { margin: 0; padding-inline-start: 1.25rem; font-size: .9rem; }
+.sched-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .15rem 0; }
+.today-time { min-width: 4.5rem; font-weight: 700; color: var(--ink); font-size: .9rem; }

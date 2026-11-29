@@ -1,6 +1,6 @@
-import { auth, authMod, fs, createAccount } from "./firebase.js?v=20261129170454";
-import { userRef, session } from "./data.js?v=20261129170454";
-import { UserError, isPreview } from "./util.js?v=20261129170454";
+import { auth, authMod, fs, createAccount } from "./firebase.js?v=20261129185512";
+import { userRef, session } from "./data.js?v=20261129185512";
+import { UserError, isPreview } from "./util.js?v=20261129185512";
 
 // حساب دخول لطالب أو محاضر (البوابة)
 export async function createLogin(type, refId, name, email, password) {

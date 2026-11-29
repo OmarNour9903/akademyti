@@ -1,8 +1,8 @@
-import { fs } from "../firebase.js?v=20261129170454";
-import { t } from "../i18n.js?v=20261129170454";
-import { esc } from "../util.js?v=20261129170454";
-import { col } from "../data.js?v=20261129170454";
-import { MODULES, label } from "../perms.js?v=20261129170454";
+import { fs } from "../firebase.js?v=20261129185512";
+import { t } from "../i18n.js?v=20261129185512";
+import { esc } from "../util.js?v=20261129185512";
+import { col } from "../data.js?v=20261129185512";
+import { MODULES, label } from "../perms.js?v=20261129185512";
 
 const entityLabel = (e) => {
   const m = MODULES.find((x) => x.key === e);

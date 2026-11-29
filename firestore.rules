@@ -314,6 +314,8 @@ service cloud.firestore {
           && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll) && (coll != 'groups' || linkOk()))
             || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll)
             || (coll == 'groups' && changed().hasOnly(['link', 'sessionLinks']) && linkOk())
+            // جدولة المحاضرات بتحدّث مواعيد المجموعة (صلاحية إضافة محاضرات)
+            || (coll == 'groups' && changed().hasOnly(['scheduleMode', 'scheduleDays', 'startTime', 'endTime', 'schedule']) && can(t, 'sessions', 'add'))
             || instructorAttendance() || courseIdsOk() || studentSelfEdit());
         allow delete: if generic() && isTenantAdmin(t);
       }

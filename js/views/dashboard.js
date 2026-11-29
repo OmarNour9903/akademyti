@@ -1,11 +1,11 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs } from "../firebase.js?v=20261129170454";
-import { t } from "../i18n.js?v=20261129170454";
-import { esc } from "../util.js?v=20261129170454";
-import { col, session } from "../data.js?v=20261129170454";
-import { can, MODULES, label } from "../perms.js?v=20261129170454";
-import { fmtMoney } from "../crud.js?v=20261129170454";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129170454";
+import { fs } from "../firebase.js?v=20261129185512";
+import { t } from "../i18n.js?v=20261129185512";
+import { esc } from "../util.js?v=20261129185512";
+import { col, session } from "../data.js?v=20261129185512";
+import { can, MODULES, label } from "../perms.js?v=20261129185512";
+import { fmtMoney } from "../crud.js?v=20261129185512";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129185512";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -72,15 +72,23 @@ export async function render(root) {
     }).catch((e) => { console.error(e); ["mIn", "mOut", "mNet"].forEach((id) => set(id, "-")); });
   }
 
-  if (P.sessions) fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const list = rows(snap).sort((a, b) => (a.groupCode || "").localeCompare(b.groupCode || ""));
+  const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
+    const ops = await import("../ops.js?v=20261129185512");
+    const list = rows(snap).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
+    const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
       const n = Object.keys(x.attendance || {}).length;
-      return `<li class="row-link" data-go="#group/${x.groupId}"><bdi class="code-chip">${esc(x.groupCode)}</bdi>
-        <span class="flex-grow-1 min-w-0 text-truncate">${esc(x.courseName)}${x.topic ? ` — ${esc(x.topic)}` : ""}${x.instructorName ? `<span class="text-muted small"> · ${esc(x.instructorName)}</span>` : ""}</span>
-        ${n ? `<span class="badge att-present">${t("att_taken")}</span>` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</li>`; }).join("")}</ul>` : empty("no_sessions_today"));
-    bindGo(root.querySelector("#pToday"));
+      return `<li><span class="today-time">${esc(x.startTime ? ops.fmtTime(x.startTime) : "—")}</span>
+        <span class="flex-grow-1 min-w-0"><a href="#group/${x.groupId}" class="fw-semibold text-decoration-none">${esc(x.courseName)}</a> <bdi class="code-chip">${esc(x.groupCode)}</bdi>${x.instructorName ? `<div class="text-muted small text-truncate">${esc(x.instructorName)}${x.topic ? ` · ${esc(x.topic)}` : ""}</div>` : ""}</span>
+        ${canAtt ? `<button type="button" class="btn btn-sm btn-wide ${n ? "btn-outline-success" : "btn-success"}" data-today-att="${x.id}"><i class="bi bi-person-check"></i> ${t(n ? "edit_attendance" : "take_attendance")}</button>`
+          : (n ? `<span class="badge att-present">${t("att_taken")}</span>` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`)}</li>`; }).join("")}</ul>` : empty("no_sessions_today"));
+    root.querySelectorAll("[data-today-att]").forEach((b) => b.addEventListener("click", async () => {
+      const sess = list.find((x) => x.id === b.dataset.todayAtt);
+      const g = await fs.getDoc(fs.doc(col("groups"), sess.groupId));
+      ops.openAttendance(sess, { id: g.id, ...g.data() }, loadToday);
+    }));
   }).catch((e) => { console.error(e); set("pToday", empty()); });
+  if (P.sessions) loadToday();
 
   if (P.groups) fs.getDocs(fs.query(col("groups"), fs.where("status", "==", "open"))).then((snap) => {
     const list = rows(snap).sort((a, b) => (a.startDate || "").localeCompare(b.startDate || ""));

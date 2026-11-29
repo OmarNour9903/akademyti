@@ -1,15 +1,15 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129170454";
-import { auth, authMod, fs } from "./firebase.js?v=20261129170454";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129170454";
-import { requireSession, logout } from "./session.js?v=20261129170454";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129170454";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129170454";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129170454";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129170454";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129170454";
-import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129170454";
-import { loadVisibility } from "./visibility.js?v=20261129170454";
+import "./update-check.js?v=20261129185512";
+import { auth, authMod, fs } from "./firebase.js?v=20261129185512";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129185512";
+import { requireSession, logout } from "./session.js?v=20261129185512";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129185512";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129185512";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129185512";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129185512";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange } from "./ops.js?v=20261129185512";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261129185512";
+import { loadVisibility } from "./visibility.js?v=20261129185512";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -358,7 +358,7 @@ function instHome() {
       <div class="ct-stats">
         ${v.students ? `<div><span>${t("students")}</span><b>${(ID.rosters[g.id] || []).length}</b></div>` : ""}
         ${v.attendance || v.schedule ? `<div><span>${t("sessions")}</span><b>${ses.length}</b></div>` : ""}
-        ${v.schedule ? `<div><span>${t("next_session")}</span><b>${next ? `<bdi>${esc(next.date)}</bdi>` : "-"}</b></div>` : ""}
+        ${v.schedule ? `<div><span>${t("next_session")}</span><b>${next ? `<bdi>${esc(next.date)}</bdi>${next.startTime ? `<small class="d-block fw-normal">${esc(timeRange(next))}</small>` : ""}` : "-"}</b></div>` : ""}
       </div>
       ${v.takeAttendance && missing ? `<div class="mb-2"><span class="badge text-bg-warning">${missing} ${t("sessions_without_att")}</span></div>` : ""}
       <span class="ct-go">${t("open_group")} <i class="bi bi-chevron-left"></i></span>
@@ -376,7 +376,7 @@ function instHome() {
       ${todays.length && (v.attendance || v.schedule || v.takeAttendance) ? `<div class="col-12"><div class="card card-soft p-4 today-card">
         <h2 class="h6 fw-bold mb-3"><i class="bi bi-calendar-event text-brand"></i> ${t("today_sessions")}</h2>
         <ul class="list-unstyled mb-0 dash-list">${todays.map((x) => { const g = ID.groups.find((y) => y.id === x.groupId) || {}; return `<li>
-          <bdi class="code-chip">${esc(x.groupCode)}</bdi><span class="flex-grow-1 min-w-0 text-truncate">${esc(x.courseName)}${x.topic ? ` — ${esc(x.topic)}` : ""}</span>
+          <bdi class="code-chip">${esc(x.groupCode)}</bdi><span class="flex-grow-1 min-w-0 text-truncate">${x.startTime ? `<b>${esc(timeRange(x))}</b> · ` : ""}${esc(x.courseName)}${x.topic ? ` — ${esc(x.topic)}` : ""}</span>
           ${linkBtn(effectiveLink(g, x.id))} ${v.takeAttendance ? attBtn(x, g) : ""}</li>`; }).join("")}</ul></div></div>` : ""}
       ${v.groups ? `<div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3"><i class="bi bi-collection text-brand"></i> ${t("current_groups")} <span class="text-muted fw-normal">(${current.length})</span></h2>
         ${current.length ? `<div class="row g-3">${current.map(tile).join("")}</div>` : none("no_current_groups")}</div></div>` : ""}
@@ -413,7 +413,7 @@ function groupView(gid) {
         ${v.students ? statTile("students", roster.length) : ""}
         ${statTile("sessions", ses.length)}
         ${v.attendance ? statTile("avg_attendance", pctText(avg)) : ""}
-        ${v.schedule ? statTile("next_session", next ? `<bdi>${esc(next.date)}</bdi>` : "-") : ""}
+        ${v.schedule ? statTile("next_session", next ? `<bdi>${esc(next.date)}</bdi>${next.startTime ? `<span class="d-block fs-6 fw-normal">${esc(timeRange(next))}</span>` : ""}` : "-") : ""}
       </div>
       ${v.schedule ? infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`],
         ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)]]) + onlineBlock(g) : ""}`;
@@ -426,7 +426,7 @@ function groupView(gid) {
     body = ses.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
       <thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th>${v.attendance ? `<th>${t("attendance")}</th>` : ""}<th></th></tr></thead>
       <tbody>${[...ses].reverse().map((x) => { const vals = Object.values(x.attendance || {}).map(normAtt); return `<tr>
-        <td class="text-muted">${esc(x.no || "")}</td><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td>${esc(x.topic || "-")}</td>
+        <td class="text-muted">${esc(x.no || "")}</td><td class="text-nowrap"><bdi>${esc(x.date)}</bdi>${x.startTime ? `<div class="small text-muted">${esc(timeRange(x))}</div>` : ""}</td><td>${esc(x.topic || "-")}</td>
         ${v.attendance ? `<td>${vals.length ? `${vals.filter((a) => a.s !== "absent").length} / ${vals.length}` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`}</td>` : ""}
         <td class="text-end text-nowrap">${x.date >= now ? linkBtn(effectiveLink(g, x.id)) : ""} ${v.takeAttendance && x.date <= now ? attBtn(x, g) : ""}</td></tr>`; }).join("")}</tbody></table></div>` : none("no_sessions");
   }

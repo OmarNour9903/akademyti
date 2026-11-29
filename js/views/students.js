@@ -1,12 +1,12 @@
-import { t } from "../i18n.js?v=20261129170454";
-import { esc, toast } from "../util.js?v=20261129170454";
-import { session, ref, audit } from "../data.js?v=20261129170454";
-import { fs } from "../firebase.js?v=20261129170454";
-import { can, hasSpecial } from "../perms.js?v=20261129170454";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129170454";
-import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129170454";
-import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129170454";
-import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129170454";
+import { t } from "../i18n.js?v=20261129185512";
+import { esc, toast } from "../util.js?v=20261129185512";
+import { session, ref, audit } from "../data.js?v=20261129185512";
+import { fs } from "../firebase.js?v=20261129185512";
+import { can, hasSpecial } from "../perms.js?v=20261129185512";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261129185512";
+import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261129185512";
+import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261129185512";
+import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261129185512";
 
 const statuses = ["active", "suspended", "archived"];
 
@@ -108,7 +108,7 @@ export async function renderDetail(root, id) {
   const reload = () => renderDetail(root, id);
   root.querySelector("#editBtn")?.addEventListener("click", () => view.openForm(s, reload));
   root.querySelector("#resetBtn")?.addEventListener("click", async () => { await sendReset(s.email); await audit("update", "students", s.id, `${s.code} ${s.name} — ${t("send_reset")}`, null, { email: s.email }); toast(t("reset_sent_to") + " " + s.email); });
-  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129170454").then((m) => m.openCreateLogin("students", "student", s, reload)));
+  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261129185512").then((m) => m.openCreateLogin("students", "student", s, reload)));
 
   const draw = () => {
     const cid = courseFilter[id] || "";

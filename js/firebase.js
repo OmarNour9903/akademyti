@@ -1,4 +1,4 @@
-import { firebaseConfig, SDK } from "./config.js?v=20261129154501";
+import { firebaseConfig, SDK } from "./config.js?v=20261129155203";
 const { initializeApp, deleteApp } = await import(`${SDK}/firebase-app.js`);
 const authMod = await import(`${SDK}/firebase-auth.js`);
 const fs = await import(`${SDK}/firebase-firestore.js`);

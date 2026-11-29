@@ -1,14 +1,14 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129154501";
-import { auth, authMod, fs } from "./firebase.js?v=20261129154501";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129154501";
-import { requireSession, logout } from "./session.js?v=20261129154501";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129154501";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129154501";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129154501";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129154501";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129154501";
-import { loadVisibility } from "./visibility.js?v=20261129154501";
+import "./update-check.js?v=20261129155203";
+import { auth, authMod, fs } from "./firebase.js?v=20261129155203";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129155203";
+import { requireSession, logout } from "./session.js?v=20261129155203";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261129155203";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129155203";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129155203";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129155203";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129155203";
+import { loadVisibility } from "./visibility.js?v=20261129155203";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -50,7 +50,10 @@ async function start() {
 }
 
 // ================= بوابة الطالب =================
-const studentFilter = { c: "" };
+// صفحتين: الرئيسية (بياناتي + كورساتي)، وصفحة لكل كورس فيها تفاصيله في تابات
+let SD = null;
+const courseTab = {};
+
 async function studentPortal() {
   const v = V.student, sid = S.profile.refId;
   const q = (c, ...w) => fs.getDocs(fs.query(col(c), ...w));
@@ -88,97 +91,151 @@ async function studentPortal() {
     return;
   }
   if (v.attendance) await loadAttPolicy();
-  const active = enrolls.filter((e) => e.status === "active");
   const groups = {};
-  if (v.courses && v.schedule) {
-    await Promise.all([...new Set(enrolls.map((e) => e.groupId))].map(async (gid) => {
-      const g = await safe(fs.getDoc(ref("groups", gid)), null);
-      if (g && g.exists()) groups[gid] = { id: gid, ...g.data() };
-    }));
-  }
+  await Promise.all([...new Set(enrolls.map((e) => e.groupId))].map(async (gid) => {
+    const g = await safe(fs.getDoc(ref("groups", gid)), null);
+    if (g && g.exists()) groups[gid] = { id: gid, ...g.data() };
+  }));
   let content = [];
   if (v.content && !blocked("content")) {
-    const myGroups = new Set(active.map((e) => e.groupId));
     const lists = await Promise.all((stu.courseIds || []).map((cid) => safe(q("content", fs.where("courseId", "==", cid)).then(rows))));
-    content = lists.flat().filter((x) => !x.groupId || myGroups.has(x.groupId)).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    content = lists.flat().sort((a, b) => (b.date || "").localeCompare(a.date || ""));
   }
+  // النشط الأول، وبعده الباقي بالأحدث
+  const order = { active: 0 };
+  enrolls.sort((a, b) => (order[a.status] ?? 1) - (order[b.status] ?? 1) || ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0));
+  SD = { v, stu, enrolls, discs, pays, sessions, evals, groups, content, susp, blocked };
+  window.onhashchange = routeStudent;
+  routeStudent();
+}
 
-  const courses = [];
-  enrolls.forEach((e) => { if (!courses.find((c) => c.id === e.courseId)) courses.push({ id: e.courseId, name: e.courseName }); });
-  if (studentFilter.c && !courses.find((c) => c.id === studentFilter.c)) studentFilter.c = "";
-  const overdue = active.reduce((a, e) => { const x = enrollmentTotals(e); a.n += x.overdueCount; a.amt += x.overdueAmount; return a; }, { n: 0, amt: 0 });
+function routeStudent() {
+  const [name, id] = location.hash.slice(1).split("/");
+  if (name === "course" && SD.enrolls.find((e) => e.id === id)) courseView(id);
+  else homeView();
+  window.scrollTo(0, 0);
+}
 
-  root.innerHTML = `
-    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-      ${stu.code ? `<span class="badge text-bg-dark font-monospace fs-6">${esc(stu.code)}</span>` : ""}
-      <h1 class="h4 fw-bold mb-0">${esc(stu.name)}</h1>
-      <span class="ms-auto d-flex gap-2">
-        <button type="button" class="btn btn-sm btn-outline-secondary btn-wide" id="editMe"><i class="bi bi-pencil-square"></i> ${t("edit_my_data")}</button>
-        <button type="button" class="btn btn-sm btn-outline-secondary btn-wide" id="emailMe"><i class="bi bi-envelope"></i> ${t("change_email")}</button>
-      </span>
-    </div>
-    ${overdue.n ? `<div class="alert alert-danger d-flex gap-2 align-items-start"><i class="bi bi-exclamation-triangle-fill"></i><div>${t("portal_overdue")} <b>${overdue.n}</b> — ${t("amount")}: <b>${fmtMoney(overdue.amt)}</b></div></div>` : ""}
-    ${susp ? `<div class="alert alert-warning d-flex gap-2 align-items-start"><i class="bi bi-slash-circle"></i><div>${t("suspended_until")} <bdi class="fw-semibold">${esc(susp.endDate)}</bdi> — ${esc(susp.reason)}${(susp.restrictions || []).length ? `<div class="small">${t("disc_blocked")}: ${susp.restrictions.map((r) => t("rs_" + r)).join("، ")}</div>` : ""}</div></div>` : ""}
-    <div class="row g-3">
-      ${courses.length > 1 ? `<div class="col-12"><div class="course-filter" role="tablist" aria-label="${t("filter_by_course")}"><span class="cf-label">${t("filter_by_course")}</span>
-        <button type="button" class="cf-btn" data-course="">${t("all_courses")}</button>${courses.map((c) => `<button type="button" class="cf-btn" data-course="${esc(c.id)}">${esc(c.name)}</button>`).join("")}</div></div>` : ""}
-      <div id="pBody" class="col-12"><div class="row g-3" id="pRows"></div></div>
-    </div>`;
+// ملخص اشتراك: الحضور، الفلوس، القسط الجاي
+function summaryOf(e) {
+  const st = attStats(SD.sessions.filter((s) => s.courseId === e.courseId), SD.stu.id);
+  const money = enrollmentTotals(e);
+  const next = e.status === "active" ? (e.installments || []).find((i) => (i.paid || 0) < i.amount) : null;
+  return { st, money, next };
+}
 
-  const draw = () => {
-    const cid = studentFilter.c;
-    root.querySelectorAll(".cf-btn").forEach((b) => { const on = b.dataset.course === cid; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
-    const pick = (l) => (cid ? l.filter((x) => x.courseId === cid) : l);
-    const E = pick(enrolls), SE = pick(sessions), PY = pick(pays), CT = pick(content), D = pick(discs);
-    const out = [];
-    if (v.profile && !cid) out.push(card("personal_data", infoGrid([["code", `<span class="font-monospace">${esc(stu.code)}</span>`], ["phone", `<span dir="ltr">${esc(stu.phone)}</span>`], ["email", `<span dir="ltr">${esc(stu.email || S.user.email)}</span>`],
-      ["university", esc(stu.university)], ["faculty", esc(stu.faculty)], ["study_year", esc(stu.year)]]), "bi-person"));
-    if (v.courses) out.push(card("my_courses", E.length ? E.map((e) => {
-      const g = groups[e.groupId];
-      return `<div class="enroll-card mb-2"><div class="d-flex flex-wrap align-items-center gap-2"><bdi class="code-chip">${esc(e.groupCode)}</bdi> <span class="fw-semibold">${esc(e.courseName)}</span> ${statusBadge(e.status)}</div>
-        ${e.status === "cancelled" ? `<p class="small text-muted mt-2 mb-0">${t("portal_cancelled")}</p>` : ""}
-        ${g && e.status !== "cancelled" ? `<div class="mt-2">${infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`], ["mode", t("mode_" + (g.mode || "offline"))],
-          g.mode === "online" ? null : ["location", esc(g.location)]])}
-          ${e.status === "active" ? onlineBlock(g) : ""}</div>` : ""}
-      </div>`; }).join("") : none("no_enrollments"), "bi-journal-bookmark"));
-    if (v.attendance) {
-      const st = attStats(SE, stu.id);
-      out.push(card("attendance", SE.length ? `<div class="att-summary mb-3">${["present", "late", "early", "absent"].map((a) => `<span>${attBadge(a)} <b>${st[a]}</b></span>`).join("")}${st.excused ? `<span>${t("of_them_excused")}: <b>${st.excused}</b></span>` : ""}<span>${t("attendance_rate")}: <b>${pctText(st.pct)}</b></span></div>
-        <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("date")}</th><th>${t("course")}</th><th>${t("topic")}</th><th>${t("status")}</th></tr></thead>
-        <tbody>${[...SE].sort((a, b) => (b.date || "").localeCompare(a.date || "")).map((x) => `<tr><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td class="small">${esc(x.courseName)}</td><td>${esc(x.topic || "-")}</td><td>${attBadge((x.attendance || {})[stu.id])}</td></tr>`).join("")}</tbody></table></div>` : none("no_att_yet"), "bi-calendar-check"));
-    }
-    if (v.evaluations) {
-      const ev = E.filter((e) => evals.find((x) => x.id === e.id) || (v.attendance && SE.some((s) => s.courseId === e.courseId)));
-      out.push(card("evaluations", ev.length ? ev.map((e) => {
-        const x = evals.find((y) => y.id === e.id), st = attStats(sessions.filter((s) => s.courseId === e.courseId), stu.id);
-        return `<div class="eval-card"><div class="fw-semibold mb-1">${esc(e.courseName)} <bdi class="code-chip">${esc(e.groupCode)}</bdi></div>
-          <div class="small">${t("att_grade")}: ${gradeText(effectiveAttGrade(x, st))} · ${t("part_grade")}: ${gradeText(x ? x.participationGrade : null)}</div>
-          ${v.notes && x && x.notes ? `<div class="small pre-line mt-1">${t("eval_notes")}: ${esc(x.notes)}</div>` : ""}</div>`;
-      }).join("") : none("no_evaluations"), "bi-star-half"));
-    }
-    if (v.finance) {
-      const tot = E.reduce((a, e) => { const x = enrollmentTotals(e); a.total += x.total; a.paid += x.paid; a.rem += x.remaining; return a; }, { total: 0, paid: 0, rem: 0 });
-      out.push(card("my_finance", E.length ? E.map((e) => `<div class="enroll-card"><div class="fw-semibold mb-2">${esc(e.courseName)} <bdi class="code-chip">${esc(e.groupCode)}</bdi> ${statusBadge(e.status)}</div>${e.status === "cancelled"
-        ? `<p class="small mb-0">${t("portal_cancelled_fin")} ${t("collected")}: <b>${fmtMoney(enrollmentTotals(e).paid)}</b>${e.refunded ? ` · ${t("refunded")}: <b>${fmtMoney(e.refunded)}</b>` : ""}</p>`
-        : installmentsTable(e)}</div>`).join("") +
-        `<div class="totals-bar grand"><span>${t("grand_required")}: <b>${fmtMoney(tot.total)}</b></span><span>${t("grand_collected")}: <b class="text-success">${fmtMoney(tot.paid)}</b></span><span>${t("grand_remaining")}: <b class="${tot.rem > 0 ? "text-danger" : ""}">${fmtMoney(tot.rem)}</b></span></div>` +
-        (PY.length ? `<h3 class="h6 fw-semibold mt-4 mb-2">${t("payments_history")}</h3><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("code")}</th><th>${t("pay_date")}</th><th>${t("course")}</th><th>${t("installment")}</th><th>${t("amount")}</th></tr></thead>
-          <tbody>${PY.sort((a, b) => (b.date || "").localeCompare(a.date || "")).map((p) => `<tr><td class="font-monospace small">${esc(p.code)}</td><td dir="ltr" class="text-end">${esc(p.date)}</td><td class="small">${esc(p.courseName || p.groupCode)}</td><td>#${esc(p.installmentNo)}</td>
-            <td class="fw-semibold"><span class="${p.reversedBy ? "text-decoration-line-through text-muted" : "text-success"}">${fmtMoney(p.amount)}</span>${p.reversedBy ? ` <span class="badge text-bg-light">${t("reversed")}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "")
-        : none("no_enrollments"), "bi-wallet2"));
-    }
-    if (v.content) {
-      out.push(card("content", blocked("content") ? none("content_blocked") : CT.length ? `<ul class="content-list">${CT.map((x) => `<li><i class="bi ${CT_ICON[x.type] || "bi-link-45deg"} ct-icon"></i>
-        <div class="flex-grow-1 min-w-0"><a href="${esc(x.url)}" target="_blank" rel="noopener" class="fw-semibold">${esc(x.title)}</a><div class="small text-muted">${t("ct_" + x.type)} · ${esc(x.courseName)} · <bdi>${esc(x.date)}</bdi></div></div></li>`).join("")}</ul>` : none("no_content"), "bi-folder2-open"));
-    }
-    if (v.discipline) out.push(card("discipline_log", disciplineTable(D, () => {}, { withCourse: !cid }), "bi-exclamation-octagon"));
-    root.querySelector("#pRows").innerHTML = out.join("") || card("portal", none("portal_nothing"));
+function alertsHtml() {
+  const { enrolls, susp } = SD;
+  const od = enrolls.filter((e) => e.status === "active").reduce((a, e) => { const x = enrollmentTotals(e); a.n += x.overdueCount; a.amt += x.overdueAmount; return a; }, { n: 0, amt: 0 });
+  return `${od.n ? `<div class="alert alert-danger d-flex gap-2 align-items-start"><i class="bi bi-exclamation-triangle-fill"></i><div>${t("portal_overdue")} <b>${od.n}</b> — ${t("amount")}: <b>${fmtMoney(od.amt)}</b></div></div>` : ""}
+    ${susp ? `<div class="alert alert-warning d-flex gap-2 align-items-start"><i class="bi bi-slash-circle"></i><div>${t("suspended_until")} <bdi class="fw-semibold">${esc(susp.endDate)}</bdi> — ${esc(susp.reason)}${(susp.restrictions || []).length ? `<div class="small">${t("disc_blocked")}: ${susp.restrictions.map((r) => t("rs_" + r)).join("، ")}</div>` : ""}</div></div>` : ""}`;
+}
+
+// ===== الرئيسية =====
+function homeView() {
+  const { v, stu, enrolls, discs } = SD;
+  const editBtns = `<button type="button" class="btn btn-sm btn-outline-secondary btn-wide" id="editMe"><i class="bi bi-pencil-square"></i> ${t("edit_my_data")}</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary btn-wide" id="emailMe"><i class="bi bi-envelope"></i> ${t("change_email")}</button>`;
+  const tile = (e) => {
+    const { st, money, next } = summaryOf(e);
+    return `<div class="col-md-6"><a href="#course/${e.id}" class="course-tile ${e.status !== "active" ? "is-muted" : ""}">
+      <div class="d-flex align-items-start gap-2 mb-2">
+        <div class="flex-grow-1 min-w-0"><div class="ct-title">${esc(e.courseName)}</div><bdi class="code-chip">${esc(e.groupCode)}</bdi></div>
+        ${statusBadge(e.status)}
+      </div>
+      ${e.status === "active" ? `<div class="ct-stats">
+        ${v.attendance ? `<div><span>${t("attendance_rate")}</span><b>${pctText(st.pct)}</b></div>` : ""}
+        ${v.finance ? `<div><span>${t("left")}</span><b class="${money.remaining > 0 ? "text-danger" : "text-success"}">${fmtMoney(money.remaining)}</b></div>` : ""}
+        ${v.finance && next ? `<div><span>${t("next_installment")}</span><b><bdi>${esc(next.dueDate)}</bdi></b></div>` : ""}
+      </div>` : `<p class="small text-muted mb-0">${t(e.status === "cancelled" ? "portal_cancelled" : "st_" + e.status)}</p>`}
+      <span class="ct-go">${t("open_course")} <i class="bi bi-chevron-left"></i></span>
+    </a></div>`;
   };
-  root.querySelectorAll(".cf-btn").forEach((b) => b.addEventListener("click", () => { studentFilter.c = b.dataset.course; draw(); }));
+  root.innerHTML = `
+    <div class="portal-head">
+      <span class="avatar-lg">${esc((stu.name || "?").trim().charAt(0))}</span>
+      <div class="min-w-0"><h1 class="h4 fw-bold mb-1">${esc(stu.name)}</h1>${stu.code ? `<bdi class="code-chip">${esc(stu.code)}</bdi>` : ""}</div>
+    </div>
+    ${alertsHtml()}
+    <div class="row g-3">
+      ${v.courses ? `<div class="col-12"><div class="card card-soft p-4"><h2 class="h6 fw-bold mb-3"><i class="bi bi-journal-bookmark text-brand"></i> ${t("my_courses")} <span class="text-muted fw-normal">(${enrolls.length})</span></h2>
+        ${enrolls.length ? `<div class="row g-3">${enrolls.map(tile).join("")}</div>` : none("no_enrollments")}</div></div>` : ""}
+      <div class="col-12"><div class="card card-soft p-4">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="h6 fw-bold mb-0"><i class="bi bi-person text-brand"></i> ${t("personal_data")}</h2><span class="ms-auto d-flex flex-wrap gap-2">${editBtns}</span></div>
+        ${v.profile ? infoGrid([["code", `<span class="font-monospace">${esc(stu.code)}</span>`], ["phone", `<span dir="ltr">${esc(stu.phone)}</span>`], ["email", `<span dir="ltr">${esc(stu.email || S.user.email)}</span>`],
+          ["birth_date", `<bdi>${esc(stu.birthDate)}</bdi>`], ["university", esc(stu.university)], ["faculty", esc(stu.faculty)], ["study_year", esc(stu.year)], ["address", esc(stu.address)]]) : ""}
+      </div></div>
+      ${v.discipline && discs.length ? card("discipline_log", disciplineTable(discs, () => {}, { withCourse: true }), "bi-exclamation-octagon") : ""}
+    </div>`;
   root.querySelector("#editMe").addEventListener("click", () => openEditMe(stu));
   root.querySelector("#emailMe").addEventListener("click", () => openEmail(stu));
-  draw();
 }
+
+// ===== صفحة الكورس =====
+function courseView(eid) {
+  const { v, stu, sessions, evals, pays, content, discs, groups, blocked } = SD;
+  const e = SD.enrolls.find((x) => x.id === eid);
+  const g = groups[e.groupId] || {};
+  const { st, money, next } = summaryOf(e);
+  const SE = sessions.filter((s) => s.courseId === e.courseId).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const ev = evals.find((x) => x.id === e.id);
+  const D = discs.filter((d) => d.courseId === e.courseId);
+  const CT = content.filter((x) => x.courseId === e.courseId && (!x.groupId || x.groupId === e.groupId));
+  const tabs = [["overview", "bi-info-circle"]];
+  if (v.attendance) tabs.push(["attendance", "bi-calendar-check"]);
+  if (v.evaluations) tabs.push(["evaluations", "bi-star-half"]);
+  if (v.finance) tabs.push(["my_finance", "bi-wallet2"]);
+  if (v.content) tabs.push(["content", "bi-folder2-open"]);
+  if (v.discipline && D.length) tabs.push(["discipline_log", "bi-exclamation-octagon"]);
+  if (!tabs.find((x) => x[0] === courseTab[eid])) courseTab[eid] = "overview";
+  const cur = courseTab[eid];
+  const statTile = (label, value, cls = "") => `<div class="stat-tile"><span class="st-label">${t(label)}</span><span class="st-value ${cls}">${value}</span></div>`;
+  let body = "";
+  if (cur === "overview") {
+    body = `<div class="stat-row mb-3">
+        ${v.attendance ? statTile("attendance_rate", pctText(st.pct)) : ""}
+        ${v.evaluations ? statTile("att_grade", gradeText(effectiveAttGrade(ev, st))) : ""}
+        ${v.finance ? statTile("left", fmtMoney(money.remaining), money.remaining > 0 ? "text-danger" : "text-success") : ""}
+        ${v.finance && next ? statTile("next_installment", `<bdi>${esc(next.dueDate)}</bdi> <span class="fs-6">${fmtMoney(r2(next.amount - (next.paid || 0)))}</span>`) : ""}
+      </div>
+      ${e.status === "active" && v.schedule ? `${infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`],
+        ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)], ["instructors", esc((g.instructorNames || []).join("، "))]])}${onlineBlock(g)}` : ""}
+      ${e.status === "cancelled" ? `<p class="text-muted mb-0">${t("portal_cancelled")}</p>` : ""}`;
+  } else if (cur === "attendance") {
+    body = SE.length ? `<div class="att-summary mb-3">${["present", "late", "early", "absent"].map((a) => `<span>${attBadge(a)} <b>${st[a]}</b></span>`).join("")}${st.excused ? `<span>${t("of_them_excused")}: <b>${st.excused}</b></span>` : ""}<span>${t("attendance_rate")}: <b>${pctText(st.pct)}</b></span></div>
+      <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>#</th><th>${t("date")}</th><th>${t("topic")}</th><th>${t("status")}</th></tr></thead>
+      <tbody>${SE.map((x) => `<tr><td class="text-muted">${esc(x.no || "")}</td><td dir="ltr" class="text-end text-nowrap">${esc(x.date)}</td><td>${esc(x.topic || "-")}</td><td>${attBadge((x.attendance || {})[stu.id])}</td></tr>`).join("")}</tbody></table></div>` : none("no_att_yet");
+  } else if (cur === "evaluations") {
+    body = ev || SE.length ? `<div class="stat-row mb-3">${statTile("att_grade", gradeText(effectiveAttGrade(ev, st)))}${statTile("part_grade", gradeText(ev ? ev.participationGrade : null))}</div>
+      ${v.notes && ev && ev.notes ? `<h3 class="h6 fw-semibold">${t("eval_notes")}</h3><p class="pre-line mb-0">${esc(ev.notes)}</p>` : ""}` : none("no_evaluations");
+  } else if (cur === "my_finance") {
+    const PY = pays.filter((p) => p.enrollmentId === e.id).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    body = (e.status === "cancelled"
+      ? `<p class="mb-3">${t("portal_cancelled_fin")} ${t("collected")}: <b>${fmtMoney(money.paid)}</b>${e.refunded ? ` · ${t("refunded")}: <b>${fmtMoney(e.refunded)}</b>` : ""}</p>`
+      : installmentsTable(e)) +
+      (PY.length ? `<h3 class="h6 fw-semibold mt-4 mb-2">${t("payments_history")}</h3><div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>${t("code")}</th><th>${t("pay_date")}</th><th>${t("installment")}</th><th>${t("amount")}</th></tr></thead>
+        <tbody>${PY.map((p) => `<tr><td class="font-monospace small">${esc(p.code)}</td><td dir="ltr" class="text-end">${esc(p.date)}</td><td>#${esc(p.installmentNo)}</td>
+          <td class="fw-semibold"><span class="${p.reversedBy ? "text-decoration-line-through text-muted" : "text-success"}">${fmtMoney(p.amount)}</span>${p.reversedBy ? ` <span class="badge text-bg-light">${t("reversed")}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : "");
+  } else if (cur === "content") {
+    body = blocked("content") ? none("content_blocked") : CT.length ? `<ul class="content-list">${CT.map((x) => `<li><i class="bi ${CT_ICON[x.type] || "bi-link-45deg"} ct-icon"></i>
+      <div class="flex-grow-1 min-w-0"><a href="${esc(x.url)}" target="_blank" rel="noopener" class="fw-semibold">${esc(x.title)}</a><div class="small text-muted">${t("ct_" + x.type)} · <bdi>${esc(x.date)}</bdi></div></div></li>`).join("")}</ul>` : none("no_content");
+  } else if (cur === "discipline_log") {
+    body = disciplineTable(D, () => {}, { withCourse: false });
+  }
+  root.innerHTML = `
+    <a href="#home" class="small text-decoration-none d-inline-flex align-items-center gap-1 mb-3"><i class="bi bi-arrow-right"></i> ${t("my_courses")}</a>
+    <div class="card card-soft p-4 mb-3">
+      <div class="d-flex flex-wrap align-items-center gap-2"><h1 class="h4 fw-bold mb-0">${esc(e.courseName)}</h1> ${statusBadge(e.status)}</div>
+      <div class="small text-muted mt-1"><bdi class="code-chip">${esc(e.groupCode)}</bdi>${g.mode ? ` · ${t("mode_" + g.mode)}` : ""}${(g.instructorNames || []).length ? ` · ${esc(g.instructorNames.join("، "))}` : ""}</div>
+    </div>
+    ${alertsHtml()}
+    <div class="course-filter mb-3" role="tablist" aria-label="${esc(e.courseName)}">
+      ${tabs.map(([k, icon]) => `<button type="button" class="cf-btn ${k === cur ? "active" : ""}" role="tab" aria-selected="${k === cur}" data-tab="${k}"><i class="bi ${icon}"></i> ${t(k === "overview" ? "overview" : k)}</button>`).join("")}
+    </div>
+    <div class="card card-soft p-4">${body}</div>`;
+  root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { courseTab[eid] = b.dataset.tab; courseView(eid); }));
+}
+const r2 = (n) => Math.round(n * 100) / 100;
 
 // ===== الطالب بيعدّل بياناته الشخصية (الاسم والكود في إيد الأكاديمية) =====
 const SELF_FIELDS = [["phone", "phone", "tel"], ["birthDate", "birth_date", "date"], ["university", "university", "text"], ["faculty", "faculty", "text"], ["year", "study_year", "text"], ["address", "address", "text"]];

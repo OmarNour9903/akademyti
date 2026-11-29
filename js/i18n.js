@@ -601,7 +601,10 @@ const dict = {
     hide_changes: "إخفاء",
     f_birthDate: "تاريخ الميلاد",
     f_year: "الفرقة",
-    f_name: "الاسم"
+    f_name: "الاسم",
+    next_installment: "القسط الجاي",
+    open_course: "تفاصيل الكورس",
+    overview: "نظرة عامة"
   },
   en: {
     brand: "Akademyti",
@@ -1205,7 +1208,10 @@ const dict = {
     hide_changes: "Hide",
     f_birthDate: "Birth date",
     f_year: "Study year",
-    f_name: "Name"
+    f_name: "Name",
+    next_installment: "Next installment",
+    open_course: "Course details",
+    overview: "Overview"
   }
 };
 

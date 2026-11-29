@@ -1,8 +1,8 @@
 // جرس الإشعارات في بوابة الطالب والمحاضر
-import { fs } from "./firebase.js?v=20261129190758";
-import { session, col, ref } from "./data.js?v=20261129190758";
-import { t, currentLang } from "./i18n.js?v=20261129190758";
-import { esc, fill, openModal } from "./util.js?v=20261129190758";
+import { fs } from "./firebase.js?v=20261129191303";
+import { session, col, ref } from "./data.js?v=20261129191303";
+import { t, currentLang } from "./i18n.js?v=20261129191303";
+import { esc, fill, openModal } from "./util.js?v=20261129191303";
 
 const ICON = {
   pay_approved: "bi-check-circle", pay_rejected: "bi-x-circle", enrolled: "bi-journal-plus", transferred: "bi-arrow-left-right",
@@ -23,7 +23,7 @@ const ago = (ts) => {
 // القيم اللي اسمها بينتهي بـ Key بتتترجم وقت العرض (عشان تظهر بلغة اللي بيقرا)
 export const noteText = (n) => {
   const p = {};
-  Object.entries(n.p || {}).forEach(([k, v]) => { if (k.endsWith("Key")) p[k.slice(0, -3)] = `<b>${esc(t(v))}</b>`; else p[k] = `<b>${esc(v)}</b>`; });
+  Object.entries(n.p || {}).forEach(([k, v]) => { if (k.endsWith("Key")) p[k.slice(0, -3)] = `<b>${esc(t(v))}</b>`; else p[k] = `<b><bdi class="text-nowrap">${esc(v)}</bdi></b>`; });
   return fill(t("n_" + n.kind), p);
 };
 

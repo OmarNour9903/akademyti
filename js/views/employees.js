@@ -1,8 +1,8 @@
-import { db, fs, createAccount } from "../firebase.js?v=20261129190758";
-import { t } from "../i18n.js?v=20261129190758";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261129190758";
-import { col, ref, userRef, audit, listActive, nextEntityCode, softDelete, session } from "../data.js?v=20261129190758";
-import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261129190758";
+import { db, fs, createAccount } from "../firebase.js?v=20261129191303";
+import { t } from "../i18n.js?v=20261129191303";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261129191303";
+import { col, ref, userRef, audit, listActive, nextEntityCode, softDelete, session } from "../data.js?v=20261129191303";
+import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261129191303";
 
 let depts = [];
 

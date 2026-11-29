@@ -1,11 +1,11 @@
-import { db, fs } from "../firebase.js?v=20261129190758";
-import { t } from "../i18n.js?v=20261129190758";
-import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261129190758";
-import { col, ref, audit, session, listActive } from "../data.js?v=20261129190758";
-import { can } from "../perms.js?v=20261129190758";
-import { fmtMoney } from "../crud.js?v=20261129190758";
-import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261129190758";
-import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261129190758";
+import { db, fs } from "../firebase.js?v=20261129191303";
+import { t } from "../i18n.js?v=20261129191303";
+import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261129191303";
+import { col, ref, audit, session, listActive } from "../data.js?v=20261129191303";
+import { can } from "../perms.js?v=20261129191303";
+import { fmtMoney } from "../crud.js?v=20261129191303";
+import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261129191303";
+import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261129191303";
 
 let tab = "payments";
 const monthStart = () => today().slice(0, 8) + "01";
@@ -31,10 +31,10 @@ export async function render(root) {
   root.querySelectorAll("[data-tab]").forEach((a) => a.addEventListener("click", () => { tab = a.dataset.tab; render(root); }));
   const box = root.querySelector("#tabBody");
   const reload = () => render(root);
-  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261129190758").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
+  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261129191303").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
   try {
     if (tab === "payments") await payments(box, reload);
-    else if (tab === "requests") await (await import("../payreq.js?v=20261129190758")).requestsTab(box, reload);
+    else if (tab === "requests") await (await import("../payreq.js?v=20261129191303")).requestsTab(box, reload);
     else if (tab === "expenses") await expenses(box, reload);
     else if (tab === "moves") await moves(box, reload);
     else if (tab === "overdue") await overdue(box);

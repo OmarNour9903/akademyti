@@ -1,10 +1,10 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261129160841";
-import { t } from "./i18n.js?v=20261129160841";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129160841";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261129160841";
-import { can } from "./perms.js?v=20261129160841";
-import { today } from "./enroll.js?v=20261129160841";
+import { fs } from "./firebase.js?v=20261129170454";
+import { t } from "./i18n.js?v=20261129170454";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261129170454";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261129170454";
+import { can } from "./perms.js?v=20261129170454";
+import { today } from "./enroll.js?v=20261129170454";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;

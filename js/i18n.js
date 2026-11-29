@@ -660,7 +660,11 @@ const dict = {
     next_session: "المحاضرة الجاية",
     sessions_without_att: "محاضرات من غير حضور",
     open_group: "تفاصيل المجموعة",
-    avg_attendance: "متوسط الحضور"
+    avg_attendance: "متوسط الحضور",
+    prev_month: "الشهر اللي قبله",
+    next_month: "الشهر اللي بعده",
+    custom_range: "فترة مخصصة",
+    back_to_this_month: "ارجع للشهر الحالي"
   },
   en: {
     brand: "Akademyti",
@@ -1323,7 +1327,11 @@ const dict = {
     next_session: "Next session",
     sessions_without_att: "sessions without attendance",
     open_group: "Group details",
-    avg_attendance: "Average attendance"
+    avg_attendance: "Average attendance",
+    prev_month: "Previous month",
+    next_month: "Next month",
+    custom_range: "Custom range",
+    back_to_this_month: "Back to this month"
   }
 };
 

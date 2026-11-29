@@ -1,17 +1,28 @@
 // التقارير المالية: الأكاديمية لفترة، الكورسات والمجموعات، كشف حساب طالب
-import { fs } from "../firebase.js?v=20261129160841";
-import { t } from "../i18n.js?v=20261129160841";
-import { esc } from "../util.js?v=20261129160841";
-import { col, session } from "../data.js?v=20261129160841";
-import { fmtMoney, statusBadge } from "../crud.js?v=20261129160841";
-import { today, enrollmentTotals } from "../enroll.js?v=20261129160841";
-import { myTreasuries, readBalance } from "../money.js?v=20261129160841";
+import { fs } from "../firebase.js?v=20261129170454";
+import { t, currentLang } from "../i18n.js?v=20261129170454";
+import { esc } from "../util.js?v=20261129170454";
+import { col, session } from "../data.js?v=20261129170454";
+import { fmtMoney, statusBadge } from "../crud.js?v=20261129170454";
+import { today, enrollmentTotals } from "../enroll.js?v=20261129170454";
+import { myTreasuries, readBalance } from "../money.js?v=20261129170454";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;
 const all = async (c) => (await fs.getDocs(col(c))).docs.map((d) => ({ id: d.id, ...d.data() }));
 let tab = "academy";
-const range = { from: today().slice(0, 7) + "-01", to: today() };
+// الفترة: شهر (بأسهم قبل وبعد، وآخر شهر هو الشهر الحالي) أو فترة مخصصة
+const range = { month: today().slice(0, 7), from: today().slice(0, 7) + "-01", to: today() };
+const isoOf2 = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+function setMonth(ym) {
+  const [y, m] = ym.split("-").map(Number);
+  range.month = ym;
+  range.from = `${ym}-01`;
+  const end = isoOf2(new Date(y, m, 0));
+  range.to = end > today() ? today() : end;
+}
+const shiftMonth = (ym, k) => { const [y, m] = ym.split("-").map(Number); const d = new Date(y, m - 1 + k, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+const monthName = (ym) => { const [y, m] = ym.split("-").map(Number); return new Date(y, m - 1, 1).toLocaleDateString(currentLang() === "ar" ? "ar-EG-u-nu-latn" : "en-US", { month: "long", year: "numeric" }); };
 let data = null;
 
 export async function render(root) {
@@ -62,11 +73,20 @@ async function academy(box, root) {
   const bals = await Promise.all(trs.map(async (x) => ({ name: x.name, bal: await readBalance(x.id).catch(() => null) })));
   const kv = (obj) => Object.keys(obj).length ? `<table class="table table-sm mb-0"><tbody>${Object.entries(obj).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${esc(k)}</td><td class="text-end fw-semibold">${fmtMoney(v)}</td></tr>`).join("")}</tbody></table>` : empty();
   box.innerHTML = `
-    <div class="card card-soft p-3 mb-3"><div class="row g-2 align-items-end">
-      <div class="col-6 col-md-3"><label class="form-label small" for="rFrom">${t("from_date")}</label><input id="rFrom" type="date" class="form-control form-control-sm" value="${range.from}"></div>
-      <div class="col-6 col-md-3"><label class="form-label small" for="rTo">${t("to_date")}</label><input id="rTo" type="date" class="form-control form-control-sm" value="${range.to}"></div>
-      <div class="col-12 col-md-6 d-flex flex-wrap gap-1">${[["this_month", 0], ["last_month", 1], ["this_year", "y"]].map(([k, v]) => `<button class="btn btn-sm btn-outline-secondary" data-preset="${v}" type="button">${t(k)}</button>`).join("")}</div>
-    </div></div>
+    <div class="card card-soft p-3 mb-3">
+      <div class="month-nav">
+        <button type="button" class="btn btn-light btn-icon" id="mPrev" title="${t("prev_month")}" aria-label="${t("prev_month")}"><i class="bi bi-chevron-right"></i></button>
+        <div class="month-label">${range.month ? esc(monthName(range.month)) : `<bdi>${range.from}</bdi> — <bdi>${range.to}</bdi>`}</div>
+        <button type="button" class="btn btn-light btn-icon" id="mNext" title="${t("next_month")}" aria-label="${t("next_month")}" ${range.month && range.month >= today().slice(0, 7) ? "disabled" : ""}><i class="bi bi-chevron-left"></i></button>
+      </div>
+      <details class="custom-range" ${range.month ? "" : "open"}><summary class="small">${t("custom_range")}</summary>
+        <div class="row g-2 align-items-end mt-1">
+          <div class="col-6 col-md-3"><label class="form-label small" for="rFrom">${t("from_date")}</label><input id="rFrom" type="date" class="form-control form-control-sm" value="${range.from}" max="${today()}"></div>
+          <div class="col-6 col-md-3"><label class="form-label small" for="rTo">${t("to_date")}</label><input id="rTo" type="date" class="form-control form-control-sm" value="${range.to}" max="${today()}"></div>
+          <div class="col-12 col-md-6"><button type="button" class="btn btn-sm btn-outline-secondary" id="mThis">${t("back_to_this_month")}</button></div>
+        </div>
+      </details>
+    </div>
     <div class="stat-row mb-3">
       <div class="stat-tile"><span class="st-label">${t("rep_income")}</span><span class="st-value text-success">${fmtMoney(income)}</span></div>
       <div class="stat-tile"><span class="st-label">${t("rep_refunds")}</span><span class="st-value">${fmtMoney(refunds)}</span></div>
@@ -79,17 +99,17 @@ async function academy(box, root) {
       <div class="col-lg-4"><div class="card card-soft p-4 h-100"><h2 class="h6 fw-bold mb-3">${t("rep_income_by_method")}</h2>${kv(byMethod)}</div></div>
       <div class="col-lg-4"><div class="card card-soft p-4 h-100"><h2 class="h6 fw-bold mb-3">${t("treasury_balances")}</h2>${bals.length ? kv(Object.fromEntries(bals.filter((b) => b.bal != null).map((b) => [b.name, b.bal]))) : empty("no_balance_access")}</div></div>
     </div>`;
-  const apply = () => { range.from = box.querySelector("#rFrom").value || range.from; range.to = box.querySelector("#rTo").value || range.to; render(root); };
+  const apply = () => { range.month = null; range.from = box.querySelector("#rFrom").value || range.from; range.to = box.querySelector("#rTo").value || range.to; render(root); };
   box.querySelector("#rFrom").addEventListener("change", apply);
   box.querySelector("#rTo").addEventListener("change", apply);
-  box.querySelectorAll("[data-preset]").forEach((b) => b.addEventListener("click", () => {
-    const d = new Date(), p = b.dataset.preset;
-    const iso = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-    if (p === "y") { range.from = `${d.getFullYear()}-01-01`; range.to = today(); }
-    else if (p === "1") { const s = new Date(d.getFullYear(), d.getMonth() - 1, 1), e = new Date(d.getFullYear(), d.getMonth(), 0); range.from = iso(s); range.to = iso(e); }
-    else { range.from = today().slice(0, 7) + "-01"; range.to = today(); }
-    render(root);
-  }));
+  // السهم اللي ورا = الشهر اللي قبله، واللي قدام = الشهر اللي بعده (مقفول على الشهر الحالي)
+  box.querySelector("#mPrev").addEventListener("click", () => { setMonth(shiftMonth(range.month || range.from.slice(0, 7), -1)); render(root); });
+  box.querySelector("#mNext").addEventListener("click", () => {
+    const next = shiftMonth(range.month || range.from.slice(0, 7), 1);
+    if (next > today().slice(0, 7)) return;
+    setMonth(next); render(root);
+  });
+  box.querySelector("#mThis").addEventListener("click", () => { setMonth(today().slice(0, 7)); render(root); });
 }
 
 // ===== الكورسات والمجموعات =====

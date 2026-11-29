@@ -1,4 +1,4 @@
-import { currentLang } from "./i18n.js?v=20261129160841";
+import { currentLang } from "./i18n.js?v=20261129170454";
 
 export const ACTIONS = ["view", "add", "edit", "delete"];
 

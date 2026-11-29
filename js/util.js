@@ -1,4 +1,4 @@
-import { t } from "./i18n.js?v=20261129120413";
+import { t } from "./i18n.js?v=20261129131824";
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 

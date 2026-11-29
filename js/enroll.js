@@ -1,11 +1,11 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261129153502";
-import { t, currentLang } from "./i18n.js?v=20261129153502";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129153502";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129153502";
-import { can, hasSpecial } from "./perms.js?v=20261129153502";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261129153502";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129153502";
+import { db, fs } from "./firebase.js?v=20261129153525";
+import { t, currentLang } from "./i18n.js?v=20261129153525";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129153525";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261129153525";
+import { can, hasSpecial } from "./perms.js?v=20261129153525";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261129153525";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261129153525";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;

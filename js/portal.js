@@ -1,14 +1,14 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261129153502";
-import { auth, authMod, fs } from "./firebase.js?v=20261129153502";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129153502";
-import { requireSession, logout } from "./session.js?v=20261129153502";
-import { setSession, col, ref } from "./data.js?v=20261129153502";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261129153502";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129153502";
-import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129153502";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129153502";
-import { loadVisibility } from "./visibility.js?v=20261129153502";
+import "./update-check.js?v=20261129153525";
+import { auth, authMod, fs } from "./firebase.js?v=20261129153525";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129153525";
+import { requireSession, logout } from "./session.js?v=20261129153525";
+import { setSession, col, ref } from "./data.js?v=20261129153525";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261129153525";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261129153525";
+import { enrollmentTotals, installmentsTable, today } from "./enroll.js?v=20261129153525";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink } from "./ops.js?v=20261129153525";
+import { loadVisibility } from "./visibility.js?v=20261129153525";
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
@@ -18,6 +18,16 @@ document.getElementById("userName").textContent = S.profile.name;
 document.getElementById("logoutBtn").addEventListener("click", logout);
 document.getElementById("pwBtn").addEventListener("click", openPassword);
 const root = document.getElementById("portalRoot");
+// الجداول بتتحول لكروت على الموبايل (نفس طريقة لوحة الإدارة)
+function labelTables(scope) {
+  scope.querySelectorAll("table.table:not(.no-stack)").forEach((tb) => {
+    const heads = [...tb.querySelectorAll(":scope > thead th")].map((th) => th.textContent.trim());
+    if (!heads.length) return;
+    tb.classList.add("stackable");
+    tb.querySelectorAll(":scope > tbody > tr").forEach((tr) => [...tr.children].forEach((td, i) => { if (!td.hasAttribute("data-label")) td.setAttribute("data-label", heads[i] || ""); }));
+  });
+}
+new MutationObserver(() => labelTables(root)).observe(root, { childList: true, subtree: true });
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); start(); });
 
 // قراية آمنة: لو القواعد منعت حاجة (الإعداد مقفول) بنكمل من غيرها

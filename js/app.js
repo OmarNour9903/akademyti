@@ -1,10 +1,10 @@
-import "./update-check.js?v=20261129153502";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129153502";
-import { requireSession, logout } from "./session.js?v=20261129153502";
-import { setSession } from "./data.js?v=20261129153502";
-import { can } from "./perms.js?v=20261129153502";
-import { applyPreview, openPicker, exitPreview } from "./viewas.js?v=20261129153502";
-import { setPreviewMode, toast } from "./util.js?v=20261129153502";
+import "./update-check.js?v=20261129153525";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129153525";
+import { requireSession, logout } from "./session.js?v=20261129153525";
+import { setSession } from "./data.js?v=20261129153525";
+import { can } from "./perms.js?v=20261129153525";
+import { applyPreview, openPicker, exitPreview } from "./viewas.js?v=20261129153525";
+import { setPreviewMode, toast } from "./util.js?v=20261129153525";
 
 applyI18n();
 document.getElementById("logoutBtn").addEventListener("click", logout);
@@ -48,22 +48,22 @@ document.getElementById("userInitial").textContent = (session.profile.name || "?
 document.getElementById("roleBadge").textContent = preview ? t("previewing") : t(isAdmin ? "role_admin" : "role_employee");
 
 const views = {
-  dashboard: { load: () => import("./views/dashboard.js?v=20261129153502") },
-  courses: { perm: "courses", load: () => import("./views/courses.js?v=20261129153502") },
-  course: { perm: "courses", load: () => import("./views/courses.js?v=20261129153502"), detail: true },
-  groups: { perm: "groups", load: () => import("./views/groups.js?v=20261129153502") },
-  group: { perm: "groups", load: () => import("./views/groups.js?v=20261129153502"), detail: true },
-  students: { perm: "students", load: () => import("./views/students.js?v=20261129153502") },
-  student: { perm: "students", load: () => import("./views/students.js?v=20261129153502"), detail: true },
-  instructors: { perm: "instructors", load: () => import("./views/instructors.js?v=20261129153502") },
-  instructor: { perm: "instructors", load: () => import("./views/instructors.js?v=20261129153502"), detail: true },
-  departments: { admin: true, load: () => import("./views/departments.js?v=20261129153502") },
-  employees: { admin: true, load: () => import("./views/employees.js?v=20261129153502") },
-  audit: { perm: "auditLog", load: () => import("./views/audit.js?v=20261129153502") },
-  finance: { load: () => import("./views/finance.js?v=20261129153502") },
-  reports: { perm: "reports", load: () => import("./views/reports.js?v=20261129153502") },
-  settings: { admin: true, load: () => import("./views/settings.js?v=20261129153502") },
-  trash: { admin: true, load: () => import("./views/trash.js?v=20261129153502") }
+  dashboard: { load: () => import("./views/dashboard.js?v=20261129153525") },
+  courses: { perm: "courses", load: () => import("./views/courses.js?v=20261129153525") },
+  course: { perm: "courses", load: () => import("./views/courses.js?v=20261129153525"), detail: true },
+  groups: { perm: "groups", load: () => import("./views/groups.js?v=20261129153525") },
+  group: { perm: "groups", load: () => import("./views/groups.js?v=20261129153525"), detail: true },
+  students: { perm: "students", load: () => import("./views/students.js?v=20261129153525") },
+  student: { perm: "students", load: () => import("./views/students.js?v=20261129153525"), detail: true },
+  instructors: { perm: "instructors", load: () => import("./views/instructors.js?v=20261129153525") },
+  instructor: { perm: "instructors", load: () => import("./views/instructors.js?v=20261129153525"), detail: true },
+  departments: { admin: true, load: () => import("./views/departments.js?v=20261129153525") },
+  employees: { admin: true, load: () => import("./views/employees.js?v=20261129153525") },
+  audit: { perm: "auditLog", load: () => import("./views/audit.js?v=20261129153525") },
+  finance: { load: () => import("./views/finance.js?v=20261129153525") },
+  reports: { perm: "reports", load: () => import("./views/reports.js?v=20261129153525") },
+  settings: { admin: true, load: () => import("./views/settings.js?v=20261129153525") },
+  trash: { admin: true, load: () => import("./views/trash.js?v=20261129153525") }
 };
 
 // إخفاء الأجزاء اللي المستخدم مالوش صلاحية عليها
@@ -108,5 +108,5 @@ document.getElementById("langBtn").addEventListener("click", () => {
 });
 window.addEventListener("hashchange", show);
 show();
-if (realAdmin && !preview) import("./migrate.js?v=20261129153502").then((m) => m.runMigrations()).catch((e) => console.error(e));
-import("./search.js?v=20261129153502").then((m) => m.initSearch(session));
+if (realAdmin && !preview) import("./migrate.js?v=20261129153525").then((m) => m.runMigrations()).catch((e) => console.error(e));
+import("./search.js?v=20261129153525").then((m) => m.initSearch(session));

@@ -1,5 +1,5 @@
 // الصفحة الرئيسية: شرح السيستم + الدخول على النسخة التجريبية بعين أي دور
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261213171846";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261213172256";
 
 const WA = "201147420383";
 // كل دور بيدخل على حسابه في الأكاديمية التجريبية (js/demo/seed.js)

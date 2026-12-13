@@ -1,11 +1,11 @@
-import { fs } from "../firebase.js?v=20261213171846";
-import { t } from "../i18n.js?v=20261213171846";
-import { esc, UserError } from "../util.js?v=20261213171846";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261213171846";
-import { can, hasSpecial } from "../perms.js?v=20261213171846";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261213171846";
-import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261213171846";
-import { notifyInstructors } from "../notify.js?v=20261213171846";
+import { fs } from "../firebase.js?v=20261213172256";
+import { t } from "../i18n.js?v=20261213172256";
+import { esc, UserError } from "../util.js?v=20261213172256";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261213172256";
+import { can, hasSpecial } from "../perms.js?v=20261213172256";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261213172256";
+import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261213172256";
+import { notifyInstructors } from "../notify.js?v=20261213172256";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
@@ -138,8 +138,8 @@ export async function renderDetail(root, id) {
   };
   root.querySelectorAll("[data-gtab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.gtab)));
   showTab(groupTab);
-  import("../enroll.js?v=20261213171846").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261213171846").then((m) => {
+  import("../enroll.js?v=20261213172256").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261213172256").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه
@@ -150,7 +150,7 @@ export async function renderDetail(root, id) {
   });
   // Excel المجموعة: كشف الحضور (طالب × محاضرة) + جداول الصفحة
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
-    const [xl, ops] = await Promise.all([import("../excel.js?v=20261213171846"), import("../ops.js?v=20261213171846")]);
+    const [xl, ops] = await Promise.all([import("../excel.js?v=20261213172256"), import("../ops.js?v=20261213172256")]);
     const sheets = [];
     if (can(S, "sessions", "view") && can(S, "enrollments", "view")) {
       const [sessions, enr, policy] = await Promise.all([ops.groupSessionsList(g.id),

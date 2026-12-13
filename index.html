@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261213171846">
+  <link rel="stylesheet" href="css/style.css?v=20261213172256">
   <title>أكاديميتي | نظام إدارة الأكاديميات</title>
 </head>
 <body class="lp">
@@ -29,8 +29,8 @@
       </nav>
       <div class="ms-auto d-flex align-items-center gap-2">
         <button id="langBtn" type="button" class="btn btn-sm btn-light" data-i18n="lang_short">EN</button>
-        <a href="login.html" class="btn btn-sm btn-outline-dark lp-login" data-i18n="login">دخول</a>
-        <button type="button" class="btn btn-sm btn-brand d-none d-sm-inline-block" data-demo="admin" data-i18n="demo_try">جرّب السيستم</button>
+        <a href="login.html" class="btn btn-sm btn-light lp-login" data-i18n="login">دخول</a>
+        <button type="button" class="btn btn-sm btn-brand" data-demo="admin"><span class="d-none d-sm-inline" data-i18n="demo_try">جرّب السيستم</span><span class="d-sm-none" data-i18n="lp_try_short">جرّب</span></button>
       </div>
     </div>
   </header>
@@ -44,7 +44,7 @@
             <p class="lp-kicker" data-i18n="lp_kicker">لأكاديميات الكورسات ومراكز التدريب</p>
             <h1 class="lp-title" data-i18n="lp_title">كل طالب وقسط ومحاضرة في مكان واحد، وكل جنيه ليه إيصال.</h1>
             <p class="lp-lead" data-i18n="lp_lead">أكاديميتي بتشيل من على الأكاديمية الورق والشيتات والحسابات اللي بتتلخبط: تسجيل الطلاب، والمجموعات، والحضور بالـ QR، والأقساط، والخزن، والدفع الأونلاين، والتقارير. وكل موظف بيشوف اللي يخصه بس.</p>
-            <div class="d-flex flex-wrap gap-2 mt-4">
+            <div class="lp-actions">
               <button type="button" class="btn btn-brand btn-lg" data-demo="admin"><i class="bi bi-play-circle"></i> <span data-i18n="lp_try_now">جرّب السيستم دلوقتي</span></button>
               <a class="btn btn-outline-dark btn-lg" id="waTop" href="#" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> <span data-i18n="lp_quote">اطلب عرض سعر</span></a>
             </div>
@@ -87,10 +87,10 @@
       <div class="container-xl">
         <h2 class="lp-h2" data-i18n="lp_problems_title">المشاكل اللي بتتعب أي أكاديمية، والسيستم بيحلها إزاي</h2>
         <div class="lp-ledger">
-          <div class="lp-ledger-row"><p class="lp-before" data-i18n="lp_p1_before">أقساط بتتنسي، ومحدش فاكر مين دفع ومين لأ.</p><p class="lp-after" data-i18n="lp_p1_after">كل اشتراك ليه أقساطه بمواعيدها، والمتأخر بيظهر لوحده ومعاه رسالة تذكير جاهزة على الواتساب.</p></div>
-          <div class="lp-ledger-row"><p class="lp-before" data-i18n="lp_p2_before">الحضور على ورق، وبيضيع أو بيتنسى.</p><p class="lp-after" data-i18n="lp_p2_after">الموظف أو المحاضر بيصوّر كود الطالب من الموبايل، والحضور والتأخير بيتسجلوا لوحدهم، ولو الطالب في مجموعة غلط السيستم بينبّه.</p></div>
-          <div class="lp-ledger-row"><p class="lp-before" data-i18n="lp_p3_before">فلوس الخزنة مش مطابقة، ومش معروف مين استلم إيه.</p><p class="lp-after" data-i18n="lp_p3_after">كل دفعة ليها رقم إيصال وخزنة واسم اللي استلمها، والدفعة ما بتتمسحش: التصحيح بيتعمل بحركة عكسية متسجلة.</p></div>
-          <div class="lp-ledger-row"><p class="lp-before" data-i18n="lp_p4_before">الطالب بيكلّم الأكاديمية كل شوية: "عليّا كام؟ المحاضرة إمتى؟"</p><p class="lp-after" data-i18n="lp_p4_after">الطالب عنده بوابة فيها أقساطه وحضوره ولينك المحاضرة، ويدفع أونلاين ويرفع صورة التحويل.</p></div>
+          <div class="lp-ledger-row"><p class="lp-before"><i class="bi bi-x-circle" aria-hidden="true"></i> <span data-i18n="lp_p1_before">أقساط بتتنسي، ومحدش فاكر مين دفع ومين لأ.</span></p><p class="lp-after" data-i18n="lp_p1_after">كل اشتراك ليه أقساطه بمواعيدها، والمتأخر بيظهر لوحده ومعاه رسالة تذكير جاهزة على الواتساب.</p></div>
+          <div class="lp-ledger-row"><p class="lp-before"><i class="bi bi-x-circle" aria-hidden="true"></i> <span data-i18n="lp_p2_before">الحضور على ورق، وبيضيع أو بيتنسى.</span></p><p class="lp-after" data-i18n="lp_p2_after">الموظف أو المحاضر بيصوّر كود الطالب من الموبايل، والحضور والتأخير بيتسجلوا لوحدهم، ولو الطالب في مجموعة غلط السيستم بينبّه.</p></div>
+          <div class="lp-ledger-row"><p class="lp-before"><i class="bi bi-x-circle" aria-hidden="true"></i> <span data-i18n="lp_p3_before">فلوس الخزنة مش مطابقة، ومش معروف مين استلم إيه.</span></p><p class="lp-after" data-i18n="lp_p3_after">كل دفعة ليها رقم إيصال وخزنة واسم اللي استلمها، والدفعة ما بتتمسحش: التصحيح بيتعمل بحركة عكسية متسجلة.</p></div>
+          <div class="lp-ledger-row"><p class="lp-before"><i class="bi bi-x-circle" aria-hidden="true"></i> <span data-i18n="lp_p4_before">الطالب بيكلّم الأكاديمية كل شوية: "عليّا كام؟ المحاضرة إمتى؟"</span></p><p class="lp-after" data-i18n="lp_p4_after">الطالب عنده بوابة فيها أقساطه وحضوره ولينك المحاضرة، ويدفع أونلاين ويرفع صورة التحويل.</p></div>
         </div>
       </div>
     </section>
@@ -156,7 +156,7 @@
       <div class="container-xl lp-narrow text-center">
         <h2 class="lp-h2 text-white" data-i18n="lp_cta_title">شوف السيستم بعينك قبل ما تقرر</h2>
         <p class="lp-cta-sub" data-i18n="lp_cta_sub">ادخل النسخة التجريبية، أو كلّمنا ونعرضهولك على بيانات أكاديميتك.</p>
-        <div class="d-flex flex-wrap justify-content-center gap-2">
+        <div class="lp-actions justify-content-center">
           <button type="button" class="btn btn-light btn-lg" data-demo="admin"><i class="bi bi-play-circle"></i> <span data-i18n="demo_try">جرّب السيستم</span></button>
           <a class="btn btn-wa btn-lg" id="waBottom" href="#" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> <span data-i18n="lp_quote">اطلب عرض سعر</span></a>
         </div>
@@ -171,6 +171,6 @@
       <a href="#" id="waFoot" class="small" target="_blank" rel="noopener"><bdi dir="ltr">01147420383</bdi></a>
     </div>
   </footer>
-  <script type="module" src="js/landing.js?v=20261213171846"></script>
+  <script type="module" src="js/landing.js?v=20261213172256"></script>
 </body>
 </html>

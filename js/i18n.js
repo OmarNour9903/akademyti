@@ -916,7 +916,8 @@ const dict = {
     lp_a4: "حسب حجم الأكاديمية وعدد الفروع. كلمنا على الواتساب ونبعتلك عرض سعر.",
     lp_cta_title: "شوف السيستم بعينك قبل ما تقرر",
     lp_cta_sub: "ادخل النسخة التجريبية، أو كلّمنا ونعرضهولك على بيانات أكاديميتك.",
-    lp_wa_msg: "أهلاً، عندي أكاديمية وعايز أعرف أكتر عن سيستم أكاديميتي وعرض سعر."
+    lp_wa_msg: "أهلاً، عندي أكاديمية وعايز أعرف أكتر عن سيستم أكاديميتي وعرض سعر.",
+    lp_try_short: "جرّب"
   },
   en: {
     brand: "Akademyti",
@@ -1835,7 +1836,8 @@ const dict = {
     lp_a4: "It depends on the size of your academy and number of branches. Message us on WhatsApp for a quote.",
     lp_cta_title: "See it for yourself before you decide",
     lp_cta_sub: "Open the demo, or talk to us and we'll show it on your academy's data.",
-    lp_wa_msg: "Hi, I run an academy and I'd like to know more about Akademyti and get a quote."
+    lp_wa_msg: "Hi, I run an academy and I'd like to know more about Akademyti and get a quote.",
+    lp_try_short: "Try it"
   }
 };
 

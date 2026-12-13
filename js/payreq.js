@@ -1,12 +1,12 @@
 // الدفع أونلاين: طرق الدفع (المدير بيحددها)، طلب دفع من الطالب بصورة التحويل، ومراجعة الأكاديمية
-import { db, fs } from "./firebase.js?v=20261213162536";
-import { t } from "./i18n.js?v=20261213162536";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261213162536";
-import { col, ref, audit, session } from "./data.js?v=20261213162536";
-import { can } from "./perms.js?v=20261213162536";
-import { fmtMoney } from "./crud.js?v=20261213162536";
-import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261213162536";
-import { notifyStudent } from "./notify.js?v=20261213162536";
+import { db, fs } from "./firebase.js?v=20261213171128";
+import { t } from "./i18n.js?v=20261213171128";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261213171128";
+import { col, ref, audit, session } from "./data.js?v=20261213171128";
+import { can } from "./perms.js?v=20261213171128";
+import { fmtMoney } from "./crud.js?v=20261213171128";
+import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261213171128";
+import { notifyStudent } from "./notify.js?v=20261213171128";
 
 export const PAY_TYPES = ["instapay", "transfer", "vodafone", "cash"];
 const TYPE_ICON = { instapay: "bi-lightning-charge", transfer: "bi-bank", vodafone: "bi-phone", cash: "bi-cash-coin" };
@@ -54,7 +54,7 @@ export async function payMethodsSettings(box, treasuries) {
   }));
   box.querySelectorAll("[data-pm-del]").forEach((b) => b.addEventListener("click", async () => {
     const old = list.find((x) => x.id === b.dataset.pmDel);
-    const { confirmBox } = await import("./util.js?v=20261213162536");
+    const { confirmBox } = await import("./util.js?v=20261213171128");
     if (!(await confirmBox(`${t("confirm_delete")} "${old.title}"؟`))) return;
     save((cur) => cur.filter((x) => x.id !== old.id), `${t("delete")} ${old.title}`, old, null);
   }));
@@ -237,11 +237,24 @@ export async function requestsTab(box, reload) {
 }
 
 async function openProof(r) {
-  const body = openModal(`${t("proof")} — ${r.studentCode} — ${fmtMoney(r.amount)}`, `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "lg", submitLabel: t("close") });
+  const body = openModal(`${t("proof")} — ${r.studentCode} — ${fmtMoney(r.amount)}`, `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "lg", submitLabel: t("close"), noCancel: true });
   const s = await fs.getDoc(ref("paymentProofs", r.proofId)).catch(() => null);
   body.innerHTML = s && s.exists()
     ? `<p class="small mb-2">${esc(r.methodTitle)}${r.ref ? ` · ${t("transfer_ref")}: <bdi dir="ltr">${esc(r.ref)}</bdi>` : ""}${r.note ? ` · ${esc(r.note)}` : ""}</p><img src="${s.data().image}" class="proof-full" alt="${t("proof")}">`
     : `<p class="text-muted">${t("no_data")}</p>`;
+}
+
+// صورة التحويل بتفضل محفوظة بعد الموافقة: بتتفتح من الدفعة نفسها (في الدفعات عند الأكاديمية وعند الطالب)
+export async function proofOfPayment(p) {
+  let r = null;
+  if (p.requestId) {
+    const s = await fs.getDoc(ref("paymentRequests", p.requestId)).catch(() => null);
+    if (s && s.exists()) r = { id: s.id, ...s.data() };
+  }
+  if (!r && p.proofId) r = { proofId: p.proofId, studentCode: p.studentCode, amount: p.amount, methodTitle: t("m_" + p.method) };
+  if (!r) { toast(t("no_proof"), "warning"); return; }
+  if (p.proofId) r.proofId = p.proofId;
+  openProof(r);
 }
 
 async function approveRequest(r, done) {
@@ -249,7 +262,7 @@ async function approveRequest(r, done) {
   if (!s.exists()) { toast(t("not_found"), "warning"); return; }
   const e = { id: s.id, ...s.data() };
   if (e.status !== "active") { toast(t("enrollment_not_active"), "warning"); return; }
-  openPayment(e, done, { amount: r.amount, method: r.methodType, treasuryId: r.treasuryId, notes: `${t("pay_request")}${r.ref ? ` — ${r.ref}` : ""}`, requestId: r.id });
+  openPayment(e, done, { amount: r.amount, method: r.methodType, treasuryId: r.treasuryId, notes: `${t("pay_request")}${r.ref ? ` — ${r.ref}` : ""}`, requestId: r.id, proofId: r.proofId || "" });
 }
 
 function rejectRequest(r, done) {

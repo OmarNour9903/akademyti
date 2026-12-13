@@ -831,7 +831,8 @@ const dict = {
     err_google_no_account: "حساب جوجل ده مش متسجل في أي أكاديمية. اطلب من الأكاديمية تعملك حساب بنفس الإيميل.",
     err_google_use_password: "الإيميل ده متسجل بكلمة مرور. ادخل بالإيميل وكلمة المرور.",
     err_google_off: "الدخول بجوجل لسه مش متفعّل. ادخل بالإيميل وكلمة المرور.",
-    err_demo_storage: "المتصفح مانع التخزين المؤقت، فالتجربة مش هتشتغل. جرّب متصفح تاني أو اقفل وضع التصفح الخفي."
+    err_demo_storage: "المتصفح مانع التخزين المؤقت، فالتجربة مش هتشتغل. جرّب متصفح تاني أو اقفل وضع التصفح الخفي.",
+    no_proof: "مفيش صورة تحويل للدفعة دي."
   },
   en: {
     brand: "Akademyti",
@@ -1665,7 +1666,8 @@ const dict = {
     err_google_no_account: "This Google account isn't registered with any academy. Ask your academy to create an account with this email.",
     err_google_use_password: "This email uses a password. Sign in with your email and password.",
     err_google_off: "Google sign-in isn't enabled yet. Sign in with your email and password.",
-    err_demo_storage: "Your browser is blocking temporary storage, so the demo can't run. Try another browser or leave private browsing."
+    err_demo_storage: "Your browser is blocking temporary storage, so the demo can't run. Try another browser or leave private browsing.",
+    no_proof: "There's no transfer screenshot for this payment."
   }
 };
 

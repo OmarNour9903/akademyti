@@ -1,12 +1,12 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261213162536";
-import { t, currentLang } from "./i18n.js?v=20261213162536";
-import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261213162536";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261213162536";
-import { can, hasSpecial } from "./perms.js?v=20261213162536";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261213162536";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261213162536";
-import { notifyStudent, notifyInstructors } from "./notify.js?v=20261213162536";
+import { db, fs } from "./firebase.js?v=20261213171128";
+import { t, currentLang } from "./i18n.js?v=20261213171128";
+import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261213171128";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261213171128";
+import { can, hasSpecial } from "./perms.js?v=20261213171128";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261213171128";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261213171128";
+import { notifyStudent, notifyInstructors } from "./notify.js?v=20261213171128";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -243,7 +243,7 @@ export async function openPayment(e, done, preset = {}) {
         enrollmentId: e.id, installmentNo: instNo, ...(split.length > 1 ? { split } : {}), studentId: cur.studentId, studentCode: cur.studentCode, studentName: cur.studentName,
         groupId: cur.groupId, groupCode: cur.groupCode, courseId: cur.courseId, courseName: cur.courseName,
         treasuryId: treasury.id, treasuryName: treasury.name, receivedBy: S.profile.name || "", receivedByUid: S.user.uid,
-        remainingAfter: round2(cur.finalPrice - paid), createdAt: fs.serverTimestamp(), ...(preset.requestId ? { requestId: preset.requestId } : {})
+        remainingAfter: round2(cur.finalPrice - paid), createdAt: fs.serverTimestamp(), ...(preset.requestId ? { requestId: preset.requestId, ...(preset.proofId ? { proofId: preset.proofId } : {}) } : {})
       };
       tx.set(pRef, receipt);
       // طلب دفع أونلاين اتراجع: بيتقفل مع الدفعة في نفس العملية
@@ -372,12 +372,13 @@ export function paymentsTable(list, withStudent = true) {
       ${withStudent ? `<td><a href="#student/${p.studentId}">${esc(p.studentCode)} ${esc(p.studentName)}</a></td>` : ""}
       <td class="small">${esc(p.groupCode)}</td><td>${instNos(p)}</td><td class="fw-semibold text-success">${fmtMoney(p.amount)}</td>
       <td class="small">${t("m_" + p.method)}</td><td class="small">${esc(p.treasuryName)}</td><td class="small">${esc(p.receivedBy)}</td>
-      <td class="text-nowrap">${p.reversedBy ? `<span class="badge text-bg-danger">${t("reversed")}</span>` : `<button class="btn btn-sm btn-outline-secondary" data-print="${p.id}" title="${t("print")}"><i class="bi bi-printer"></i></button>
+      <td class="text-nowrap">${p.requestId || p.proofId ? `<button class="btn btn-sm btn-outline-primary" data-proofp="${p.id}" title="${t("view_proof")}" aria-label="${t("view_proof")}"><i class="bi bi-image"></i></button> ` : ""}${p.reversedBy ? `<span class="badge text-bg-danger">${t("reversed")}</span>` : `<button class="btn btn-sm btn-outline-secondary" data-print="${p.id}" title="${t("print")}"><i class="bi bi-printer"></i></button>
         ${session().role === "admin" ? `<button class="btn btn-sm btn-outline-danger" data-reverse="${p.id}" title="${t("reverse")}" aria-label="${t("reverse")}"><i class="bi bi-arrow-return-left"></i></button>` : ""}`}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 export function bindReprint(box, list, reload) {
   box.querySelectorAll("[data-print]").forEach((b) => b.addEventListener("click", () => printReceipt(list.find((p) => p.id === b.dataset.print))));
+  box.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261213171128").then((m) => m.proofOfPayment(list.find((p) => p.id === b.dataset.proofp)))));
   box.querySelectorAll("[data-reverse]").forEach((b) => b.addEventListener("click", () => reversePayment(list.find((p) => p.id === b.dataset.reverse), reload || (() => location.reload()))));
 }
 

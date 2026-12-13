@@ -1,6 +1,6 @@
 // فحص الاستيرادات قبل الرفع: node tools/check-imports.js
 const fs = require("fs"), path = require("path");
-const files = [...fs.readdirSync("js").filter((f) => f.endsWith(".js")).map((f) => "js/" + f), ...fs.readdirSync("js/views").map((f) => "js/views/" + f)];
+const files = [...fs.readdirSync("js").filter((f) => f.endsWith(".js")).map((f) => "js/" + f), ...fs.readdirSync("js/views").map((f) => "js/views/" + f), ...(fs.existsSync("js/demo") ? fs.readdirSync("js/demo").map((f) => "js/demo/" + f) : [])];
 const exp = {};
 for (const f of files) {
   const s = fs.readFileSync(f, "utf8"); const names = new Set();

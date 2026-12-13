@@ -1,7 +1,7 @@
-import "./update-check.js?v=20261129201348";
-import { auth, authMod } from "./firebase.js?v=20261129201348";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261129201348";
-import { loadSession, homeFor } from "./session.js?v=20261129201348";
+import "./update-check.js?v=20261213162536";
+import { auth, authMod, DEMO } from "./firebase.js?v=20261213162536";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261213162536";
+import { loadSession, homeFor } from "./session.js?v=20261213162536";
 
 applyI18n();
 let lastAlert = null;
@@ -41,6 +41,43 @@ document.getElementById("loginForm").addEventListener("submit", async (ev) => {
   } finally {
     btn.disabled = false; busy = false;
   }
+});
+
+// الدخول بجوجل: للي الأكاديمية عاملة له حساب بنفس الإيميل بس
+document.getElementById("googleBtn").addEventListener("click", async () => {
+  if (DEMO) return;
+  const btn = document.getElementById("googleBtn");
+  btn.disabled = true; busy = true;
+  try {
+    const provider = new authMod.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    let cred;
+    try { cred = await authMod.signInWithPopup(auth, provider); }
+    catch (e) {
+      if (e.code === "auth/popup-blocked") { await authMod.signInWithRedirect(auth, provider); return; }
+      throw e;
+    }
+    const s = await loadSession(cred.user);
+    location.replace(homeFor(s.role));
+  } catch (e) {
+    await authMod.signOut(auth).catch(() => {});
+    if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") { /* قفل النافذة */ }
+    else showAlert(e.message === "no_account" ? "err_google_no_account" : e.message === "inactive" ? "err_inactive"
+      : e.code === "auth/account-exists-with-different-credential" ? "err_google_use_password"
+      : e.code === "auth/operation-not-allowed" || e.code === "auth/unauthorized-domain" ? "err_google_off" : "err_generic");
+  } finally {
+    btn.disabled = false; busy = false;
+  }
+});
+
+// وضع التجربة: أكاديمية تجريبية جوه المتصفح، بتبدأ جديدة كل مرة
+document.getElementById("demoBtn").addEventListener("click", () => {
+  try {
+    ["akd_demo_db", "akd_demo_hello", "viewAs"].forEach((k) => sessionStorage.removeItem(k));
+    sessionStorage.setItem("akd_demo", "1");
+    sessionStorage.setItem("akd_demo_uid", "u_admin");
+  } catch (e) { showAlert("err_demo_storage"); return; }
+  location.href = "app.html#dashboard";
 });
 
 document.getElementById("forgotBtn").addEventListener("click", async () => {

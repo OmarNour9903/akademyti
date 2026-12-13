@@ -521,3 +521,31 @@ td.font-monospace { color: var(--ticket); font-size: .85rem; }
 .wipe-card { border: 1px solid var(--danger) !important; }
 .wipe-counts { display: flex; flex-wrap: wrap; gap: .4rem; }
 .wipe-counts > span { background: var(--danger-tint); border-radius: 999px; padding: .25rem .75rem; font-size: .88rem; }
+
+/* ===== وضع التجربة ===== */
+.demo-dock { position: fixed; z-index: 1060; bottom: calc(1rem + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: .5rem; background: var(--ink); color: #fff; border-radius: 999px; padding: .4rem .5rem .4rem .9rem; box-shadow: 0 10px 30px rgba(23, 43, 58, .3); max-width: calc(100vw - 1.5rem); }
+.demo-dock .form-select { width: auto; max-width: 260px; min-width: 0; border-radius: 999px; }
+.demo-tag { display: inline-flex; align-items: center; gap: .35rem; font-weight: 600; color: #FFD27A; white-space: nowrap; }
+.demo-eye { font-size: .85rem; color: #C9D3DA; white-space: nowrap; }
+.demo-dock .btn { border-radius: 999px; white-space: nowrap; }
+body.demo-on .toast-box { bottom: 5rem; }
+body.demo-on .update-bar { bottom: 5.5rem; }
+.demo-hello { position: fixed; z-index: 1061; bottom: 5.5rem; left: 50%; transform: translateX(-50%); width: min(420px, calc(100vw - 1.5rem)); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.1rem; box-shadow: 0 12px 32px rgba(23, 43, 58, .22); }
+@media (max-width: 991.98px) {
+  .demo-dock { bottom: calc(4.6rem + env(safe-area-inset-bottom)); padding: .35rem .4rem .35rem .7rem; gap: .35rem; }
+  .demo-dock .form-select { max-width: 52vw; }
+  body.demo-on .content { padding-bottom: 9rem; }
+  body.demo-on .toast-box { bottom: 8.5rem; }
+  .demo-hello { bottom: 9rem; }
+}
+/* الجولة */
+.tour-spot { position: fixed; z-index: 1070; border-radius: 12px; box-shadow: 0 0 0 9999px rgba(23, 43, 58, .55); pointer-events: none; transition: all .2s ease; }
+.tour-pop { position: fixed; z-index: 1071; background: var(--surface); border-radius: var(--radius); padding: 1rem 1.1rem; box-shadow: 0 14px 36px rgba(0, 0, 0, .25); font-size: .95rem; }
+@media (prefers-reduced-motion: reduce) { .tour-spot { transition: none; } }
+/* صفحة الدخول: جوجل والتجربة */
+.auth-or { display: flex; align-items: center; gap: .75rem; color: var(--ink-2); font-size: .85rem; margin: 1rem 0; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.btn-google { background: #fff; border: 1px solid var(--line); color: var(--ink); font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: .6rem; }
+.btn-google:hover, .btn-google:focus-visible { background: var(--paper); border-color: var(--ink-2); }
+.g-logo { width: 20px; height: 20px; }
+.demo-cta { margin-top: 1.5rem; padding: 1rem; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--surface); }

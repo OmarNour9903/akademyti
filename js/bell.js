@@ -1,8 +1,8 @@
 // جرس الإشعارات في بوابة الطالب والمحاضر
-import { fs } from "./firebase.js?v=20261129201348";
-import { session, col, ref } from "./data.js?v=20261129201348";
-import { t, currentLang } from "./i18n.js?v=20261129201348";
-import { esc, fill, openModal } from "./util.js?v=20261129201348";
+import { fs } from "./firebase.js?v=20261213162536";
+import { session, col, ref } from "./data.js?v=20261213162536";
+import { t, currentLang } from "./i18n.js?v=20261213162536";
+import { esc, fill, openModal } from "./util.js?v=20261213162536";
 
 const ICON = {
   pay_approved: "bi-check-circle", pay_rejected: "bi-x-circle", enrolled: "bi-journal-plus", transferred: "bi-arrow-left-right",

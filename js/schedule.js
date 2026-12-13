@@ -1,10 +1,10 @@
 // جدولة المحاضرات: مواعيد ثابتة متكررة (أيام وساعة وعدد) أو مواعيد مختلفة لكل محاضرة
-import { db, fs } from "./firebase.js?v=20261213171721";
-import { t, currentLang } from "./i18n.js?v=20261213171721";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261213171721";
-import { col, ref, audit, session } from "./data.js?v=20261213171721";
-import { today } from "./enroll.js?v=20261213171721";
-import { hoursBetween, fmtTime } from "./ops.js?v=20261213171721";
+import { db, fs } from "./firebase.js?v=20261213171846";
+import { t, currentLang } from "./i18n.js?v=20261213171846";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261213171846";
+import { col, ref, audit, session } from "./data.js?v=20261213171846";
+import { today } from "./enroll.js?v=20261213171846";
+import { hoursBetween, fmtTime } from "./ops.js?v=20261213171846";
 
 // السبت الأول (زي الأسبوع في مصر)
 const DAYS = [6, 0, 1, 2, 3, 4, 5];
@@ -88,7 +88,7 @@ export async function openScheduler(group, list, done) {
     if (Object.keys(sched).length) batch.update(ref("groups", group.id), sched);
     await batch.commit();
     await audit("create", "sessions", group.id, `${group.code} — ${t("plan_sessions")} (${rows.length})`, null, { mode, count: rows.length, from: rows[0].date, to: rows[rows.length - 1].date, schedule: sched.schedule });
-    import("./notify.js?v=20261213171721").then((m) => m.notifyGroup(group, "sessions_planned", { count: rows.length, from: rows[0].date })).catch(() => {});
+    import("./notify.js?v=20261213171846").then((m) => m.notifyGroup(group, "sessions_planned", { count: rows.length, from: rows[0].date })).catch(() => {});
     toast(`${t("saved")} — ${rows.length} ${t("session_unit")}`);
     done();
   }, { size: "lg", submitLabel: t("sched_create") });

@@ -1,8 +1,8 @@
-import { db, fs } from "../firebase.js?v=20261213171128";
-import { t } from "../i18n.js?v=20261213171128";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261213171128";
-import { col, ref, userRef, audit, listActive, softDelete } from "../data.js?v=20261213171128";
-import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261213171128";
+import { db, fs } from "../firebase.js?v=20261213171721";
+import { t } from "../i18n.js?v=20261213171721";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261213171721";
+import { col, ref, userRef, audit, listActive, softDelete } from "../data.js?v=20261213171721";
+import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261213171721";
 
 export async function render(root) {
   root.innerHTML = `

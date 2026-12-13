@@ -1,5 +1,5 @@
-import { auth, db, authMod, fs } from "./firebase.js?v=20261213171128";
-import { OWNER_EMAIL } from "./config.js?v=20261213171128";
+import { auth, db, authMod, fs } from "./firebase.js?v=20261213171721";
+import { OWNER_EMAIL } from "./config.js?v=20261213171721";
 
 export const isOwnerUser = (user) => !!user && user.email && user.email.toLowerCase() === OWNER_EMAIL.toLowerCase();
 
@@ -25,7 +25,7 @@ export function homeFor(role) {
 export function requireSession(allowedRoles) {
   return new Promise((resolve) => {
     authMod.onAuthStateChanged(auth, async (user) => {
-      if (!user) { location.replace("index.html"); return; }
+      if (!user) { location.replace("login.html"); return; }
       try {
         const s = await loadSession(user);
         if (allowedRoles && !allowedRoles.includes(s.role)) { location.replace(homeFor(s.role)); return; }
@@ -33,7 +33,7 @@ export function requireSession(allowedRoles) {
       } catch (e) {
         await authMod.signOut(auth);
         const code = ["no_account", "inactive"].includes(e.message) ? e.message : "generic";
-        location.replace("index.html?e=" + code);
+        location.replace("login.html?e=" + code);
       }
     });
   });
@@ -41,5 +41,5 @@ export function requireSession(allowedRoles) {
 
 export async function logout() {
   await authMod.signOut(auth);
-  location.replace("index.html");
+  location.replace("login.html");
 }

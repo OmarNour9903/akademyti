@@ -4,62 +4,173 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#172B3A">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="أكاديميتي">
+  <meta name="description" content="أكاديميتي: نظام إدارة أكاديميات الكورسات. الطلاب والمجموعات والحضور بالـ QR والأقساط والخزن والدفع الأونلاين والتقارير في مكان واحد.">
   <link rel="icon" type="image/svg+xml" href="img/logo.svg">
   <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
   <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js" crossorigin>
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js" crossorigin>
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js" crossorigin>
   <link id="bs-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261213171128">
-  <title>أكاديميتي | تسجيل الدخول</title>
+  <link rel="stylesheet" href="css/style.css?v=20261213171721">
+  <title>أكاديميتي | نظام إدارة الأكاديميات</title>
 </head>
-<body>
-  <button id="langBtn" class="btn btn-light btn-sm lang-switch" data-i18n="lang">English</button>
-  <div class="auth-wrap">
-    <aside class="auth-side">
-      <img src="img/logo.svg" alt="" class="auth-logo">
-      <h2 data-i18n="auth_headline">كل طالب وكورس ومحاضر ليه كود، وكل جنيه ليه إيصال.</h2>
-      <p data-i18n="auth_sub">منصة لإدارة أكاديميات الكورسات: المجموعات، والطلاب، والأقساط، والخزن، والصلاحيات.</p>
-      <div class="ticket-demo"><span class="code-chip">STD-00125</span><span class="code-chip">CRS-0007-G03</span><span class="code-chip">TRX-2026-000341</span></div>
-    </aside>
-    <main class="auth-main">
-      <div class="auth-card">
-        <img src="img/logo.svg" alt="" class="auth-logo d-lg-none">
-        <h1 class="h3 fw-bold mb-1" data-i18n="login_title">تسجيل الدخول</h1>
-        <p class="text-muted mb-4"><span data-i18n="brand">أكاديميتي</span> — <span data-i18n="tagline">نظام إدارة الأكاديميات</span></p>
-        <div id="alertBox" class="alert d-none" role="alert"></div>
-        <form id="loginForm" novalidate>
-          <div class="mb-3">
-            <label for="email" class="form-label" data-i18n="email">البريد الإلكتروني</label>
-            <input id="email" type="email" class="form-control" autocomplete="username" inputmode="email" dir="ltr" required>
+<body class="lp">
+  <header class="lp-nav">
+    <div class="container-xl d-flex align-items-center gap-3">
+      <a href="index.html" class="lp-brand"><img src="img/logo.svg" alt=""><span data-i18n="brand">أكاديميتي</span></a>
+      <nav class="lp-links d-none d-lg-flex" aria-label="sections">
+        <a href="#problems" data-i18n="lp_nav_problems">المشاكل اللي بنحلها</a>
+        <a href="#roles" data-i18n="lp_nav_roles">لكل دور شاشته</a>
+        <a href="#journey" data-i18n="lp_nav_journey">دورة الطالب</a>
+        <a href="#faq" data-i18n="lp_nav_faq">أسئلة</a>
+      </nav>
+      <div class="ms-auto d-flex align-items-center gap-2">
+        <button id="langBtn" type="button" class="btn btn-sm btn-light" data-i18n="lang_short">EN</button>
+        <a href="login.html" class="btn btn-sm btn-outline-dark lp-login" data-i18n="login">دخول</a>
+        <button type="button" class="btn btn-sm btn-brand d-none d-sm-inline-block" data-demo="admin" data-i18n="demo_try">جرّب السيستم</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- أول الصفحة -->
+    <section class="lp-hero">
+      <div class="container-xl">
+        <div class="row align-items-center g-5">
+          <div class="col-lg-6">
+            <p class="lp-kicker" data-i18n="lp_kicker">لأكاديميات الكورسات ومراكز التدريب</p>
+            <h1 class="lp-title" data-i18n="lp_title">كل طالب وقسط ومحاضرة في مكان واحد، وكل جنيه ليه إيصال.</h1>
+            <p class="lp-lead" data-i18n="lp_lead">أكاديميتي بتشيل من على الأكاديمية الورق والشيتات والحسابات اللي بتتلخبط: تسجيل الطلاب، والمجموعات، والحضور بالـ QR، والأقساط، والخزن، والدفع الأونلاين، والتقارير. وكل موظف بيشوف اللي يخصه بس.</p>
+            <div class="d-flex flex-wrap gap-2 mt-4">
+              <button type="button" class="btn btn-brand btn-lg" data-demo="admin"><i class="bi bi-play-circle"></i> <span data-i18n="lp_try_now">جرّب السيستم دلوقتي</span></button>
+              <a class="btn btn-outline-dark btn-lg" id="waTop" href="#" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> <span data-i18n="lp_quote">اطلب عرض سعر</span></a>
+            </div>
+            <p class="small text-muted mt-3 mb-0" data-i18n="lp_try_note">التجربة من غير حساب: أكاديمية كاملة ببيانات تجريبية، وتعديلاتك بتتمسح لما تخرج.</p>
           </div>
-          <div class="mb-3">
-            <label for="password" class="form-label" data-i18n="password">كلمة المرور</label>
-            <input id="password" type="password" class="form-control" autocomplete="current-password" dir="ltr" required>
+          <div class="col-lg-6">
+            <!-- شكل حقيقي من السيستم: ملف طالب -->
+            <div class="lp-mock" aria-hidden="true">
+              <div class="lp-mock-head">
+                <span class="lp-avatar">أ</span>
+                <div><b data-i18n="lp_mock_name">أحمد سامي</b><div class="small text-muted"><bdi class="code-chip">STD-00001</bdi></div></div>
+                <span class="badge text-bg-success ms-auto" data-i18n="st_active">نشط</span>
+              </div>
+              <div class="lp-mock-stats">
+                <div><span data-i18n="attendance_rate">نسبة الحضور</span><b>92%</b></div>
+                <div><span data-i18n="collected">المحصّل</span><b class="text-success">2,000</b></div>
+                <div><span data-i18n="left">الباقي</span><b class="text-danger">1,000</b></div>
+              </div>
+              <div class="lp-mock-row is-late">
+                <span><bdi class="code-chip">CRS-0001-G01</bdi> <span data-i18n="lp_mock_inst">القسط 2 — متأخر 6 أيام</span></span>
+                <span class="lp-mock-btn"><i class="bi bi-whatsapp"></i> <span data-i18n="send_reminder">رسالة تذكير</span></span>
+              </div>
+              <div class="lp-mock-row">
+                <span><i class="bi bi-qr-code-scan text-success"></i> <span data-i18n="lp_mock_att">اتسجل حضوره بالـ QR — 6:04 م</span></span>
+                <span class="badge att-present" data-i18n="att_present">حاضر</span>
+              </div>
+              <div class="lp-receipt">
+                <div><span class="small text-muted" data-i18n="lp_mock_receipt">إيصال دفع</span><div class="font-monospace fw-semibold">TRX-2026-000341</div></div>
+                <div class="text-end"><b>1,000 ج.م</b><div class="small text-muted" data-i18n="lp_mock_receipt_via">إنستاباي — اتراجع واتقبل</div></div>
+                <span class="lp-stamp" data-i18n="lp_stamp">مدفوع</span>
+              </div>
+            </div>
           </div>
-          <button id="loginBtn" type="submit" class="btn btn-brand w-100 py-2" data-i18n="login">دخول</button>
-        </form>
-        <button id="forgotBtn" type="button" class="btn btn-link w-100 mt-2" data-i18n="forgot">نسيت كلمة المرور؟</button>
-        <div class="auth-or"><span data-i18n="or">أو</span></div>
-        <button id="googleBtn" type="button" class="btn btn-google w-100 py-2"><svg class="g-logo" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg> <span data-i18n="google_login">الدخول بحساب جوجل</span></button>
-        <div class="demo-cta">
-          <div><b data-i18n="demo_cta_title">عايز تجرب السيستم الأول؟</b><p class="small text-muted mb-0" data-i18n="demo_cta_text">أكاديمية تجريبية كاملة، تدخل فيها بعين المدير أو الموظف أو المحاضر أو الطالب. من غير حساب، وتعديلاتك بتتمسح لما تخرج.</p></div>
-          <button id="demoBtn" type="button" class="btn btn-outline-primary w-100 mt-2"><i class="bi bi-stars"></i> <span data-i18n="demo_try">جرّب السيستم</span></button>
         </div>
       </div>
-    </main>
-  </div>
-  <script type="module" src="js/login.js?v=20261213171128"></script>
+    </section>
+
+    <!-- المشاكل -->
+    <section class="lp-section" id="problems">
+      <div class="container-xl">
+        <h2 class="lp-h2" data-i18n="lp_problems_title">المشاكل اللي بتتعب أي أكاديمية، والسيستم بيحلها إزاي</h2>
+        <div class="lp-ledger">
+          <div class="lp-ledger-row"><p class="lp-before" data-i18n="lp_p1_before">أقساط بتتنسي، ومحدش فاكر مين دفع ومين لأ.</p><p class="lp-after" data-i18n="lp_p1_after">كل اشتراك ليه أقساطه بمواعيدها، والمتأخر بيظهر لوحده ومعاه رسالة تذكير جاهزة على الواتساب.</p></div>
+          <div class="lp-ledger-row"><p class="lp-before" data-i18n="lp_p2_before">الحضور على ورق، وبيضيع أو بيتنسى.</p><p class="lp-after" data-i18n="lp_p2_after">الموظف أو المحاضر بيصوّر كود الطالب من الموبايل، والحضور والتأخير بيتسجلوا لوحدهم، ولو الطالب في مجموعة غلط السيستم بينبّه.</p></div>
+          <div class="lp-ledger-row"><p class="lp-before" data-i18n="lp_p3_before">فلوس الخزنة مش مطابقة، ومش معروف مين استلم إيه.</p><p class="lp-after" data-i18n="lp_p3_after">كل دفعة ليها رقم إيصال وخزنة واسم اللي استلمها، والدفعة ما بتتمسحش: التصحيح بيتعمل بحركة عكسية متسجلة.</p></div>
+          <div class="lp-ledger-row"><p class="lp-before" data-i18n="lp_p4_before">الطالب بيكلّم الأكاديمية كل شوية: "عليّا كام؟ المحاضرة إمتى؟"</p><p class="lp-after" data-i18n="lp_p4_after">الطالب عنده بوابة فيها أقساطه وحضوره ولينك المحاضرة، ويدفع أونلاين ويرفع صورة التحويل.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- الأدوار -->
+    <section class="lp-section lp-alt" id="roles">
+      <div class="container-xl">
+        <h2 class="lp-h2" data-i18n="lp_roles_title">لكل واحد في الأكاديمية شاشته وصلاحياته</h2>
+        <p class="lp-sub" data-i18n="lp_roles_sub">اختار دور وشوف بيعمل إيه، وبعدين ادخل بعينه في النسخة التجريبية.</p>
+        <div class="lp-roles">
+          <div class="lp-role-tabs" role="tablist">
+            <button type="button" role="tab" data-role="admin" class="active"><i class="bi bi-person-gear"></i> <span data-i18n="lp_r_admin">مدير الأكاديمية</span></button>
+            <button type="button" role="tab" data-role="reception"><i class="bi bi-person-vcard"></i> <span data-i18n="lp_r_reception">الاستقبال</span></button>
+            <button type="button" role="tab" data-role="accountant"><i class="bi bi-calculator"></i> <span data-i18n="lp_r_accountant">الحسابات</span></button>
+            <button type="button" role="tab" data-role="instructor"><i class="bi bi-person-video3"></i> <span data-i18n="lp_r_instructor">المحاضر</span></button>
+            <button type="button" role="tab" data-role="student"><i class="bi bi-mortarboard"></i> <span data-i18n="lp_r_student">الطالب</span></button>
+          </div>
+          <div class="lp-role-panel" role="tabpanel" id="rolePanel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- دورة الطالب -->
+    <section class="lp-section" id="journey">
+      <div class="container-xl">
+        <h2 class="lp-h2" data-i18n="lp_journey_title">دورة الطالب من أول يوم لآخر قسط</h2>
+        <ol class="lp-journey">
+          <li><span class="lp-step-no">1</span><b data-i18n="lp_j1">تسجيل</b><p data-i18n="lp_j1_t">بياناته وكود خاص بيه، وحساب على البوابة.</p></li>
+          <li><span class="lp-step-no">2</span><b data-i18n="lp_j2">اشتراك وأقساط</b><p data-i18n="lp_j2_t">يختار المجموعة، والخصم بسبب وصلاحية، والأقساط بمواعيدها.</p></li>
+          <li><span class="lp-step-no">3</span><b data-i18n="lp_j3">حضور بالـ QR</b><p data-i18n="lp_j3_t">بيتعلّم حاضر أو متأخر، والأعذار بتتحسب في التقييم.</p></li>
+          <li><span class="lp-step-no">4</span><b data-i18n="lp_j4">دفع أونلاين</b><p data-i18n="lp_j4_t">إنستاباي أو محفظة أو تحويل، وصورة الإيصال بتفضل محفوظة.</p></li>
+          <li><span class="lp-step-no">5</span><b data-i18n="lp_j5">تقارير و Excel</b><p data-i18n="lp_j5_t">إيرادات ومصروفات كل شهر، وكشف حساب كل طالب.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- الأمان -->
+    <section class="lp-section lp-alt">
+      <div class="container-xl">
+        <h2 class="lp-h2" data-i18n="lp_trust_title">فلوسك وبياناتك تحت عينك</h2>
+        <ul class="lp-trust">
+          <li><i class="bi bi-shield-lock"></i><div><b data-i18n="lp_t1">صلاحيات لكل قسم وموظف</b><p data-i18n="lp_t1_t">الاستقبال ما يشوفش الخزن، والمحاسب ما يعدّلش الكورسات، وإنت اللي بتحدد.</p></div></li>
+          <li><i class="bi bi-clock-history"></i><div><b data-i18n="lp_t2">سجل نشاط بكل تعديل</b><p data-i18n="lp_t2_t">مين عدّل إيه وإمتى، والقيمة قبل وبعد.</p></div></li>
+          <li><i class="bi bi-receipt"></i><div><b data-i18n="lp_t3">الفلوس ما بتتمسحش</b><p data-i18n="lp_t3_t">كل دفعة ومصروف ليه رقم، والتصحيح بحركة عكسية تبان في التقارير.</p></div></li>
+          <li><i class="bi bi-building-lock"></i><div><b data-i18n="lp_t4">بيانات كل أكاديمية لوحدها</b><p data-i18n="lp_t4_t">ومحدش من برا أكاديميتك يقدر يشوفها.</p></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- أسئلة -->
+    <section class="lp-section" id="faq">
+      <div class="container-xl lp-narrow">
+        <h2 class="lp-h2" data-i18n="lp_faq_title">أسئلة بتتسأل كتير</h2>
+        <details class="lp-faq"><summary data-i18n="lp_q1">محتاج أنزّل برنامج؟</summary><p data-i18n="lp_a1">لأ. السيستم بيشتغل من المتصفح على الكمبيوتر والموبايل، وتقدر تضيفه على الشاشة الرئيسية للموبايل زي التطبيق.</p></details>
+        <details class="lp-faq"><summary data-i18n="lp_q2">ينفع أنقل بيانات الطلاب اللي عندي؟</summary><p data-i18n="lp_a2">أيوه. ابعتلنا الشيتات اللي عندك وبنساعدك تدخلها.</p></details>
+        <details class="lp-faq"><summary data-i18n="lp_q3">الطالب والمحاضر ليهم دخول؟</summary><p data-i18n="lp_a3">أيوه. كل واحد ليه بوابة بحسابه، بالإيميل أو بحساب جوجل، وإنت بتحدد هما يشوفوا إيه.</p></details>
+        <details class="lp-faq"><summary data-i18n="lp_q4">الأسعار كام؟</summary><p data-i18n="lp_a4">حسب حجم الأكاديمية وعدد الفروع. كلمنا على الواتساب ونبعتلك عرض سعر.</p></details>
+      </div>
+    </section>
+
+    <!-- آخر الصفحة -->
+    <section class="lp-cta">
+      <div class="container-xl lp-narrow text-center">
+        <h2 class="lp-h2 text-white" data-i18n="lp_cta_title">شوف السيستم بعينك قبل ما تقرر</h2>
+        <p class="lp-cta-sub" data-i18n="lp_cta_sub">ادخل النسخة التجريبية، أو كلّمنا ونعرضهولك على بيانات أكاديميتك.</p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+          <button type="button" class="btn btn-light btn-lg" data-demo="admin"><i class="bi bi-play-circle"></i> <span data-i18n="demo_try">جرّب السيستم</span></button>
+          <a class="btn btn-wa btn-lg" id="waBottom" href="#" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> <span data-i18n="lp_quote">اطلب عرض سعر</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lp-foot">
+    <div class="container-xl d-flex flex-wrap gap-3 align-items-center">
+      <span class="lp-brand small"><img src="img/logo.svg" alt=""><span data-i18n="brand">أكاديميتي</span></span>
+      <a href="login.html" class="small ms-auto" data-i18n="login">دخول</a>
+      <a href="#" id="waFoot" class="small" target="_blank" rel="noopener"><bdi dir="ltr">01147420383</bdi></a>
+    </div>
+  </footer>
+  <script type="module" src="js/landing.js?v=20261213171721"></script>
 </body>
 </html>

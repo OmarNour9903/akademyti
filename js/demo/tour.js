@@ -1,6 +1,6 @@
 // جولة وضع التجربة: كل دور ليه خطوات. الخطوة اللي عنصرها مش موجود (مفيش صلاحية مثلًا) بتتخطى
-import { t, currentLang } from "../i18n.js?v=20261213171128";
-import { esc } from "../util.js?v=20261213171128";
+import { t, currentLang } from "../i18n.js?v=20261213171721";
+import { esc } from "../util.js?v=20261213171721";
 
 const S = (sel, ar, en, hash) => ({ sel, ar, en, hash });
 const DEMO_BAR = S("#demoRole", "من هنا تدخل بعين أي حد: المدير، أو موظف من الموظفين، أو محاضر، أو طالب. ولو ضفت شخص جديد هيظهر هنا.", "Switch to anyone from here: the admin, an employee, an instructor or a student. People you add show up here too.");

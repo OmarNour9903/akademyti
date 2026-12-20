@@ -1,12 +1,12 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs } from "../firebase.js?v=20261220091738";
-import { t } from "../i18n.js?v=20261220091738";
-import { esc } from "../util.js?v=20261220091738";
-import { col, ref, session } from "../data.js?v=20261220091738";
-import { can, MODULES, label } from "../perms.js?v=20261220091738";
-import { fmtMoney } from "../crud.js?v=20261220091738";
-import { today, enrollmentTotals } from "../enroll.js?v=20261220091738";
-import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261220091738";
+import { fs, db, DEMO } from "../firebase.js?v=20261220095716";
+import { t } from "../i18n.js?v=20261220095716";
+import { esc } from "../util.js?v=20261220095716";
+import { col, ref, session } from "../data.js?v=20261220095716";
+import { can, MODULES, label } from "../perms.js?v=20261220095716";
+import { fmtMoney } from "../crud.js?v=20261220095716";
+import { today, enrollmentTotals } from "../enroll.js?v=20261220095716";
+import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261220095716";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -39,12 +39,14 @@ export async function render(root) {
   const any = cards.length || money.length || panels.length;
   root.innerHTML = `<h1 class="h4 fw-bold mb-4">${t("dashboard")}</h1>
     <div id="startBox"></div>
+    <div id="billBox"></div>
     ${any ? `<div class="row g-3">${cards.join("")}</div>
       ${money.length ? `<h2 class="h6 fw-bold text-muted mt-4 mb-3">${t("this_month")} <bdi>${month}</bdi></h2><div class="row g-3">${money.join("")}</div>` : ""}
       ${panels.length ? `<div class="row g-3 mt-1">${panels.join("")}</div>` : ""}` : `<div class="card card-soft p-4 text-muted">${t("welcome_no_stats")}</div>`}`;
   root.querySelectorAll("[data-href]").forEach((c) => c.addEventListener("click", () => { location.hash = c.dataset.href; }));
   const set = (id, v) => { const el = root.querySelector("#" + id); if (el) el.innerHTML = v; };
   if (S.role === "admin") startHere(root.querySelector("#startBox"));
+  if (S.role === "admin" && !S.preview && !DEMO) billingCard(root.querySelector("#billBox"), S).catch((e) => console.error("billing card", e));
 
   // الفروع: لو الموظف (أو الفلتر) على فروع معيّنة، الأرقام بتتحسب عليها بس
   await loadBranches();
@@ -95,7 +97,7 @@ export async function render(root) {
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261220091738");
+    const ops = await import("../ops.js?v=20261220095716");
     const list = rows(snap).filter((x) => gIn(x.groupId)).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
@@ -137,7 +139,7 @@ function bindGo(box) {
 
 // ===== ابدأ من هنا: خطوات تجهيز الأكاديمية (للمدير بس، وبتختفي لما تخلص أو لما يقفلها) =====
 async function startHere(box) {
-  const { ref } = await import("../data.js?v=20261220091738");
+  const { ref } = await import("../data.js?v=20261220095716");
   const ob = await fs.getDoc(ref("settings", "onboarding")).catch(() => null);
   if (ob && ob.exists() && ob.data().hidden) return;
   const has = (q) => fs.getCountFromServer(fs.query(q, fs.limit(1))).then((s) => s.data().count > 0).catch(() => false);
@@ -169,4 +171,40 @@ async function startHere(box) {
     await fs.setDoc(ref("settings", "onboarding"), { hidden: true, at: fs.serverTimestamp() }).catch(() => {});
     box.innerHTML = "";
   });
+}
+
+// ===== اشتراك المنصة: كارت لمدير النظام بس =====
+async function billingCard(box, S) {
+  const BL = await import("../billing.js?v=20261220095716");
+  const { invoiceTable } = await import("../owner-billing.js?v=20261220095716");
+  if (S.usagePromise) await S.usagePromise;
+  const tid = S.tenant.id;
+  const billing = await BL.loadBilling(tid);
+  const cyc = BL.currentCycle(billing);
+  const [usage, invs, branches] = await Promise.all([
+    BL.loadCycleUsage(tid, cyc.start),
+    fs.getDocs(fs.query(fs.collection(db, "platformInvoices"), fs.where("tenantId", "==", tid))).then((x) => x.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []),
+    fs.getDocs(col("branches")).then((x) => x.docs.filter((d) => !d.data().deleted).length).catch(() => 0)
+  ]);
+  const peak = usage ? usage.peak || 0 : 0, current = usage ? usage.current ?? peak : 0;
+  const snap = billing && billing.activatedAt ? billing.snapshot : null;
+  const a = BL.amountFor(snap, peak);
+  const fmt = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
+  const lim = (n, max) => (max ? `${n} / ${max}${n > max ? ` <span class="badge text-bg-warning">${t("over_limit")}</span>` : ""}` : `${n} <span class="small text-muted">(${t("unlimited")})</span>`);
+  invs.sort((x, y) => String(y.cycleStart).localeCompare(String(x.cycleStart)));
+  box.innerHTML = `<div class="card card-soft p-4 mb-4 bill-card">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-1"><h2 class="h6 fw-bold mb-0"><i class="bi bi-receipt text-brand"></i> ${t("platform_subscription")}</h2>
+      <span class="badge text-bg-light ms-auto">${snap ? esc(billing.planName || "") : t("billing_free")}</span></div>
+    <p class="small text-muted mb-3">${t("billing_explain")}</p>
+    <div class="row g-3 mb-3">
+      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("current_cycle")}</span><span class="st-value fs-6" dir="ltr">${fmt(cyc.start)} → ${fmt(cyc.end)}</span></div></div>
+      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("active_now")}</span><span class="st-value">${current}</span></div></div>
+      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("cycle_peak")}</span><span class="st-value">${peak}</span>${usage && usage.peakDate ? `<span class="small text-muted" dir="ltr">${fmt(usage.peakDate)}</span>` : ""}</div></div>
+      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("expected_amount")}</span><span class="st-value">${a ? fmtMoney(a.total) : "—"}</span>
+        ${a ? `<span class="small text-muted">${a.usedMin ? t("min_applied") : `${peak} × ${fmtMoney(snap.pricePerStudent)}`}</span>` : ""}</div></div>
+    </div>
+    ${snap ? `<p class="small mb-3">${t("max_students")}: ${lim(current, snap.maxStudents)} · ${t("max_branches")}: ${lim(branches, snap.maxBranches)} · ${t("min_monthly")}: ${fmtMoney(snap.minMonthly)}</p>
+      ${(snap.maxStudents && current > snap.maxStudents) || (snap.maxBranches && branches > snap.maxBranches) ? `<div class="alert alert-warning py-2 small">${t("over_limit_hint")}</div>` : ""}
+      <h3 class="h6 fw-bold mb-2">${t("invoices")}</h3>${invoiceTable(invs)}` : ""}
+  </div>`;
 }

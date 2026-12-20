@@ -1,8 +1,9 @@
-import "./update-check.js?v=20261220091738";
-import { db, fs, createAccount } from "./firebase.js?v=20261220091738";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261220091738";
-import { requireSession, logout } from "./session.js?v=20261220091738";
-import * as B from "./backup.js?v=20261220091738";
+import "./update-check.js?v=20261220095716";
+import { db, fs, createAccount } from "./firebase.js?v=20261220095716";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261220095716";
+import { requireSession, logout } from "./session.js?v=20261220095716";
+import * as B from "./backup.js?v=20261220095716";
+import * as OB from "./owner-billing.js?v=20261220095716";
 
 applyI18n();
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); loadTenants(); });
@@ -14,7 +15,12 @@ const showAlert = (msg, type = "danger") => { alertBox.className = `alert alert-
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const panel = document.getElementById("wipeBox");
 const closePanel = () => { panel.classList.add("d-none"); panel.innerHTML = ""; };
-const openPanel = (html) => { panel.classList.remove("d-none"); panel.innerHTML = html; panel.scrollIntoView({ behavior: "smooth", block: "start" }); };
+const openPanel = (html) => {
+  panel.classList.remove("d-none"); panel.innerHTML = html;
+  panel.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", closePanel));
+  panel.scrollIntoView({ behavior: "smooth", block: "start" });
+};
+const panelApi = { open: openPanel, close: closePanel, el: panel };
 let tenants = [];
 
 // ===== الاشتراك: النوع وتاريخ البداية والنهاية =====
@@ -45,20 +51,26 @@ async function loadTenants() {
   const rows = document.getElementById("tenantRows");
   const snap = await fs.getDocs(fs.query(fs.collection(db, "tenants"), fs.orderBy("createdAt", "desc")));
   tenants = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  if (!tenants.length) { rows.innerHTML = `<tr><td colspan="6" class="text-muted text-center">${t("no_academies")}</td></tr>`; return; }
+  if (!tenants.length) { rows.innerHTML = `<tr><td colspan="7" class="text-muted text-center">${t("no_academies")}</td></tr>`; return; }
   rows.innerHTML = tenants.map((x, i) => `<tr>
     <td><div class="fw-semibold">${esc(x.name)}</div><div class="small text-muted" dir="ltr">${esc(x.adminEmail || "-")}</div></td>
     <td><div>${t("plan_" + planOf(x))}</div><div class="small text-muted" dir="ltr">${fmtD(asDate(x.startDate))} → ${fmtD(asDate(x.endDate))}</div></td>
     <td>${subBadge(x)}</td>
+    <td class="billing-cell" data-bill="${i}">…</td>
     <td><span class="badge ${x.status === "active" ? "text-bg-success" : "text-bg-secondary"}">${esc(t(x.status))}</span></td>
     <td class="small text-muted" dir="ltr">${x.lastBackupAt ? asDate(x.lastBackupAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
     <td class="text-end"><div class="d-flex flex-wrap gap-1 justify-content-end">
       <button class="btn btn-sm btn-outline-primary btn-wide" data-plan="${i}"><i class="bi bi-calendar2-check"></i> ${t("subscription")}</button>
+      <button class="btn btn-sm btn-outline-primary btn-wide" data-billing="${i}"><i class="bi bi-receipt"></i> ${t("billing")}</button>
       <button class="btn btn-sm btn-outline-secondary btn-wide" data-bk="${i}"><i class="bi bi-cloud-arrow-down"></i> ${t("backups")}</button>
       <button class="btn btn-sm btn-outline-secondary" data-status="${i}">${x.status === "active" ? t("suspend") : t("activate")}</button>
       <button class="btn btn-sm btn-outline-danger btn-wide" data-wipe="${i}"><i class="bi bi-eraser"></i> ${t("wipe_data")}</button>
     </div></td></tr>`).join("");
   rows.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => openPlan(tenants[b.dataset.plan])));
+  rows.querySelectorAll("[data-billing]").forEach((b) => b.addEventListener("click", () => OB.openBilling(tenants[b.dataset.billing], panelApi, loadTenants)));
+  // الفوترة لكل أكاديمية (الباقة والدورة والقمة والمبلغ المتوقع والفواتير)
+  tenants.forEach((x, i) => OB.summary(x.id).then((s) => { const c = rows.querySelector(`[data-bill="${i}"]`); if (c) c.innerHTML = OB.summaryCell(s); })
+    .catch((e) => { console.error(e); const c = rows.querySelector(`[data-bill="${i}"]`); if (c) c.textContent = "—"; }));
   rows.querySelectorAll("[data-bk]").forEach((b) => b.addEventListener("click", () => openBackups(tenants[b.dataset.bk])));
   rows.querySelectorAll("[data-wipe]").forEach((b) => b.addEventListener("click", () => openWipe(tenants[b.dataset.wipe].id, tenants[b.dataset.wipe])));
   rows.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", async () => {
@@ -245,6 +257,9 @@ async function openRestore(x, bk, say, drawList) {
 // نسخة تلقائية يومية لكل أكاديمية شغالة لما المالك يفتح اللوحة (في الخلفية، واحدة ورا التانية)
 async function autoBackups() {
   const line = document.getElementById("autoBk");
+  // عدّ الطلاب النشطين لكل أكاديمية (أساس الفاتورة) من جهاز المالك
+  line.textContent = t("counting_students");
+  await OB.recordAll(tenants);
   for (const x of tenants.filter((y) => y.status === "active" && B.backupDue(y.lastBackupAt))) {
     try {
       line.textContent = `${t("auto_backup_running")} ${x.name}…`;
@@ -358,4 +373,5 @@ document.getElementById("tenantForm").addEventListener("submit", async (ev) => {
 });
 
 await loadTenants();
+OB.renderPlans(document.getElementById("plansBox"), panelApi);
 autoBackups();

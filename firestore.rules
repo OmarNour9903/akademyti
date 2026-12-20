@@ -39,6 +39,38 @@ service cloud.firestore {
       allow delete: if isOwner() && resource.data.type in ['student', 'instructor'];
     }
 
+    // ===== فوترة المنصة =====
+    // الباقات وعداد الفواتير: المالك بس
+    match /plans/{id} { allow read, write: if isOwner(); }
+    match /platform/{doc} { allow read, write: if isOwner(); }
+    // إعدادات فوترة الأكاديمية: المالك بيكتب، ومدير الأكاديمية بيقرا بس
+    match /tenantBilling/{tid} {
+      allow read: if isOwner() || isTenantAdmin(tid);
+      allow write: if isOwner();
+    }
+    // العد: لقطة كل يوم بأعلى رقم فيه، وقمة الدورة بتزيد بس (محدش يقدر ينزّلها ولا يمسحها، حتى المالك)
+    match /tenantUsage/{tid}/days/{day} {
+      allow read: if isOwner() || isTenantAdmin(tid);
+      allow create: if isOwner() || isTenantAdmin(tid);
+      allow update: if (isOwner() || isTenantAdmin(tid)) && request.resource.data.count > resource.data.count;
+      allow delete: if false;
+    }
+    match /tenantUsage/{tid}/cycles/{c} {
+      allow read: if isOwner() || isTenantAdmin(tid);
+      allow create: if isOwner() || isTenantAdmin(tid);
+      allow update: if (isOwner() || isTenantAdmin(tid)) && request.resource.data.peak >= resource.data.peak;
+      allow delete: if false;
+    }
+    // الفواتير: المالك بيصدرها، ومتتعدلش بعد كده غير تسجيل الدفع أو الإلغاء بسبب. مدير الأكاديمية بيقرا فواتيره بس
+    match /platformInvoices/{id} {
+      allow read: if isOwner() || isTenantAdmin(resource.data.tenantId);
+      allow create: if isOwner() && request.resource.data.status == 'unpaid';
+      allow update: if isOwner() && resource.data.status == 'unpaid'
+        && request.resource.data.status in ['paid', 'cancelled']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'payment', 'cancelReason', 'cancelledAt']);
+      allow delete: if false;
+    }
+
     match /tenants/{t} {
       // أي حد تبع الأكاديمية يقرا بياناتها حتى لو الاشتراك خلص (عشان يشوف رسالة الانتهاء)
       allow read: if isOwner() || (hasUser() && me().tenantId == t);

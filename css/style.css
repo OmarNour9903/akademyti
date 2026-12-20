@@ -703,3 +703,8 @@ body.lp { background: var(--paper); }
 #appModal .modal-body > p.mb-0:only-child { white-space: pre-line; }
 .pick-list { max-height: 320px; overflow-y: auto; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
 .owner-table td { vertical-align: middle; }
+/* ===== فوترة المنصة ===== */
+.billing-cell { min-width: 210px; }
+.billing-cell .badge { margin-top: .25rem; margin-inline-end: .25rem; }
+.peak-codes { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 160px; overflow-y: auto; }
+.bill-card .stat-tile, .card .stat-tile { height: 100%; }

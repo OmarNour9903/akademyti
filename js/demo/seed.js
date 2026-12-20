@@ -150,7 +150,9 @@ export function seedDemo() {
     ["g1", "s01", 1], ["g1", "s02", 3], ["g1", "s03", 2, 300, "أخوات (مريم وسلمى)"], ["g1", "s04", 2, 300, "أخوات (مريم وسلمى)"], ["g1", "s05", 1], ["g1", "s06", 3], ["g1", "s07", 0], ["g1", "s08", 2],
     ["g3", "s01", 1], ["g3", "s09", 3], ["g3", "s10", 1, 240, "خصم الحجز المبكر"], ["g3", "s11", 2], ["g3", "s12", 0], ["g3", "s13", 1], ["g3", "s14", 3],
     ["g4", "s15", 1], ["g4", "s16", 1], ["g4", "s17", 3], ["g4", "s18", 0], ["g4", "s19", 1], ["g4", "s20", 2], ["g4", "s21", 1],
-    ["g2", "s22", 1], ["g2", "s23", 0]
+    ["g2", "s22", 1], ["g2", "s23", 0],
+    // طالب فرعه الأساسي مدينة نصر ومشترك كمان في مجموعة في المعادي
+    ["g4", "s02", 1]
   ];
   const RECEPTION = { name: "منى علي", uid: "u_emp1" };
   let trx = 0, payN = 0;
@@ -189,6 +191,7 @@ export function seedDemo() {
     if (!st.courseIds.includes(g.cid)) st.courseIds.push(g.cid);
     // الفرع الأساسي = فرع أول مجموعة حضوري اشترك فيها
     if (!st._b && GROUP_PLACE[gid][0]) { st.branchId = GROUP_PLACE[gid][0]; st._b = 1; }
+    if (GROUP_PLACE[gid][0]) st._bs = [...(st._bs || []), GROUP_PLACE[gid][0]];
   });
   // اشتراك ملغي (عشان يبان شكل الإلغاء والاسترداد)
   {
@@ -207,7 +210,11 @@ export function seedDemo() {
       status: "cancelled", cancelReason: "ظروف سفر", cancelledBy: "هشام فؤاد", cancelledAt: ts(iso(day(-8))), refunded: 300, lastRefundId: "t_ref1", deleted: false, createdAt: ts(g.start), createdBy: RECEPTION.name });
   }
 
-  Object.keys(out).filter((k) => k.includes("/students/")).forEach((k) => { delete out[k]._b; });
+  Object.keys(out).filter((k) => k.includes("/students/")).forEach((k) => {
+    const s = out[k];
+    s.branchIds = [...new Set([s.branchId, ...(s._bs || [])])];
+    delete s._b; delete s._bs;
+  });
 
   // ===== المصروفات =====
   const EXP = [["bank", 4000, "إيجار الشهر", "cat1", "إيجار", -20], ["wallet", 900, "إعلانات فيسبوك", "cat3", "إعلانات", -12], ["cash", 450, "أقلام وورق للقاعات", "cat4", "أدوات وخامات", -6], ["bank", 1500, "مستحقات م. كريم عادل", "cat2", "مرتبات", -3]];

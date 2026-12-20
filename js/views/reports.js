@@ -1,12 +1,12 @@
 // التقارير المالية: الأكاديمية لفترة، الكورسات والمجموعات، كشف حساب طالب
-import { fs } from "../firebase.js?v=20261220082614";
-import { t, currentLang } from "../i18n.js?v=20261220082614";
-import { esc } from "../util.js?v=20261220082614";
-import { col, session } from "../data.js?v=20261220082614";
-import { fmtMoney, statusBadge } from "../crud.js?v=20261220082614";
-import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261220082614";
-import { myTreasuries, readBalance } from "../money.js?v=20261220082614";
-import { loadBranches, branchesOn, inScope, activeBranchIds, branchName } from "../branches.js?v=20261220082614";
+import { fs } from "../firebase.js?v=20261220084008";
+import { t, currentLang } from "../i18n.js?v=20261220084008";
+import { esc } from "../util.js?v=20261220084008";
+import { col, session } from "../data.js?v=20261220084008";
+import { fmtMoney, statusBadge } from "../crud.js?v=20261220084008";
+import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261220084008";
+import { myTreasuries, readBalance } from "../money.js?v=20261220084008";
+import { loadBranches, branchesOn, inScope, activeBranchIds, branchName, enrollInScope } from "../branches.js?v=20261220084008";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;
@@ -36,7 +36,7 @@ export async function render(root) {
     <div id="repBody"><div class="text-center text-muted py-5"><div class="spinner-border"></div></div></div>`;
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; render(root); }));
   root.querySelector("#xlsRep").addEventListener("click", async () => {
-    (await import("../excel.js?v=20261220082614")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
+    (await import("../excel.js?v=20261220084008")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
   });
   // الطباعة بتنسخ التقرير في منطقة الطباعة (نفس طريقة الإيصال)
   root.querySelector("#printRep").addEventListener("click", () => {
@@ -63,7 +63,9 @@ export async function render(root) {
     // فلوس المجموعة الأونلاين بتتحسب على فرع الخزنة، عشان مجموع الفروع يطلع مظبوط
     const onl = new Set(data.full.groups.filter((g) => g.mode === "online" && !g.branchId).map((g) => g.id));
     data.payments = data.full.payments.filter((p) => (onl.has(p.groupId) ? tOk.has(p.treasuryId) : gOk.has(p.groupId)));
-    data.enrolls = data.full.enrolls.filter((e) => gOk.has(e.groupId));
+    const stu = data.stu || (data.stu = Object.fromEntries((await all("students").catch(() => [])).map((s) => [s.id, s])));
+    const gById = Object.fromEntries(data.full.groups.map((g) => [g.id, g]));
+    data.enrolls = data.full.enrolls.filter((e) => enrollInScope(e, gById[e.groupId], stu[e.studentId]));
     data.groups = data.full.groups.filter((g) => gOk.has(g.id));
     data.txs = data.full.txs.filter((x) => tOk.has(x.treasuryId));
   } else Object.assign(data, data.full);

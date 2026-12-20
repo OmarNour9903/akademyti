@@ -1,12 +1,12 @@
-import { fs } from "../firebase.js?v=20261220082614";
-import { t } from "../i18n.js?v=20261220082614";
-import { esc, UserError } from "../util.js?v=20261220082614";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261220082614";
-import { can, hasSpecial } from "../perms.js?v=20261220082614";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261220082614";
-import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261220082614";
-import { loadBranches, branchesOn, branchesFor, inScope, branchBadge, branchName, roomName, branchOf, myBranchIds } from "../branches.js?v=20261220082614";
-import { notifyInstructors } from "../notify.js?v=20261220082614";
+import { fs } from "../firebase.js?v=20261220084008";
+import { t } from "../i18n.js?v=20261220084008";
+import { esc, UserError } from "../util.js?v=20261220084008";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261220084008";
+import { can, hasSpecial } from "../perms.js?v=20261220084008";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261220084008";
+import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261220084008";
+import { loadBranches, branchesOn, branchesFor, inScope, branchBadge, branchName, roomName, branchOf, myBranchIds } from "../branches.js?v=20261220084008";
+import { notifyInstructors } from "../notify.js?v=20261220084008";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
@@ -75,7 +75,7 @@ export const view = crudView({
       { name: "schedule", label: "schedule", col: "col-12", hint: "schedule_hint" },
       { name: "mode", label: "mode", type: "select", default: "offline", options: ["offline", "online"].map((m) => ({ value: m, label: t("mode_" + m) })) },
       ...(branchesOn() ? [
-        { name: "branchId", label: "branch", type: "select", empty: true, default: existing ? (existing.mode === "online" ? "" : branchOf(existing)) : (myBranchIds() || [branchesFor(null)[0] ? branchesFor(null)[0].id : ""])[0], options: branchOptionsList(), hint: "branch_online_hint" },
+        { name: "branchId", label: "branch", type: "select", empty: true, default: existing ? (existing.mode === "online" && !existing.branchId ? "" : branchOf(existing)) : (myBranchIds() || [branchesFor(null)[0] ? branchesFor(null)[0].id : ""])[0], options: branchOptionsList(), hint: "branch_online_hint" },
         { name: "roomId", label: "room", type: "select", empty: true, options: roomOptionsList() }
       ] : []),
       { name: "capacity", label: "capacity", type: "number", min: 1, required: true },
@@ -95,9 +95,10 @@ export const view = crudView({
     } else if (data.price == null && !("price" in data)) { /* السعر مقفول */ }
     if (data.capacity < 1) throw new UserError("err_capacity");
     if (branchesOn()) {
+      data.branchId = data.branchId || "";
       if (data.mode !== "online" && !data.branchId) throw new UserError("err_branch_required");
       const mine = myBranchIds();
-      if (data.branchId && mine && !mine.includes(data.branchId)) throw new UserError("no_permission");
+      if (data.branchId && mine && !mine.includes(data.branchId) && !(existing && existing.branchId === data.branchId)) throw new UserError("no_permission");
       const room = (await loadBranches()).rooms.find((r) => r.id === data.roomId);
       if (data.roomId && (!room || room.branchId !== data.branchId)) throw new UserError("err_room_branch");
       if (data.mode === "online") data.roomId = "";
@@ -177,8 +178,8 @@ export async function renderDetail(root, id) {
   };
   root.querySelectorAll("[data-gtab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.gtab)));
   showTab(groupTab);
-  import("../enroll.js?v=20261220082614").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261220082614").then((m) => {
+  import("../enroll.js?v=20261220084008").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261220084008").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه
@@ -189,7 +190,7 @@ export async function renderDetail(root, id) {
   });
   // Excel المجموعة: كشف الحضور (طالب × محاضرة) + جداول الصفحة
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
-    const [xl, ops] = await Promise.all([import("../excel.js?v=20261220082614"), import("../ops.js?v=20261220082614")]);
+    const [xl, ops] = await Promise.all([import("../excel.js?v=20261220084008"), import("../ops.js?v=20261220084008")]);
     const sheets = [];
     if (can(S, "sessions", "view") && can(S, "enrollments", "view")) {
       const [sessions, enr, policy] = await Promise.all([ops.groupSessionsList(g.id),

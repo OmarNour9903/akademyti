@@ -292,8 +292,32 @@ service cloud.firestore {
           );
       }
 
+      // ===== الفروع: الموظف المحصور في فروع معينة (allBranches = false) =====
+      // بيشوف طلاب ومجموعات فروعه بس. لحد 6 فروع (الواجهة مش بتسمح بأكتر)، واللي أكتر بيتعمل "كل الفروع".
+      function branchLimited() { return isEmployee(t) && me().get('allBranches', true) == false && me().get('branchIds', []).size() > 0; }
+      function myB(i) { return me().get('branchIds', []).size() > i ? me().branchIds[i] : '__none__'; }
+      function isMyBranch(b) { return b == myB(0) || b == myB(1) || b == myB(2) || b == myB(3) || b == myB(4) || b == myB(5); }
+      function hasMyBranch(arr) { return myB(0) in arr || myB(1) in arr || myB(2) in arr || myB(3) in arr || myB(4) in arr || myB(5) in arr; }
+
       // باقي الأجزاء حسب الصلاحيات. المسح = سلة ومحتاج "يمسح"، والمسح النهائي للمدير بس
       match /{coll}/{id} {
+        // الطالب: branchIds (فرعه الأساسي + فروع مجموعاته). المجموعة: branchId، والفاضي = أونلاين لكل الفروع
+        function branchReadOk() {
+          return !branchLimited() || !(coll in ['students', 'groups'])
+            || (coll == 'students' && hasMyBranch(resource.data.branchIds))
+            || (coll == 'groups' && (resource.data.branchId == '' || isMyBranch(resource.data.branchId)));
+        }
+        function branchCreateOk() {
+          return !branchLimited() || !(coll in ['students', 'groups'])
+            || (coll == 'students' && isMyBranch(request.resource.data.branchId) && request.resource.data.branchIds.hasOnly([request.resource.data.branchId]))
+            || (coll == 'groups' && (request.resource.data.branchId == '' || isMyBranch(request.resource.data.branchId)));
+        }
+        // التعديل: على حاجة يشوفها، ولو غيّر الفرع يبقى لفرع من فروعه
+        function branchUpdateOk() {
+          return !branchLimited() || !(coll in ['students', 'groups'])
+            || (branchReadOk()
+              && (!changed().hasAny(['branchId']) || request.resource.data.branchId == '' && coll == 'groups' || isMyBranch(request.resource.data.branchId)));
+        }
         function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs', 'notifications', 'branches', 'rooms']); }
         // الطالب والمحاضر: بياناتهم بس، وفي حدود إعدادات الظهور
         function portalRead() {
@@ -328,7 +352,7 @@ service cloud.firestore {
         }
         // قايمة كورسات الطالب (بتفتح له المحتوى) بتتحدث مع الاشتراك والإلغاء والنقل
         function courseIdsOk() {
-          return coll == 'students' && changed().hasOnly(['courseIds'])
+          return coll == 'students' && changed().hasOnly(['courseIds', 'branchIds'])
             && (can(t, 'enrollments', 'add') || can(t, 'enrollments', 'edit') || hasSpecial(t, 'refund') || hasSpecial(t, 'transferStudent'));
         }
         // الطالب بيعدّل بياناته الشخصية بس (الاسم والكود في إيد الأكاديمية)، والإيميل لازم يطابق حساب الدخول
@@ -337,10 +361,10 @@ service cloud.firestore {
             && changed().hasOnly(['phone', 'university', 'faculty', 'year', 'address', 'birthDate', 'email', 'selfUpdatedAt'])
             && (!changed().hasAny(['email']) || request.resource.data.email == request.auth.token.email);
         }
-        allow read: if generic() && (can(t, coll, 'view') || portalRead());
-        allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll)
+        allow read: if generic() && ((can(t, coll, 'view') && branchReadOk()) || portalRead());
+        allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll) && branchCreateOk()
           && (coll != 'groups' || request.resource.data.get('link', '') == '' || can(t, 'links', 'add'));
-        allow update: if generic()
+        allow update: if generic() && branchUpdateOk()
           && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll) && (coll != 'groups' || linkOk()))
             || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll)
             || (coll == 'groups' && changed().hasOnly(['link', 'sessionLinks']) && linkOk())

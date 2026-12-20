@@ -977,7 +977,9 @@ const dict = {
     branch_access_hint: "الموظف بيشوف طلاب ومجموعات ومحاضرات وخزن الفروع دي بس.",
     err_pick_branch: "اختار فرع واحد على الأقل.",
     room_busy: "القاعة مشغولة في نفس الوقت:",
-    room_busy_again: "لو عايز تحفظ برضه دوس حفظ تاني."
+    room_busy_again: "لو عايز تحفظ برضه دوس حفظ تاني.",
+    area_dup: "المنطقة «{a}» متسجلة في {b}. كل منطقة لازم تبقى تبع فرع واحد بس، امسحها من هناك الأول أو اكتبها بنفس الشكل.",
+    err_max_branches: "أقصى حاجة 6 فروع للموظف. لو بيشتغل على أكتر من كده اختار \"كل الفروع\"."
   },
   en: {
     brand: "Akademyti",
@@ -1957,7 +1959,9 @@ const dict = {
     branch_access_hint: "The employee only sees students, groups, sessions and treasuries of these branches.",
     err_pick_branch: "Choose at least one branch.",
     room_busy: "The room is booked at the same time:",
-    room_busy_again: "Press save again to save anyway."
+    room_busy_again: "Press save again to save anyway.",
+    area_dup: "The area “{a}” is already in {b}. Each area belongs to one branch only; remove it there first.",
+    err_max_branches: "An employee can have up to 6 branches. For more, choose \"All branches\"."
   }
 };
 

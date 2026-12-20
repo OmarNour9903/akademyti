@@ -1,10 +1,10 @@
 // الفروع: إدارة الفروع والقاعات (المدير)، جدول القاعات (المشغول والفاضي)، وداشبورد الفروع واقتراحات توزيع الطلاب
-import { fs, db } from "../firebase.js?v=20261220082614";
-import { t } from "../i18n.js?v=20261220082614";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220082614";
-import { col, ref, audit, session, softDelete } from "../data.js?v=20261220082614";
-import { can } from "../perms.js?v=20261220082614";
-import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea } from "../branches.js?v=20261220082614";
+import { fs, db } from "../firebase.js?v=20261220084008";
+import { t } from "../i18n.js?v=20261220084008";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220084008";
+import { col, ref, audit, session, softDelete } from "../data.js?v=20261220084008";
+import { can } from "../perms.js?v=20261220084008";
+import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261220084008";
 
 let tab = "list";
 let weekStart = null;
@@ -87,7 +87,16 @@ function openBranch(b, first, done) {
   openModal(b ? `${t("edit")} — ${b.name}` : t("add_branch"), html, async (form) => {
     const name = form.name.value.trim();
     if (!name) throw new UserError("required");
-    const areas = [...new Set(form.areas.value.split(/[،,\n]/).map((x) => x.trim()).filter(Boolean))];
+    // نفس المنطقة متتكتبش مرتين، ومتبقاش تبع فرعين (عشان اقتراح الفرع الأقرب يبقى واضح)
+    const seen = new Set(), areas = [];
+    form.areas.value.split(/[،,\n]/).map((x) => x.trim().replace(/\s+/g, " ")).filter(Boolean).forEach((a) => {
+      const n = normArea(a);
+      if (seen.has(n)) return;
+      seen.add(n);
+      const owner = areaOwner(a, b ? b.id : "");
+      if (owner) { const e = new UserError("area_dup"); e.userMessage = t("area_dup").replace("{a}", owner.area).replace("{b}", owner.branch.name); throw e; }
+      areas.push(a);
+    });
     if (form.openTime.value && form.closeTime.value && toMin(form.closeTime.value) <= toMin(form.openTime.value)) throw new UserError("err_hours_range");
     const data = { name, phone: form.phone.value.trim(), address: form.address.value.trim(), openTime: form.openTime.value || "09:00", closeTime: form.closeTime.value || "22:00", areas };
     if (b) {
@@ -97,6 +106,8 @@ function openBranch(b, first, done) {
       const r = fs.doc(col("branches"));
       await fs.setDoc(r, { ...data, isMain: !!first, deleted: false, createdAt: fs.serverTimestamp() });
       await audit("create", "branches", r.id, name, null, data);
+      // أول فرع: المجموعات والطلاب الحاليين بيتسجلوا عليه
+      if (first) { resetBranches(); await syncBranchFields().catch((e) => console.error(e)); }
     }
     toast(t("saved")); done();
   }, { size: "md" });

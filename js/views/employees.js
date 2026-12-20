@@ -1,9 +1,9 @@
-import { db, fs, createAccount } from "../firebase.js?v=20261220082614";
-import { t } from "../i18n.js?v=20261220082614";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220082614";
-import { col, ref, userRef, audit, listActive, nextEntityCode, softDelete, session } from "../data.js?v=20261220082614";
-import { loadBranches, branchesOn, branchesFor, branchName } from "../branches.js?v=20261220082614";
-import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261220082614";
+import { db, fs, createAccount } from "../firebase.js?v=20261220084008";
+import { t } from "../i18n.js?v=20261220084008";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220084008";
+import { col, ref, userRef, audit, listActive, nextEntityCode, softDelete, session, MAX_LIMITED_BRANCHES } from "../data.js?v=20261220084008";
+import { loadBranches, branchesOn, branchesFor, branchName } from "../branches.js?v=20261220084008";
+import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261220084008";
 
 let depts = [];
 
@@ -23,6 +23,7 @@ function readBranchAccess(form) {
   const all = form.querySelector('[name="bAccess"]:checked').value === "all";
   const branchIds = all ? [] : [...form.querySelectorAll('[name="bIds"]:checked')].map((x) => x.value);
   if (!all && !branchIds.length) throw new UserError("err_pick_branch");
+  if (!all && branchIds.length > MAX_LIMITED_BRANCHES) throw new UserError("err_max_branches");
   return { allBranches: all, branchIds };
 }
 function bindBranchAccess(body) {

@@ -1,9 +1,28 @@
-import { db, fs } from "./firebase.js?v=20261220082614";
+import { db, fs } from "./firebase.js?v=20261220084008";
 
 let S;
 export const setSession = (s) => { S = s; };
 export const session = () => S;
-export const col = (name) => fs.collection(db, "tenants", S.tenant.id, name);
+// المجموعة نفسها (للكتابة وعمل مستند جديد)
+export const colRef = (name) => fs.collection(db, "tenants", S.tenant.id, name);
+// الموظف المحصور في فروع معينة: قواعد Firebase مش هتسمح له يقرا غير طلاب ومجموعات فروعه،
+// فكل قراءة للطلاب والمجموعات لازم يتحط عليها شرط الفرع (وإلا Firebase يرفض الطلب كله)
+export const MAX_LIMITED_BRANCHES = 6;
+export function limitedBranches() {
+  const p = S && S.role === "employee" ? S.profile || {} : null;
+  if (!p || p.allBranches !== false) return null;
+  const ids = Array.isArray(p.branchIds) ? p.branchIds.slice(0, MAX_LIMITED_BRANCHES) : [];
+  return ids.length ? ids : null;
+}
+export const col = (name) => {
+  const c = colRef(name);
+  const ids = limitedBranches();
+  if (!ids) return c;
+  if (name === "students") return fs.query(c, fs.where("branchIds", "array-contains-any", ids));
+  // المجموعة الأونلاين من غير فرع (branchId = "") بتظهر لكل الفروع
+  if (name === "groups") return fs.query(c, fs.where("branchId", "in", [...ids, ""]));
+  return c;
+};
 export const ref = (name, id) => fs.doc(db, "tenants", S.tenant.id, name, id);
 export const userRef = (uid) => fs.doc(db, "users", uid);
 

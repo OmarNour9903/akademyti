@@ -1,12 +1,12 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs } from "../firebase.js?v=20261220082614";
-import { t } from "../i18n.js?v=20261220082614";
-import { esc } from "../util.js?v=20261220082614";
-import { col, session } from "../data.js?v=20261220082614";
-import { can, MODULES, label } from "../perms.js?v=20261220082614";
-import { fmtMoney } from "../crud.js?v=20261220082614";
-import { today, enrollmentTotals } from "../enroll.js?v=20261220082614";
-import { loadBranches, branchesOn, inScope, activeBranchIds } from "../branches.js?v=20261220082614";
+import { fs } from "../firebase.js?v=20261220084008";
+import { t } from "../i18n.js?v=20261220084008";
+import { esc } from "../util.js?v=20261220084008";
+import { col, ref, session } from "../data.js?v=20261220084008";
+import { can, MODULES, label } from "../perms.js?v=20261220084008";
+import { fmtMoney } from "../crud.js?v=20261220084008";
+import { today, enrollmentTotals } from "../enroll.js?v=20261220084008";
+import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261220084008";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -49,9 +49,10 @@ export async function render(root) {
   // الفروع: لو الموظف (أو الفلتر) على فروع معيّنة، الأرقام بتتحسب عليها بس
   await loadBranches();
   const scoped = !!activeBranchIds();
-  let gOk = null, tOk = null;
+  let gOk = null, tOk = null, gMap = {}, sMap = null;
   if (scoped) {
     const [gs, tn] = await Promise.all([fs.getDocs(col("groups")).catch(() => ({ docs: [] })), fs.getDocs(col("treasuryNames")).catch(() => ({ docs: [] }))]);
+    gs.docs.forEach((d) => { gMap[d.id] = d.data(); });
     gOk = new Set(gs.docs.filter((d) => inScope(d.data(), { onlineFree: true })).map((d) => d.id));
     tOk = new Set(tn.docs.filter((d) => inScope(d.data())).map((d) => d.id));
   }
@@ -65,8 +66,10 @@ export async function render(root) {
     ? fs.getDocs(fs.query(col("students"), fs.where("deleted", "==", false))).then((s) => s.docs.filter((d) => inScope(d.data())).length)
     : count(fs.query(col("students"), fs.where("deleted", "==", false)))).then((n) => set("sTotal", n));
   if (P.courses) count(fs.query(col("courses"), fs.where("status", "==", "available"), fs.where("deleted", "==", false))).then((n) => set("sCourses", n));
-  if (P.enr) fs.getDocs(fs.query(col("enrollments"), fs.where("status", "==", "active"))).then((snap) => {
-    const list = rows(snap).filter((e) => gIn(e.groupId));
+  if (P.enr) fs.getDocs(fs.query(col("enrollments"), fs.where("status", "==", "active"))).then(async (snap) => {
+    // اشتراكات الأونلاين من غير فرع بتتحسب على الفرع الأساسي للطالب
+    if (scoped && !sMap) sMap = Object.fromEntries((await fs.getDocs(col("students")).catch(() => ({ docs: [] }))).docs.map((d) => [d.id, d.data()]));
+    const list = rows(snap).filter((e) => !scoped || enrollInScope(e, gMap[e.groupId], sMap[e.studentId]));
     set("sCurrent", new Set(list.map((e) => e.studentId)).size);
     let n = 0, amt = 0;
     list.forEach((e) => { const x = enrollmentTotals(e); n += x.overdueCount; amt += x.overdueAmount; });
@@ -92,7 +95,7 @@ export async function render(root) {
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261220082614");
+    const ops = await import("../ops.js?v=20261220084008");
     const list = rows(snap).filter((x) => gIn(x.groupId)).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
@@ -103,7 +106,7 @@ export async function render(root) {
           : (n ? `<span class="badge att-present">${t("att_taken")}</span>` : `<span class="badge text-bg-warning">${t("att_not_taken")}</span>`)}</li>`; }).join("")}</ul>` : empty("no_sessions_today"));
     root.querySelectorAll("[data-today-att]").forEach((b) => b.addEventListener("click", async () => {
       const sess = list.find((x) => x.id === b.dataset.todayAtt);
-      const g = await fs.getDoc(fs.doc(col("groups"), sess.groupId));
+      const g = await fs.getDoc(ref("groups", sess.groupId));
       ops.openAttendance(sess, { id: g.id, ...g.data() }, loadToday);
     }));
   }).catch((e) => { console.error(e); set("pToday", empty()); });
@@ -134,7 +137,7 @@ function bindGo(box) {
 
 // ===== ابدأ من هنا: خطوات تجهيز الأكاديمية (للمدير بس، وبتختفي لما تخلص أو لما يقفلها) =====
 async function startHere(box) {
-  const { ref } = await import("../data.js?v=20261220082614");
+  const { ref } = await import("../data.js?v=20261220084008");
   const ob = await fs.getDoc(ref("settings", "onboarding")).catch(() => null);
   if (ob && ob.exists() && ob.data().hidden) return;
   const has = (q) => fs.getCountFromServer(fs.query(q, fs.limit(1))).then((s) => s.data().count > 0).catch(() => false);

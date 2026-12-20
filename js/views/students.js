@@ -1,13 +1,13 @@
-import { t } from "../i18n.js?v=20261220082614";
-import { esc, toast, openModal, phoneLinks, UserError } from "../util.js?v=20261220082614";
-import { session, ref, audit } from "../data.js?v=20261220082614";
-import { fs } from "../firebase.js?v=20261220082614";
-import { can, hasSpecial } from "../perms.js?v=20261220082614";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261220082614";
-import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261220082614";
-import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261220082614";
-import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261220082614";
-import { loadBranches, branchesOn, branchesFor, inScope, branchBadge, branchOf, branchForArea, allAreas, myBranchIds, branchName } from "../branches.js?v=20261220082614";
+import { t } from "../i18n.js?v=20261220084008";
+import { esc, toast, openModal, phoneLinks, UserError } from "../util.js?v=20261220084008";
+import { session, ref, audit } from "../data.js?v=20261220084008";
+import { fs } from "../firebase.js?v=20261220084008";
+import { can, hasSpecial } from "../perms.js?v=20261220084008";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261220084008";
+import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261220084008";
+import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261220084008";
+import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261220084008";
+import { loadBranches, branchesOn, branchesFor, inScope, branchBadge, branchOf, branchForArea, allAreas, myBranchIds, branchName } from "../branches.js?v=20261220084008";
 
 const statuses = ["active", "suspended", "archived"];
 
@@ -32,11 +32,15 @@ export const view = crudView({
       if (b && !touched && [...form.branchId.options].some((o) => o.value === b)) form.branchId.value = b;
     });
   },
-  prepare: async (data) => {
+  prepare: async (data, existing) => {
     if (branchesOn()) {
       const mine = myBranchIds();
       if (!data.branchId) throw new UserError("err_branch_required");
-      if (mine && !mine.includes(data.branchId)) throw new UserError("no_permission");
+      // موظف فرع تاني ممكن يعدّل طالب مشترك في مجموعة عنده، بس ميغيّرش فرعه الأساسي لفرع ملوش صلاحية عليه
+      if (mine && !mine.includes(data.branchId) && !(existing && existing.branchId === data.branchId)) throw new UserError("no_permission");
+      // branchIds = الفرع الأساسي + فروع المجموعات اللي مشترك فيها (بيحدد مين من الموظفين يشوفه)
+      const others = existing ? (existing.branchIds || []).filter((b) => b && b !== existing.branchId) : [];
+      data.branchIds = [...new Set([data.branchId, ...others])];
     }
     return data;
   },
@@ -51,7 +55,7 @@ export const view = crudView({
     { name: "address", label: "address" },
     ...(branchesOn() ? [
       { name: "area", label: "area", type: "select", empty: true, options: allAreas().map((a) => ({ value: a, label: a })), hint: "area_hint" },
-      { name: "branchId", label: "home_branch", type: "select", empty: true, default: existing ? branchOf(existing) : (myBranchIds() || [branchesFor(null)[0] ? branchesFor(null)[0].id : ""])[0], options: branchesFor(myBranchIds()).map((b) => ({ value: b.id, label: b.name })) }
+      { name: "branchId", label: "home_branch", type: "select", empty: true, default: existing ? branchOf(existing) : (myBranchIds() || [branchesFor(null)[0] ? branchesFor(null)[0].id : ""])[0], options: branchesFor(myBranchIds() && existing && existing.branchId && !myBranchIds().includes(existing.branchId) ? [...myBranchIds(), existing.branchId] : myBranchIds()).map((b) => ({ value: b.id, label: b.name })) }
     ] : []),
     { name: "status", label: "status", type: "select", default: "active", options: statuses.map((s) => ({ value: s, label: t("st_" + s) })) },
     ...(existing ? [] : [passwordField]),
@@ -151,7 +155,7 @@ export async function renderDetail(root, id) {
   const reload = () => renderDetail(root, id);
   root.querySelector("#editBtn")?.addEventListener("click", () => view.openForm(s, reload));
   root.querySelector("#qrBtn").addEventListener("click", async () => {
-    const qr = await import("../qr.js?v=20261220082614");
+    const qr = await import("../qr.js?v=20261220084008");
     const svg = await qr.qrSvg(qr.qrPayload(S.tenant.id, s.id), 8);
     const card = `<div class="qr-card print-card"><div class="small text-muted">${esc(S.tenant.name)}</div><div class="qr-img">${svg}</div>
       <div class="fw-bold fs-5 mt-2">${esc(s.name)}</div><bdi class="code-chip">${esc(s.code)}</bdi></div>`;
@@ -163,7 +167,7 @@ export async function renderDetail(root, id) {
     }, { size: "md", submitLabel: t("print"), allowInPreview: true });
   });
   root.querySelector("#resetBtn")?.addEventListener("click", async () => { await sendReset(s.email); await audit("update", "students", s.id, `${s.code} ${s.name} — ${t("send_reset")}`, null, { email: s.email }); toast(t("reset_sent_to") + " " + s.email); });
-  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261220082614").then((m) => m.openCreateLogin("students", "student", s, reload)));
+  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261220084008").then((m) => m.openCreateLogin("students", "student", s, reload)));
 
   const draw = () => {
     const cid = courseFilter[id] || "";

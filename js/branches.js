@@ -1,10 +1,10 @@
 // الفروع والقاعات: كل فرع ليه قاعاته وخزنته ومجموعاته وطلابه (الفرع الأساسي للطالب)
 // الموظف بيشوف الفروع اللي ليه صلاحية عليها بس، والمدير بيشوف الكل.
 // أي بيانات قديمة من غير branchId بتتحسب على الفرع الرئيسي (أول فرع اتعمل)، فمفيش داعي نعدّل البيانات القديمة.
-import { fs } from "./firebase.js?v=20261220082614";
-import { col, session } from "./data.js?v=20261220082614";
-import { t } from "./i18n.js?v=20261220082614";
-import { esc } from "./util.js?v=20261220082614";
+import { fs, db } from "./firebase.js?v=20261220084008";
+import { col, ref, session } from "./data.js?v=20261220084008";
+import { t } from "./i18n.js?v=20261220084008";
+import { esc } from "./util.js?v=20261220084008";
 
 const FILTER_KEY = "akd_branch_filter";
 let cache = null;
@@ -57,14 +57,75 @@ export function inScope(doc, { onlineFree = false } = {}) {
   const ids = activeBranchIds();
   if (!ids) return true;
   if (onlineFree && doc && doc.mode === "online" && !doc.branchId) return true;
+  // الطالب بيظهر في فرعه الأساسي وفي فروع المجموعات اللي مشترك فيها
+  if (doc && Array.isArray(doc.branchIds) && doc.branchIds.some((b) => ids.includes(b))) return true;
   return ids.includes(branchOf(doc));
+}
+// الاشتراك في مجموعة أونلاين من غير فرع بيتحسب على الفرع الأساسي للطالب (عشان ميتكررش في كل فرع)
+export const isFreeOnline = (g) => !!g && g.mode === "online" && !g.branchId;
+export function enrollInScope(e, group, student) {
+  const ids = activeBranchIds();
+  if (!ids) return true;
+  if (isFreeOnline(group)) return !!student && ids.includes(branchOf(student));
+  return !!group && inScope(group);
 }
 export const branchName = (id) => { const b = cache && cache.branches.find((x) => x.id === (id || cache.main)); return b ? b.name : ""; };
 export const roomName = (id) => { const r = cache && cache.rooms.find((x) => x.id === id); return r ? r.name : ""; };
 export const branchesFor = (ids) => (cache ? cache.branches.filter((b) => !ids || ids.includes(b.id)) : []);
 export const allAreas = () => [...new Set((cache ? cache.branches : []).flatMap((b) => b.areas || []))].sort((a, b) => a.localeCompare(b, "ar"));
+// توحيد كتابة المنطقة للمقارنة: "م. نصر" = "مدينة نصر"، "أكتوبر" = "اكتوبر"، "٦" = "6"
+export const normArea = (s) => String(s || "").trim()
+  .replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+  .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ـ/g, "")
+  .replace(/^م\.\s*/, "مدينه ").replace(/\s+/g, " ").toLowerCase();
 // الفرع اللي بيغطي المنطقة
-export const branchForArea = (area) => (area && cache ? (cache.branches.find((b) => (b.areas || []).includes(area)) || {}).id || "" : "");
+export const branchForArea = (area) => {
+  const n = normArea(area);
+  return n && cache ? (cache.branches.find((b) => (b.areas || []).some((a) => normArea(a) === n)) || {}).id || "" : "";
+};
+// المنطقة دي متسجلة في فرع تاني؟ (بترجع الفرع واسم المنطقة زي ما هو مكتوب عنده)
+export function areaOwner(area, exceptBranchId) {
+  const n = normArea(area);
+  for (const b of cache ? cache.branches : []) {
+    if (b.id === exceptBranchId) continue;
+    const a = (b.areas || []).find((x) => normArea(x) === n);
+    if (a) return { branch: b, area: a };
+  }
+  return null;
+}
+
+// تجهيز البيانات لقواعد Firebase (المدير بس): كل مجموعة ليها branchId (فاضي = أونلاين من غير فرع)،
+// وكل طالب ليه branchId (الفرع الأساسي) و branchIds (الأساسي + فروع مجموعاته). بيكتب اللي ناقص بس.
+export async function syncBranchFields() {
+  const S = session();
+  if (S.role !== "admin" || S.preview) return 0;
+  const c = await loadBranches();
+  if (!c.branches.length) return 0;
+  const main = c.main;
+  const [gs, ss, es] = await Promise.all(["groups", "students", "enrollments"].map((n) => fs.getDocs(col(n))));
+  const gb = {}, writes = [];
+  gs.docs.forEach((d) => {
+    const g = d.data();
+    const b = typeof g.branchId === "string" ? g.branchId : (g.mode === "online" ? "" : main);
+    gb[d.id] = b;
+    if (typeof g.branchId !== "string") writes.push([ref("groups", d.id), { branchId: b }]);
+  });
+  const byStu = {};
+  es.docs.forEach((d) => { const e = d.data(); if (!e.deleted && gb[e.groupId]) (byStu[e.studentId] = byStu[e.studentId] || []).push(gb[e.groupId]); });
+  ss.docs.forEach((d) => {
+    const s = d.data();
+    const home = s.branchId || main;
+    const have = Array.isArray(s.branchIds) ? s.branchIds : [];
+    const want = [...new Set([home, ...have, ...(byStu[d.id] || [])])];
+    if (s.branchId !== home || want.length !== have.length) writes.push([ref("students", d.id), { branchId: home, branchIds: want }]);
+  });
+  for (let i = 0; i < writes.length; i += 400) {
+    const batch = fs.writeBatch(db);
+    writes.slice(i, i + 400).forEach(([r, x]) => batch.update(r, x));
+    await batch.commit();
+  }
+  return writes.length;
+}
 
 export const branchBadge = (doc) => (branchesOn() ? (doc && doc.mode === "online" && !doc.branchId ? `<span class="badge branch-badge is-online"><i class="bi bi-camera-video"></i> ${t("online")}</span>` : `<span class="badge branch-badge"><i class="bi bi-geo-alt"></i> ${esc(branchName(branchOf(doc)))}</span>`) : "");
 
@@ -117,6 +178,6 @@ export async function guardRoom(form, roomId, rowsToCheck, opts = {}) {
   }
   if (!found.length) return;
   form.dataset.roomOk = "1";
-  const { UserError } = await import("./util.js?v=20261220082614");
+  const { UserError } = await import("./util.js?v=20261220084008");
   throw new UserError(`${t("room_busy")} ${roomName(roomId)}: ${found.slice(0, 6).join("، ")}${found.length > 6 ? "…" : ""}. ${t("room_busy_again")}`);
 }

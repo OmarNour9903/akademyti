@@ -1,11 +1,12 @@
 // التقارير المالية: الأكاديمية لفترة، الكورسات والمجموعات، كشف حساب طالب
-import { fs } from "../firebase.js?v=20261213172256";
-import { t, currentLang } from "../i18n.js?v=20261213172256";
-import { esc } from "../util.js?v=20261213172256";
-import { col, session } from "../data.js?v=20261213172256";
-import { fmtMoney, statusBadge } from "../crud.js?v=20261213172256";
-import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261213172256";
-import { myTreasuries, readBalance } from "../money.js?v=20261213172256";
+import { fs } from "../firebase.js?v=20261220081939";
+import { t, currentLang } from "../i18n.js?v=20261220081939";
+import { esc } from "../util.js?v=20261220081939";
+import { col, session } from "../data.js?v=20261220081939";
+import { fmtMoney, statusBadge } from "../crud.js?v=20261220081939";
+import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261220081939";
+import { myTreasuries, readBalance } from "../money.js?v=20261220081939";
+import { loadBranches, branchesOn, inScope, activeBranchIds, branchName } from "../branches.js?v=20261220081939";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;
@@ -35,7 +36,7 @@ export async function render(root) {
     <div id="repBody"><div class="text-center text-muted py-5"><div class="spinner-border"></div></div></div>`;
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; render(root); }));
   root.querySelector("#xlsRep").addEventListener("click", async () => {
-    (await import("../excel.js?v=20261213172256")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
+    (await import("../excel.js?v=20261220081939")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
   });
   // الطباعة بتنسخ التقرير في منطقة الطباعة (نفس طريقة الإيصال)
   root.querySelector("#printRep").addEventListener("click", () => {
@@ -51,6 +52,20 @@ export async function render(root) {
     data = { payments, txs, enrolls: enrolls.filter((e) => !e.deleted), groups: groups.filter((g) => !g.deleted) };
     setTimeout(() => { data = null; }, 60 * 1000);
   }
+  // الفرع المختار فوق: التقارير بتتحسب على مجموعاته وخزنه بس
+  await loadBranches();
+  if (!data.full) data.full = { payments: data.payments, txs: data.txs, enrolls: data.enrolls, groups: data.groups };
+  const ids = activeBranchIds();
+  if (ids) {
+    const tn = data.tnames || (data.tnames = (await fs.getDocs(col("treasuryNames")).catch(() => ({ docs: [] }))).docs.map((d) => ({ id: d.id, ...d.data() })));
+    const gOk = new Set(data.full.groups.filter((g) => inScope(g, { onlineFree: true })).map((g) => g.id));
+    const tOk = new Set(tn.filter((x) => inScope(x)).map((x) => x.id));
+    data.payments = data.full.payments.filter((p) => gOk.has(p.groupId));
+    data.enrolls = data.full.enrolls.filter((e) => gOk.has(e.groupId));
+    data.groups = data.full.groups.filter((g) => gOk.has(g.id));
+    data.txs = data.full.txs.filter((x) => tOk.has(x.treasuryId) || (x.groupId && gOk.has(x.groupId)));
+  } else Object.assign(data, data.full);
+  if (branchesOn()) root.querySelector("#repBody").insertAdjacentHTML("beforebegin", `<p class="small text-muted mb-2"><i class="bi bi-geo-alt"></i> ${ids ? ids.map(branchName).join("، ") : t("all_branches")}</p>`);
   const box = root.querySelector("#repBody");
   if (tab === "academy") await academy(box, root);
   else if (tab === "courses") courses(box);

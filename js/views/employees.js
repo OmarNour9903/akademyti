@@ -1,10 +1,37 @@
-import { db, fs, createAccount } from "../firebase.js?v=20261213172256";
-import { t } from "../i18n.js?v=20261213172256";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261213172256";
-import { col, ref, userRef, audit, listActive, nextEntityCode, softDelete, session } from "../data.js?v=20261213172256";
-import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261213172256";
+import { db, fs, createAccount } from "../firebase.js?v=20261220081939";
+import { t } from "../i18n.js?v=20261220081939";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220081939";
+import { col, ref, userRef, audit, listActive, nextEntityCode, softDelete, session } from "../data.js?v=20261220081939";
+import { loadBranches, branchesOn, branchesFor, branchName } from "../branches.js?v=20261220081939";
+import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261220081939";
 
 let depts = [];
+
+// فروع الموظف: كل الفروع، أو فروع محددة
+function branchAccessHtml(e) {
+  if (!branchesOn()) return "";
+  const all = !e || e.allBranches || (!e.branchIds && !e.allBranches);
+  const ids = (e && e.branchIds) || [];
+  return `<div class="col-12"><label class="form-label">${t("branch_access")}</label>
+    <div class="form-check"><input class="form-check-input" type="radio" name="bAccess" id="baAll" value="all" ${all ? "checked" : ""}><label class="form-check-label" for="baAll">${t("all_branches")}</label></div>
+    <div class="form-check"><input class="form-check-input" type="radio" name="bAccess" id="baSome" value="some" ${all ? "" : "checked"}><label class="form-check-label" for="baSome">${t("selected_branches")}</label></div>
+    <div class="checks-box mt-2" id="baList">${branchesFor(null).map((b) => `<div class="form-check"><input class="form-check-input" type="checkbox" name="bIds" value="${b.id}" id="bi_${b.id}" ${ids.includes(b.id) ? "checked" : ""}><label class="form-check-label" for="bi_${b.id}">${esc(b.name)}</label></div>`).join("")}</div>
+    <div class="form-text">${t("branch_access_hint")}</div></div>`;
+}
+function readBranchAccess(form) {
+  if (!branchesOn() || !form.querySelector('[name="bAccess"]')) return {};
+  const all = form.querySelector('[name="bAccess"]:checked').value === "all";
+  const branchIds = all ? [] : [...form.querySelectorAll('[name="bIds"]:checked')].map((x) => x.value);
+  if (!all && !branchIds.length) throw new UserError("err_pick_branch");
+  return { allBranches: all, branchIds };
+}
+function bindBranchAccess(body) {
+  const list = body.querySelector("#baList");
+  if (!list) return;
+  const sync = () => { const some = body.querySelector("#baSome").checked; list.querySelectorAll("input").forEach((x) => { x.disabled = !some; }); };
+  body.querySelectorAll('[name="bAccess"]').forEach((r) => r.addEventListener("change", sync)); sync();
+}
+const accessText = (e) => (!branchesOn() ? "" : e.allBranches || !e.branchIds ? t("all_branches") : e.branchIds.map(branchName).filter(Boolean).join("، ") || "-");
 
 export async function render(root) {
   root.innerHTML = `
@@ -27,7 +54,7 @@ export async function render(root) {
 }
 
 async function loadRows(root, reload) {
-  const [d, emps] = await Promise.all([listActive("departments"), listActive("employees")]);
+  const [d, emps] = await Promise.all([listActive("departments"), listActive("employees"), loadBranches()]);
   depts = d;
   emps.sort((a, b) => (a.code || "").localeCompare(b.code || ""));
   const body = root.querySelector("#empRows");
@@ -36,7 +63,7 @@ async function loadRows(root, reload) {
   body.innerHTML = emps.map((e) => `<tr>
       <td><span class="badge text-bg-light font-monospace">${esc(e.code)}</span></td>
       <td class="fw-semibold">${esc(e.name)}</td>
-      <td>${esc(deptName(e.departmentId))}</td>
+      <td>${esc(deptName(e.departmentId))}${branchesOn() ? `<div class="small text-muted"><i class="bi bi-geo-alt"></i> ${esc(accessText(e))}</div>` : ""}</td>
       <td class="small">${esc(e.email)}</td>
       <td class="small">${esc(e.phone || "-")}</td>
       <td><span class="badge ${e.status === "active" ? "text-bg-success" : "text-bg-secondary"}">${t(e.status === "active" ? "st_active" : "st_suspended")}</span></td>
@@ -69,13 +96,15 @@ function openCreate(done) {
     <div class="col-md-6"><label class="form-label">${t("email")}</label><input name="email" type="email" class="form-control" dir="ltr" required></div>
     <div class="col-md-6"><label class="form-label">${t("initial_password")}</label><input name="password" class="form-control" dir="ltr" minlength="6" autocomplete="off" required></div>
     <div class="col-12"><label class="form-label">${t("department")}</label><select name="departmentId" class="form-select" required>${deptOptions()}</select></div>
+    ${branchAccessHtml(null)}
     <div class="col-12"><p class="text-muted small mb-0">${t("emp_password_note")}</p></div></div>`;
-  openModal(t("add_employee"), html, async (form) => {
+  const cBody = openModal(t("add_employee"), html, async (form) => {
     const name = form.name.value.trim();
     const email = form.email.value.trim().toLowerCase();
     const password = form.password.value;
     const departmentId = form.departmentId.value;
     if (!name || !email || password.length < 6 || !departmentId) throw new UserError("required");
+    const access = readBranchAccess(form);
     let uid;
     try { uid = await createAccount(email, password); } catch (e) {
       if (e.code === "auth/email-already-in-use") throw new UserError("err_email_used");
@@ -87,15 +116,16 @@ function openCreate(done) {
     const dept = depts.find((d) => d.id === departmentId);
     const eff = effective(dept);
     const empRef = fs.doc(col("employees"));
-    const emp = { code, name, email, phone: form.phone.value.trim(), departmentId, uid, status: "active", overrides: {}, specialOverrides: {}, deleted: false, createdAt: fs.serverTimestamp() };
+    const emp = { code, name, email, phone: form.phone.value.trim(), departmentId, uid, status: "active", overrides: {}, specialOverrides: {}, ...access, deleted: false, createdAt: fs.serverTimestamp() };
     const batch = fs.writeBatch(db);
     batch.set(empRef, emp);
-    batch.set(userRef(uid), { tenantId: S.tenant.id, type: "employee", refId: empRef.id, name, email, status: "active", ...eff, createdAt: fs.serverTimestamp() });
+    batch.set(userRef(uid), { tenantId: S.tenant.id, type: "employee", refId: empRef.id, name, email, status: "active", ...eff, ...access, createdAt: fs.serverTimestamp() });
     await batch.commit();
     await audit("create", "employees", empRef.id, `${code} ${name}`, null, { code, name, email, departmentId });
     toast(`${t("saved")} — ${code}`);
     done();
   });
+  bindBranchAccess(cBody);
 }
 
 function openEdit(e, done) {
@@ -103,20 +133,22 @@ function openEdit(e, done) {
     <div class="col-md-6"><label class="form-label">${t("name")}</label><input name="name" class="form-control" required value="${esc(e.name)}"></div>
     <div class="col-md-6"><label class="form-label">${t("phone")}</label><input name="phone" class="form-control" dir="ltr" value="${esc(e.phone || "")}"></div>
     <div class="col-md-6"><label class="form-label">${t("email")}</label><input class="form-control" dir="ltr" value="${esc(e.email)}" disabled></div>
-    <div class="col-md-6"><label class="form-label">${t("department")}</label><select name="departmentId" class="form-select">${deptOptions(e.departmentId)}</select></div></div>`;
-  openModal(`${t("edit")} — ${e.code}`, html, async (form) => {
+    <div class="col-md-6"><label class="form-label">${t("department")}</label><select name="departmentId" class="form-select">${deptOptions(e.departmentId)}</select></div>
+    ${branchAccessHtml(e)}</div>`;
+  const eBody = openModal(`${t("edit")} — ${e.code}`, html, async (form) => {
     const name = form.name.value.trim();
     if (!name) throw new UserError("required");
-    const upd = { name, phone: form.phone.value.trim(), departmentId: form.departmentId.value };
+    const upd = { name, phone: form.phone.value.trim(), departmentId: form.departmentId.value, ...readBranchAccess(form) };
     const dept = depts.find((d) => d.id === upd.departmentId);
     const batch = fs.writeBatch(db);
     batch.update(ref("employees", e.id), { ...upd, updatedAt: fs.serverTimestamp() });
-    batch.update(userRef(e.uid), { name, ...effective(dept, e.overrides || {}, e.specialOverrides || {}) });
+    batch.update(userRef(e.uid), { name, ...effective(dept, e.overrides || {}, e.specialOverrides || {}), ...(upd.branchIds ? { allBranches: upd.allBranches, branchIds: upd.branchIds } : {}) });
     await batch.commit();
     await audit("update", "employees", e.id, `${e.code} ${name}`, { name: e.name, phone: e.phone, departmentId: e.departmentId }, upd);
     toast(t("saved"));
     done();
   });
+  bindBranchAccess(eBody);
 }
 
 function cellSelect(name, current, inherited) {

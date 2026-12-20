@@ -1,18 +1,33 @@
-import { db, fs } from "../firebase.js?v=20261213172256";
-import { t } from "../i18n.js?v=20261213172256";
-import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261213172256";
-import { col, ref, audit, session, listActive } from "../data.js?v=20261213172256";
-import { can } from "../perms.js?v=20261213172256";
-import { fmtMoney } from "../crud.js?v=20261213172256";
-import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261213172256";
-import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261213172256";
+import { db, fs } from "../firebase.js?v=20261220081939";
+import { t } from "../i18n.js?v=20261220081939";
+import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261220081939";
+import { col, ref, audit, session, listActive } from "../data.js?v=20261220081939";
+import { can } from "../perms.js?v=20261220081939";
+import { fmtMoney } from "../crud.js?v=20261220081939";
+import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261220081939";
+import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261220081939";
+import { loadBranches, branchesOn, inScope, activeBranchIds, branchName, branchOf, branchOptions } from "../branches.js?v=20261220081939";
 
 let tab = "payments";
 const monthStart = () => today().slice(0, 8) + "01";
 
+// نطاق الفروع: الدفعة والطلب والمتأخر بيتبعوا فرع المجموعة، والمصروف والحركة بيتبعوا فرع الخزنة
+let GB = {}, TB = {};
+const byGroup = (gid) => inScope({ branchId: GB[gid] || "" }, {}) || GB[gid] === "__online";
+const byTreasury = (tid) => inScope({ branchId: TB[tid] || "" });
+async function loadScopeMaps() {
+  await loadBranches();
+  if (!activeBranchIds()) { GB = {}; TB = {}; return; }
+  const [g, tr] = await Promise.all([fs.getDocs(col("groups")), fs.getDocs(col("treasuryNames")).catch(() => ({ docs: [] })), ]);
+  GB = Object.fromEntries(g.docs.map((d) => { const x = d.data(); return [d.id, x.mode === "online" && !x.branchId ? "__online" : x.branchId || ""]; }));
+  const trs = await myTreasuries().catch(() => []);
+  TB = Object.fromEntries([...tr.docs.map((d) => [d.id, d.data().branchId || ""]), ...trs.map((x) => [x.id, x.branchId || ""])]);
+}
+
 export async function render(root) {
   const S = session();
-  let mine = await myTreasuries();
+  await loadScopeMaps();
+  let mine = (await myTreasuries()).filter((x) => inScope(x));
   if (S.role === "admin" && await migrateLegacy(mine)) mine = await myTreasuries();
   const tabs = [
     can(S, "payments", "view") && ["payments", "bi-receipt", "payments_tab"],
@@ -34,12 +49,12 @@ export async function render(root) {
   const reload = () => render(root);
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
     const label = t((tabs.find((x) => x[0] === tab) || [])[2] || "finance");
-    (await import("../excel.js?v=20261213172256")).exportTables(`${t("finance")} - ${label} ${today()}`, box);
+    (await import("../excel.js?v=20261220081939")).exportTables(`${t("finance")} - ${label} ${today()}`, box);
   });
-  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261213172256").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
+  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261220081939").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
   try {
     if (tab === "payments") await payments(box, reload);
-    else if (tab === "requests") await (await import("../payreq.js?v=20261213172256")).requestsTab(box, reload);
+    else if (tab === "requests") await (await import("../payreq.js?v=20261220081939")).requestsTab(box, reload);
     else if (tab === "expenses") await expenses(box, reload);
     else if (tab === "moves") await moves(box, reload);
     else if (tab === "overdue") await overdue(box);
@@ -62,7 +77,7 @@ async function payments(box, reload) {
   box.innerHTML = "";
   const go = dateFilter(box, async (a, b) => {
     const snap = await fs.getDocs(fs.query(col("payments"), fs.where("date", ">=", a), fs.where("date", "<=", b)));
-    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((x, y) => (y.code || "").localeCompare(x.code || ""));
+    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !activeBranchIds() || byGroup(p.groupId)).sort((x, y) => (y.code || "").localeCompare(x.code || ""));
     const sum = list.filter((p) => !p.reversedBy).reduce((s, p) => s + (Number(p.amount) || 0), 0);
     box.querySelector(".f-sum").innerHTML = `${t("total_collected")}: <b class="text-success fs-5">${fmtMoney(sum)}</b> <span class="text-muted small">(${list.length})</span>`;
     const lb = box.querySelector("#pList");
@@ -81,7 +96,7 @@ async function expenses(box, reload) {
   if (!can(S, "expenses", "view")) { box.insertAdjacentHTML("beforeend", `<p class="text-muted small">${t("expenses_add_only")}</p>`); return; }
   const go = dateFilter(box, async (a, b) => {
     const snap = await fs.getDocs(fs.query(col("transactions"), fs.where("date", ">=", a), fs.where("date", "<=", b)));
-    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => ["expense", "refund"].includes(x.type)).sort((x, y) => (y.code || "").localeCompare(x.code || ""));
+    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => ["expense", "refund"].includes(x.type) && (!activeBranchIds() || byTreasury(x.treasuryId))).sort((x, y) => (y.code || "").localeCompare(x.code || ""));
     const sum = list.filter((x) => !x.reversedBy).reduce((s, x) => s + x.amount, 0);
     box.querySelector(".f-sum").innerHTML = `${t("total_expenses")}: <b class="text-danger fs-5">${fmtMoney(sum)}</b> <span class="text-muted small">(${list.length})</span>`;
     box.querySelector("#eList").innerHTML = list.length ? txTable(list) : `<p class="text-muted text-center mb-0 py-3">${t("no_data")}</p>`;
@@ -180,6 +195,7 @@ async function moves(box, reload) {
       const snap = await fs.getDocs(fs.query(col("transactions"), fs.where("date", ">=", a), fs.where("date", "<=", b)));
       list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
     }
+    if (activeBranchIds()) list = list.filter((x) => byTreasury(x.treasuryId) || (x.toTreasuryId && byTreasury(x.toTreasuryId)));
     list.sort((x, y) => (y.code || "").localeCompare(x.code || ""));
     box.querySelector(".f-sum").innerHTML = `<span class="text-muted small">${list.length} ${t("moves_count")}</span>`;
     box.querySelector("#mList").innerHTML = list.length ? txTable(list) : `<p class="text-muted text-center mb-0 py-3">${t("no_data")}</p>`;
@@ -217,7 +233,7 @@ async function overdue(box) {
   const rows = [];
   snap.forEach((d) => {
     const e = { id: d.id, ...d.data() };
-    if (e.deleted) return;
+    if (e.deleted || (activeBranchIds() && !byGroup(e.groupId))) return;
     (e.installments || []).forEach((i) => { if (instState(i) === "overdue") rows.push({ e, i }); });
   });
   rows.sort((a, b) => (a.i.dueDate || "").localeCompare(b.i.dueDate || ""));
@@ -252,20 +268,22 @@ async function treasuries(box, reload, list) {
     <div class="d-flex mb-3 gap-2"><p class="text-muted small mb-0">${t(isAdmin ? "treasuries_note_admin" : "treasuries_note_emp")}</p>
       ${isAdmin ? `<button id="addT" class="btn btn-sm btn-brand ms-auto text-nowrap"><i class="bi bi-plus-lg"></i> ${t("add_treasury")}</button>` : ""}</div>
     ${rows.length ? `<table class="table align-middle mb-0"><thead><tr><th>${t("treasury")}</th><th>${t("balance")}</th><th>${t("my_perms")}</th><th></th></tr></thead>
-      <tbody>${rows.map(({ x, bal, showBal }) => `<tr><td class="fw-semibold">${esc(x.name)}</td>
+      <tbody>${rows.map(({ x, bal, showBal }) => `<tr><td class="fw-semibold">${esc(x.name)}${branchesOn() ? `<div class="small text-muted fw-normal"><i class="bi bi-geo-alt"></i> ${esc(branchName(branchOf(x)))}</div>` : ""}</td>
         <td class="fs-5">${showBal ? fmtMoney(bal || 0) : `<span class="text-muted small"><i class="bi bi-eye-slash"></i> ${t("hidden")}</span>`}</td>
         <td class="small">${TREASURY_PERMS.filter((p) => tAccess(x, p)).map((p) => `<span class="badge text-bg-light">${t("tp_" + p)}</span>`).join(" ")}</td>
         <td class="text-end">${isAdmin ? `<button class="btn btn-sm btn-wide btn-outline-primary" data-access="${x.id}"><i class="bi bi-shield-lock"></i> ${t("treasury_access")}</button>` : ""}</td></tr>`).join("")}</tbody></table>`
       : `<p class="text-muted text-center mb-0 py-3">${t("no_treasuries")}</p>`}</div>`;
   box.querySelector("#addT")?.addEventListener("click", () => {
-    openModal(t("add_treasury"), `<label class="form-label">${t("treasury_name")}</label><input name="name" class="form-control" required placeholder="${t("treasury_ph")}">`, async (form) => {
+    openModal(t("add_treasury"), `<label class="form-label">${t("treasury_name")}</label><input name="name" class="form-control" required placeholder="${t("treasury_ph")}">
+      ${branchesOn() ? `<label class="form-label mt-3">${t("branch")}</label><select name="branchId" class="form-select">${branchOptions(activeBranchIds() ? activeBranchIds()[0] : "")}</select>` : ""}`, async (form) => {
       const name = form.name.value.trim();
       if (!name) throw new UserError("required");
+      const branchId = form.branchId ? form.branchId.value : "";
       const r = fs.doc(col("treasuries"));
       const batch = fs.writeBatch(db);
-      batch.set(r, { name, members: [], access: {}, deleted: false, createdAt: fs.serverTimestamp() });
+      batch.set(r, { name, members: [], access: {}, ...(branchId ? { branchId } : {}), deleted: false, createdAt: fs.serverTimestamp() });
       batch.set(balRef(r.id), { balance: 0, lastTxId: "", lastTxColl: "" });
-      batch.set(ref("treasuryNames", r.id), { name });
+      batch.set(ref("treasuryNames", r.id), { name, ...(branchId ? { branchId } : {}) });
       await batch.commit();
       await audit("create", "treasuries", r.id, name);
       toast(t("saved"));
@@ -278,7 +296,8 @@ async function treasuries(box, reload, list) {
 async function openAccess(tr, done) {
   const emps = (await listActive("employees")).filter((e) => e.uid);
   const acc = tr.access || {};
-  const html = `<p class="text-muted small">${t("treasury_access_hint")}</p>
+  const html = `${branchesOn() ? `<div class="mb-3"><label class="form-label" for="trBranch">${t("branch")}</label><select id="trBranch" name="trBranch" class="form-select w-auto">${branchOptions(branchOf(tr))}</select></div>` : ""}
+    <p class="text-muted small">${t("treasury_access_hint")}</p>
     ${emps.length ? `<div class="table-responsive"><table class="table table-sm align-middle perm-table">
       <thead><tr><th>${t("employee")}</th>${TREASURY_PERMS.map((p) => `<th class="text-center">${t("tp_" + p)}</th>`).join("")}</tr></thead>
       <tbody>${emps.map((e) => `<tr><td class="text-nowrap">${esc(e.code)} ${esc(e.name)}</td>${TREASURY_PERMS.map((p) => `<td class="text-center"><input class="form-check-input" type="checkbox" name="${e.uid}:${p}" ${(acc[e.uid] || {})[p] ? "checked" : ""}></td>`).join("")}</tr>`).join("")}</tbody></table></div>`
@@ -290,7 +309,9 @@ async function openAccess(tr, done) {
       if (c.checked) (access[uid] = access[uid] || {})[p] = true;
     });
     const members = Object.keys(access);
-    await fs.updateDoc(ref("treasuries", tr.id), { access, members });
+    const branchId = form.trBranch ? form.trBranch.value : null;
+    await fs.updateDoc(ref("treasuries", tr.id), { access, members, ...(branchId ? { branchId } : {}) });
+    if (branchId && branchId !== tr.branchId) await fs.setDoc(ref("treasuryNames", tr.id), { name: tr.name, branchId });
     await audit("permissions", "treasuries", tr.id, tr.name, { access: tr.access || {} }, { access });
     toast(t("saved"));
     done();

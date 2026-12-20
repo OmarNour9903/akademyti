@@ -35,16 +35,27 @@ export function seedDemo() {
   };
   Object.entries(DEPTS).forEach(([id, d]) => put(T("departments", id), { ...d, deleted: false, createdAt: ts(iso(day(-90))) }));
 
+  // ===== الفروع والقاعات =====
+  const BR = {
+    b1: { name: "فرع مدينة نصر", address: "شارع عباس العقاد", phone: "0222600001", areas: ["مدينة نصر", "مصر الجديدة", "التجمع"], isMain: true },
+    b2: { name: "فرع المعادي", address: "شارع 9، المعادي", phone: "0225200002", areas: ["المعادي", "الدقي", "6 أكتوبر"], isMain: false }
+  };
+  Object.entries(BR).forEach(([id, b], i) => put(T("branches", id), { ...b, openTime: "10:00", closeTime: "22:00", deleted: false, createdAt: ts(iso(day(-95 + i))) }));
+  [["r1", "b1", "قاعة 1", 20], ["r2", "b1", "قاعة 2", 14], ["r3", "b2", "القاعة الكبيرة", 24], ["r4", "b2", "قاعة الكمبيوتر", 12]]
+    .forEach(([id, branchId, name, capacity]) => put(T("rooms", id), { branchId, name, capacity, deleted: false, createdAt: ts(iso(day(-95))) }));
+
   put("users/u_admin", { tenantId: DEMO_TENANT, type: "admin", name: "هشام فؤاد", email: "admin@demo.akademyti", status: "active" });
+  // الاستقبال: كل موظفة على فرع، والحسابات مشتركة بين الفرعين، والشؤون الأكاديمية على كل الفروع
   const EMPS = [
-    ["e1", "u_emp1", "EMP-0001", "منى علي", "d_rec", "01091110001"],
-    ["e2", "u_emp2", "EMP-0002", "محمود حسن", "d_acc", "01091110002"],
-    ["e3", "u_emp3", "EMP-0003", "ريم خالد", "d_aca", "01091110003"]
+    ["e1", "u_emp1", "EMP-0001", "منى علي", "d_rec", "01091110001", { allBranches: false, branchIds: ["b1"] }],
+    ["e2", "u_emp2", "EMP-0002", "محمود حسن", "d_acc", "01091110002", { allBranches: false, branchIds: ["b1", "b2"] }],
+    ["e3", "u_emp3", "EMP-0003", "ريم خالد", "d_aca", "01091110003", { allBranches: true, branchIds: [] }],
+    ["e4", "u_emp4", "EMP-0004", "سارة محمود", "d_rec", "01091110004", { allBranches: false, branchIds: ["b2"] }]
   ];
-  EMPS.forEach(([id, uid, code, name, dep, phone]) => {
+  EMPS.forEach(([id, uid, code, name, dep, phone, access]) => {
     const email = `${uid.replace("u_", "")}@demo.akademyti`;
-    put(T("employees", id), { code, name, email, phone, departmentId: dep, uid, status: "active", overrides: {}, specialOverrides: {}, deleted: false, createdAt: ts(iso(day(-80))) });
-    put(`users/${uid}`, { tenantId: DEMO_TENANT, type: "employee", refId: id, name, email, status: "active", perms: DEPTS[dep].perms, special: DEPTS[dep].special });
+    put(T("employees", id), { code, name, email, phone, departmentId: dep, uid, status: "active", overrides: {}, specialOverrides: {}, ...access, deleted: false, createdAt: ts(iso(day(-80))) });
+    put(`users/${uid}`, { tenantId: DEMO_TENANT, type: "employee", refId: id, name, email, status: "active", perms: DEPTS[dep].perms, special: DEPTS[dep].special, ...access });
   });
 
   // ===== الخزن =====
@@ -53,12 +64,13 @@ export function seedDemo() {
   const access = {
     cash: { u_emp1: { deposit: true, viewBalance: true }, u_emp2: fullAcc },
     bank: { u_emp2: fullAcc },
-    wallet: { u_emp1: { deposit: true }, u_emp2: fullAcc }
+    wallet: { u_emp1: { deposit: true }, u_emp4: { deposit: true, viewBalance: true }, u_emp2: fullAcc }
   };
+  const TB = { cash: "b1", bank: "b1", wallet: "b2" };
   const balance = { cash: 0, bank: 0, wallet: 0 };
   Object.entries(TR).forEach(([id, name]) => {
-    put(T("treasuries", id), { name, members: Object.keys(access[id]), access: access[id], deleted: false, createdAt: ts(iso(day(-90))) });
-    put(T("treasuryNames", id), { name });
+    put(T("treasuries", id), { name, members: Object.keys(access[id]), access: access[id], branchId: TB[id], deleted: false, createdAt: ts(iso(day(-90))) });
+    put(T("treasuryNames", id), { name, branchId: TB[id] });
   });
   put(T("settings", "paymentMethods"), { list: [
     { id: "pm1", type: "instapay", title: "إنستاباي", accountName: "أكاديمية المستقبل", number: "futureacademy@instapay", bankName: "", iban: "", notes: "حوّل المبلغ واكتب كودك في الملاحظات.", treasuryId: "bank", active: true },
@@ -95,6 +107,7 @@ export function seedDemo() {
     ["g3", "c2", "CRS-0002-G01", "running", -22, [wd(1), wd(4)], "16:00", "18:00", "i2", "online", ""],
     ["g4", "c3", "CRS-0003-G01", "running", -15, [wd(2), wd(5)], "19:00", "21:00", "i3", "offline", "قاعة 2"]
   ];
+  const GROUP_PLACE = { g1: ["b1", "r1"], g2: ["b1", "r2"], g3: ["", ""], g4: ["b2", "r3"] };
   const course = (cid) => COURSES.find((c) => c[0] === cid);
   const inst = (iid) => INST.find((x) => x[0] === iid);
   const groups = {};
@@ -108,6 +121,7 @@ export function seedDemo() {
       schedule, scheduleMode: "fixed", scheduleDays: sorted, startTime: start, endTime: end, mode, capacity: 15, enrolledCount: 0,
       location: mode === "online" ? "" : loc, price: c[5], instructorIds: [iid], instructorNames: [ins[2]],
       link: mode === "online" ? "https://meet.google.com/demo-design-class" : "", sessionLinks: {},
+      branchId: GROUP_PLACE[id][0], roomId: GROUP_PLACE[id][1],
       waGroup: id === "g1" ? "https://chat.whatsapp.com/DemoWebGroup01" : "", deleted: false, createdAt: ts(iso(day(off - 20)))
     });
   });
@@ -122,7 +136,7 @@ export function seedDemo() {
     const id = "s" + pad(i + 1), u = UNIS[i % UNIS.length];
     const doc = { code: `STD-${String(i + 1).padStart(5, "0")}`, name, phone: `0109333${String(1000 + i).slice(-4)}`, email: `student${i + 1}@demo.akademyti`,
       birthDate: iso(new Date(2002 + (i % 5), i % 12, 5 + (i % 20))), university: u[0], faculty: u[1], year: ["الأولى", "التانية", "التالتة", "الرابعة"][i % 4],
-      address: ["مدينة نصر", "المعادي", "الدقي", "مصر الجديدة", "6 أكتوبر"][i % 5], status: "active", notes: "", courseIds: [], deleted: false, createdAt: ts(iso(day(-60 + i))) };
+      address: ["مدينة نصر", "المعادي", "الدقي", "مصر الجديدة", "6 أكتوبر"][i % 5], area: ["مدينة نصر", "المعادي", "الدقي", "مصر الجديدة", "6 أكتوبر"][i % 5], branchId: "b1", status: "active", notes: "", courseIds: [], deleted: false, createdAt: ts(iso(day(-60 + i))) };
     put(T("students", id), doc);
     return { id, ...doc };
   });
@@ -173,6 +187,8 @@ export function seedDemo() {
     out[T("groups", gid)].enrolledCount += 1;
     const st = out[T("students", sid)];
     if (!st.courseIds.includes(g.cid)) st.courseIds.push(g.cid);
+    // الفرع الأساسي = فرع أول مجموعة حضوري اشترك فيها
+    if (!st._b && GROUP_PLACE[gid][0]) { st.branchId = GROUP_PLACE[gid][0]; st._b = 1; }
   });
   // اشتراك ملغي (عشان يبان شكل الإلغاء والاسترداد)
   {
@@ -190,6 +206,8 @@ export function seedDemo() {
       installments: [{ no: 1, amount: 600, dueDate: g.start, paid: 600 }, { no: 2, amount: 600, dueDate: iso(day(15)), paid: 0 }, { no: 3, amount: 600, dueDate: iso(day(45)), paid: 0 }],
       status: "cancelled", cancelReason: "ظروف سفر", cancelledBy: "هشام فؤاد", cancelledAt: ts(iso(day(-8))), refunded: 300, lastRefundId: "t_ref1", deleted: false, createdAt: ts(g.start), createdBy: RECEPTION.name });
   }
+
+  Object.keys(out).filter((k) => k.includes("/students/")).forEach((k) => { delete out[k]._b; });
 
   // ===== المصروفات =====
   const EXP = [["bank", 4000, "إيجار الشهر", "cat1", "إيجار", -20], ["wallet", 900, "إعلانات فيسبوك", "cat3", "إعلانات", -12], ["cash", 450, "أقلام وورق للقاعات", "cat4", "أدوات وخامات", -6], ["bank", 1500, "مستحقات م. كريم عادل", "cat2", "مرتبات", -3]];

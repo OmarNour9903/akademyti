@@ -1,8 +1,8 @@
-import { fs } from "./firebase.js?v=20261213172256";
-import { t } from "./i18n.js?v=20261213172256";
-import { esc } from "./util.js?v=20261213172256";
-import { col } from "./data.js?v=20261213172256";
-import { can } from "./perms.js?v=20261213172256";
+import { fs } from "./firebase.js?v=20261220081939";
+import { t } from "./i18n.js?v=20261220081939";
+import { esc } from "./util.js?v=20261220081939";
+import { col } from "./data.js?v=20261220081939";
+import { can } from "./perms.js?v=20261220081939";
 
 // بحث موحّد بالكود أو الاسم أو الموبايل أو الإيميل
 const SOURCES = [
@@ -18,7 +18,10 @@ async function load(session) {
   const out = [];
   await Promise.all(SOURCES.filter((s) => can(session, s.coll)).map(async (s) => {
     const snap = await fs.getDocs(col(s.coll));
-    snap.forEach((d) => { const x = d.data(); if (!x.deleted) out.push({ ...s, id: d.id, code: x.code, name: x.name || x.courseName || "", phone: x.phone || "", email: x.email || "" }); });
+    const { inScope } = await import("./branches.js?v=20261220081939");
+    // الطلاب والمجموعات بتتفلتر حسب فروع الموظف
+    const scoped = (x) => !["students", "groups"].includes(s.coll) || inScope(x, { onlineFree: true });
+    snap.forEach((d) => { const x = d.data(); if (!x.deleted && scoped(x)) out.push({ ...s, id: d.id, code: x.code, name: x.name || x.courseName || "", phone: x.phone || "", email: x.email || "" }); });
   }));
   cache = out; cacheAt = Date.now();
   return out;

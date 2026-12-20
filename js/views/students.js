@@ -1,12 +1,13 @@
-import { t } from "../i18n.js?v=20261213172256";
-import { esc, toast, openModal, phoneLinks } from "../util.js?v=20261213172256";
-import { session, ref, audit } from "../data.js?v=20261213172256";
-import { fs } from "../firebase.js?v=20261213172256";
-import { can, hasSpecial } from "../perms.js?v=20261213172256";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261213172256";
-import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261213172256";
-import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261213172256";
-import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261213172256";
+import { t } from "../i18n.js?v=20261220081939";
+import { esc, toast, openModal, phoneLinks, UserError } from "../util.js?v=20261220081939";
+import { session, ref, audit } from "../data.js?v=20261220081939";
+import { fs } from "../firebase.js?v=20261220081939";
+import { can, hasSpecial } from "../perms.js?v=20261220081939";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261220081939";
+import { createLogin, sendReset, passwordField } from "../accounts.js?v=20261220081939";
+import { loadStudentEnrollments, loadStudentPayments, renderStudentEnrollments, renderStudentPayments, enrollmentTotals } from "../enroll.js?v=20261220081939";
+import { studentSessionsList, loadAttPolicy, attStats, pctText, attBadge, loadEvaluations, effectiveAttGrade, gradeText, openEvaluation, loadDiscipline, activeSuspension, disciplineTable, bindDiscipline, openDiscipline } from "../ops.js?v=20261220081939";
+import { loadBranches, branchesOn, branchesFor, inScope, branchBadge, branchOf, branchForArea, allAreas, myBranchIds, branchName } from "../branches.js?v=20261220081939";
 
 const statuses = ["active", "suspended", "archived"];
 
@@ -20,7 +21,26 @@ function age(birth) {
 
 export const view = crudView({
   coll: "students", title: "students", addLabel: "add_student", codePrefix: "STD", codePad: 5, detail: "student",
-  fields: async (existing) => [
+  scope: (x) => inScope(x),
+  // المنطقة بتقترح الفرع الأقرب
+  formReady: (form) => {
+    if (!form || !form.area || !form.branchId) return;
+    let touched = false;
+    form.branchId.addEventListener("change", () => { touched = true; });
+    form.area.addEventListener("change", () => {
+      const b = branchForArea(form.area.value);
+      if (b && !touched && [...form.branchId.options].some((o) => o.value === b)) form.branchId.value = b;
+    });
+  },
+  prepare: async (data) => {
+    if (branchesOn()) {
+      const mine = myBranchIds();
+      if (!data.branchId) throw new UserError("err_branch_required");
+      if (mine && !mine.includes(data.branchId)) throw new UserError("no_permission");
+    }
+    return data;
+  },
+  fields: async (existing) => (await loadBranches(), [
     { name: "name", label: "full_name", required: true },
     { name: "phone", label: "phone", type: "tel", ltr: true, required: true },
     { name: "email", label: "email", type: "email", ltr: true, disabled: !!(existing && existing.uid) },
@@ -29,10 +49,14 @@ export const view = crudView({
     { name: "faculty", label: "faculty" },
     { name: "year", label: "study_year" },
     { name: "address", label: "address" },
+    ...(branchesOn() ? [
+      { name: "area", label: "area", type: "select", empty: true, options: allAreas().map((a) => ({ value: a, label: a })), hint: "area_hint" },
+      { name: "branchId", label: "home_branch", type: "select", empty: true, default: existing ? branchOf(existing) : (myBranchIds() || [branchesFor(null)[0] ? branchesFor(null)[0].id : ""])[0], options: branchesFor(myBranchIds()).map((b) => ({ value: b.id, label: b.name })) }
+    ] : []),
     { name: "status", label: "status", type: "select", default: "active", options: statuses.map((s) => ({ value: s, label: t("st_" + s) })) },
     ...(existing ? [] : [passwordField]),
     { name: "notes", label: "notes", type: "textarea", col: "col-12" }
-  ],
+  ]),,
   beforeCreate: async (data, form, id) => {
     const pass = form.elements.password ? form.elements.password.value : "";
     if (!pass) return {};
@@ -44,6 +68,7 @@ export const view = crudView({
     { key: "name", label: "full_name", render: (x) => `<span class="fw-semibold">${esc(x.name)}</span>` },
     { key: "phone", label: "phone", render: (x) => `<span dir="ltr">${esc(x.phone || "-")}</span>` },
     { key: "faculty", label: "faculty", sm: false },
+    { key: "branchId", label: "home_branch", sm: false, render: (x) => (branchesOn() ? branchBadge(x) : "-") },
     { key: "status", label: "status", render: (x) => statusBadge(x.status) }
   ]
 });
@@ -60,6 +85,8 @@ export async function renderDetail(root, id) {
   const S = session();
   const s = await getOne("students", id);
   if (!s || s.deleted) { root.innerHTML = `<div class="alert alert-warning">${t("not_found")}</div>`; return; }
+  await loadBranches();
+  if (!inScope(s)) { root.innerHTML = `<div class="alert alert-warning">${t("not_in_your_branches")}</div>`; return; }
   const P = { enr: can(S, "enrollments", "view"), pay: can(S, "payments", "view"), ses: can(S, "sessions", "view"), ev: can(S, "evaluations", "view"), disc: can(S, "discipline", "view") };
   const [enrolls, pays, sessions, evals, discs] = await Promise.all([
     P.enr ? loadStudentEnrollments(id) : [], P.pay ? loadStudentPayments(id) : [], P.ses ? studentSessionsList(id) : [],
@@ -95,7 +122,7 @@ export async function renderDetail(root, id) {
     <div class="row g-3">
       <div class="col-12"><div class="card card-soft p-4">
         <div class="row">
-          <div class="col-lg-6">${infoGrid([["phone", phoneLinks(s.phone)], ["email", `<span dir="ltr">${esc(s.email)}</span>`], ["birth_date", s.birthDate ? `<span dir="ltr">${esc(s.birthDate)}</span> (${age(s.birthDate)})` : ""], ["address", esc(s.address)]])}</div>
+          <div class="col-lg-6">${infoGrid([["phone", phoneLinks(s.phone)], ["email", `<span dir="ltr">${esc(s.email)}</span>`], ["birth_date", s.birthDate ? `<span dir="ltr">${esc(s.birthDate)}</span> (${age(s.birthDate)})` : ""], ["address", esc(s.address)], ...(branchesOn() ? [["home_branch", `${esc(branchName(branchOf(s)))}${s.area ? ` <span class="text-muted small">· ${esc(s.area)}</span>` : ""}`]] : [])])}</div>
           <div class="col-lg-6">${infoGrid([["university", esc(s.university)], ["faculty", esc(s.faculty)], ["study_year", esc(s.year)], ["portal_account", accountBox]])}</div>
         </div>
         ${s.notes ? `<hr><h2 class="h6 fw-bold">${t("notes")}</h2><p class="mb-0 pre-line">${esc(s.notes)}</p>` : ""}
@@ -124,7 +151,7 @@ export async function renderDetail(root, id) {
   const reload = () => renderDetail(root, id);
   root.querySelector("#editBtn")?.addEventListener("click", () => view.openForm(s, reload));
   root.querySelector("#qrBtn").addEventListener("click", async () => {
-    const qr = await import("../qr.js?v=20261213172256");
+    const qr = await import("../qr.js?v=20261220081939");
     const svg = await qr.qrSvg(qr.qrPayload(S.tenant.id, s.id), 8);
     const card = `<div class="qr-card print-card"><div class="small text-muted">${esc(S.tenant.name)}</div><div class="qr-img">${svg}</div>
       <div class="fw-bold fs-5 mt-2">${esc(s.name)}</div><bdi class="code-chip">${esc(s.code)}</bdi></div>`;
@@ -136,7 +163,7 @@ export async function renderDetail(root, id) {
     }, { size: "md", submitLabel: t("print"), allowInPreview: true });
   });
   root.querySelector("#resetBtn")?.addEventListener("click", async () => { await sendReset(s.email); await audit("update", "students", s.id, `${s.code} ${s.name} — ${t("send_reset")}`, null, { email: s.email }); toast(t("reset_sent_to") + " " + s.email); });
-  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261213172256").then((m) => m.openCreateLogin("students", "student", s, reload)));
+  root.querySelector("#loginBtn")?.addEventListener("click", () => import("./portal-account.js?v=20261220081939").then((m) => m.openCreateLogin("students", "student", s, reload)));
 
   const draw = () => {
     const cid = courseFilter[id] || "";

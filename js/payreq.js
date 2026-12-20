@@ -1,12 +1,12 @@
 // الدفع أونلاين: طرق الدفع (المدير بيحددها)، طلب دفع من الطالب بصورة التحويل، ومراجعة الأكاديمية
-import { db, fs } from "./firebase.js?v=20261213172256";
-import { t } from "./i18n.js?v=20261213172256";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261213172256";
-import { col, ref, audit, session } from "./data.js?v=20261213172256";
-import { can } from "./perms.js?v=20261213172256";
-import { fmtMoney } from "./crud.js?v=20261213172256";
-import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261213172256";
-import { notifyStudent } from "./notify.js?v=20261213172256";
+import { db, fs } from "./firebase.js?v=20261220081939";
+import { t } from "./i18n.js?v=20261220081939";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261220081939";
+import { col, ref, audit, session } from "./data.js?v=20261220081939";
+import { can } from "./perms.js?v=20261220081939";
+import { fmtMoney } from "./crud.js?v=20261220081939";
+import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261220081939";
+import { notifyStudent } from "./notify.js?v=20261220081939";
 
 export const PAY_TYPES = ["instapay", "transfer", "vodafone", "cash"];
 const TYPE_ICON = { instapay: "bi-lightning-charge", transfer: "bi-bank", vodafone: "bi-phone", cash: "bi-cash-coin" };
@@ -54,7 +54,7 @@ export async function payMethodsSettings(box, treasuries) {
   }));
   box.querySelectorAll("[data-pm-del]").forEach((b) => b.addEventListener("click", async () => {
     const old = list.find((x) => x.id === b.dataset.pmDel);
-    const { confirmBox } = await import("./util.js?v=20261213172256");
+    const { confirmBox } = await import("./util.js?v=20261220081939");
     if (!(await confirmBox(`${t("confirm_delete")} "${old.title}"؟`))) return;
     save((cur) => cur.filter((x) => x.id !== old.id), `${t("delete")} ${old.title}`, old, null);
   }));
@@ -208,7 +208,11 @@ export function studentRequestsHtml(list) {
 let reqFilter = "pending";
 export async function requestsTab(box, reload) {
   const S = session();
-  const all = (await fs.getDocs(col("paymentRequests"))).docs.map((d) => ({ id: d.id, ...d.data() }))
+  const { loadBranches, activeBranchIds, inScope } = await import("./branches.js?v=20261220081939");
+  await loadBranches();
+  let gOk = null;
+  if (activeBranchIds()) gOk = new Set((await fs.getDocs(col("groups"))).docs.filter((d) => inScope(d.data(), { onlineFree: true })).map((d) => d.id));
+  const all = (await fs.getDocs(col("paymentRequests"))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((r) => !gOk || gOk.has(r.groupId))
     .sort((a, b) => ((b.createdAt && b.createdAt.seconds) || 0) - ((a.createdAt && a.createdAt.seconds) || 0));
   const list = reqFilter === "pending" ? all.filter((r) => r.status === "pending") : all;
   const canAct = can(S, "payments", "add");

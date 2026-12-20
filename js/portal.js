@@ -1,23 +1,24 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261213172256";
-import { auth, authMod, fs, DEMO } from "./firebase.js?v=20261213172256";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261213172256";
-import { requireSession, logout } from "./session.js?v=20261213172256";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261213172256";
-import { esc, toast, openModal, UserError, autoTitles } from "./util.js?v=20261213172256";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261213172256";
-import { enrollmentTotals, installmentsTable, today, instNos } from "./enroll.js?v=20261213172256";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange, waGroupBtn } from "./ops.js?v=20261213172256";
-import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261213172256";
-import { loadVisibility } from "./visibility.js?v=20261213172256";
-import { startBell } from "./bell.js?v=20261213172256";
+import "./update-check.js?v=20261220081939";
+import { auth, authMod, fs, DEMO } from "./firebase.js?v=20261220081939";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261220081939";
+import { requireSession, logout } from "./session.js?v=20261220081939";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261220081939";
+import { esc, toast, openModal, UserError, autoTitles } from "./util.js?v=20261220081939";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261220081939";
+import { enrollmentTotals, installmentsTable, today, instNos } from "./enroll.js?v=20261220081939";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange, waGroupBtn } from "./ops.js?v=20261220081939";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261220081939";
+import { loadVisibility } from "./visibility.js?v=20261220081939";
+import { startBell } from "./bell.js?v=20261220081939";
+import { loadBranches, branchesOn, branchName, branchOf, roomName } from "./branches.js?v=20261220081939";
 
 autoTitles();
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
 setSession(S);
-if (DEMO) import("./demo/bar.js?v=20261213172256").then((m) => m.mountDemoBar(S));
+if (DEMO) import("./demo/bar.js?v=20261220081939").then((m) => m.mountDemoBar(S));
 document.getElementById("tenantName").textContent = S.tenant.name;
 document.getElementById("userName").textContent = S.profile.name;
 document.getElementById("logoutBtn").addEventListener("click", logout);
@@ -46,6 +47,7 @@ let V;
 async function start() {
   root.innerHTML = `<div class="text-center text-muted py-5"><div class="spinner-border"></div></div>`;
   try {
+    await loadBranches().catch(() => null);
     V = await loadVisibility();
     if (S.role === "student") await studentPortal();
     else await instructorPortal();
@@ -149,6 +151,9 @@ const showActiveTab = () => {
   if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft += a.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - a.offsetWidth) / 2;
 };
 
+// مكان المحاضرة: الفرع والقاعة (لو الأكاديمية ليها فروع) + العنوان المكتوب
+const placeText = (g) => [branchesOn() ? branchName(branchOf(g)) : "", g.roomId ? roomName(g.roomId) : "", g.location || ""].filter(Boolean).map(esc).join(" — ");
+
 // ===== الرئيسية =====
 function homeView() {
   const { v, stu, enrolls, discs } = SD;
@@ -197,7 +202,7 @@ function homeView() {
 async function showQr(stu) {
   const body = openModal(t("my_qr"), `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "md", submitLabel: t("close") });
   try {
-    const qr = await import("./qr.js?v=20261213172256");
+    const qr = await import("./qr.js?v=20261220081939");
     body.innerHTML = `<div class="qr-card"><div class="qr-img">${await qr.qrSvg(qr.qrPayload(S.tenant.id, stu.id), 8)}</div>
       <div class="fw-bold fs-5 mt-2">${esc(stu.name)}</div><bdi class="code-chip">${esc(stu.code)}</bdi>
       <p class="small text-muted mt-3 mb-0">${t("my_qr_note")}</p></div>`;
@@ -235,7 +240,7 @@ function courseView(eid) {
         ${v.finance && next ? statTile(next.dueDate < todayISO() ? "overdue_installment" : "next_installment", `<bdi>${esc(next.dueDate)}</bdi> <span class="fs-6">${fmtMoney(r2(next.amount - (next.paid || 0)))}</span>`, next.dueDate < todayISO() ? "text-danger" : "") : ""}
       </div>
       ${e.status === "active" && v.schedule ? `${infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`],
-        ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)], ["instructors", esc((g.instructorNames || []).join("، "))]])}${onlineBlock(g)}${waGroupBtn(g)}` : ""}
+        ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", placeText(g)], ["instructors", esc((g.instructorNames || []).join("، "))]])}${onlineBlock(g)}${waGroupBtn(g)}` : ""}
       ${e.status === "cancelled" ? `<p class="text-muted mb-0">${t("portal_cancelled")}</p>` : ""}
       ${payBtn ? `<div class="mt-3">${payBtn}</div>` : ""}`;
   } else if (cur === "attendance") {
@@ -272,7 +277,7 @@ function courseView(eid) {
     </div>
     <div class="card card-soft p-4">${body}</div>`;
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { courseTab[eid] = b.dataset.tab; courseView(eid); }));
-  root.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261213172256").then((m) => m.proofOfPayment(pays.find((p) => p.id === b.dataset.proofp)))));
+  root.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261220081939").then((m) => m.proofOfPayment(pays.find((p) => p.id === b.dataset.proofp)))));
   showActiveTab();
   root.querySelectorAll("[data-pay-online]").forEach((b) => b.addEventListener("click", () => openPayOnline(e, stu, payMethods, () => { courseTab[eid] = "my_finance"; start(); })));
 }
@@ -447,7 +452,7 @@ function groupView(gid) {
         ${v.schedule ? statTile("next_session", next ? `<bdi>${esc(next.date)}</bdi>${next.startTime ? `<span class="d-block fs-6 fw-normal">${esc(timeRange(next))}</span>` : ""}` : "-") : ""}
       </div>
       ${v.schedule ? infoGrid([["schedule", esc(g.schedule)], ["start_date", `<bdi>${esc(g.startDate)}</bdi>`], ["end_date", `<bdi>${esc(g.endDate)}</bdi>`],
-        ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", esc(g.location)]]) + onlineBlock(g) : ""}${waGroupBtn(g)}`;
+        ["mode", t("mode_" + (g.mode || "offline"))], g.mode === "online" ? null : ["location", placeText(g)]]) + onlineBlock(g) : ""}${waGroupBtn(g)}`;
   } else if (cur === "group_students") {
     body = roster.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
       <thead><tr><th>${t("code")}</th><th>${t("full_name")}</th>${v.attendance ? `<th>${t("attendance_rate")}</th><th>${t("absences")}</th>` : ""}</tr></thead>

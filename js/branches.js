@@ -1,0 +1,122 @@
+// الفروع والقاعات: كل فرع ليه قاعاته وخزنته ومجموعاته وطلابه (الفرع الأساسي للطالب)
+// الموظف بيشوف الفروع اللي ليه صلاحية عليها بس، والمدير بيشوف الكل.
+// أي بيانات قديمة من غير branchId بتتحسب على الفرع الرئيسي (أول فرع اتعمل)، فمفيش داعي نعدّل البيانات القديمة.
+import { fs } from "./firebase.js?v=20261220081939";
+import { col, session } from "./data.js?v=20261220081939";
+import { t } from "./i18n.js?v=20261220081939";
+import { esc } from "./util.js?v=20261220081939";
+
+const FILTER_KEY = "akd_branch_filter";
+let cache = null;
+
+const rows = (snap) => snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted);
+const created = (x) => (x.createdAt && x.createdAt.seconds) || 0;
+
+export async function loadBranches(force = false) {
+  if (cache && !force) return cache;
+  const [b, r] = await Promise.all([
+    fs.getDocs(col("branches")).then(rows).catch(() => []),
+    fs.getDocs(col("rooms")).then(rows).catch(() => [])
+  ]);
+  b.sort((x, y) => (y.isMain ? 1 : 0) - (x.isMain ? 1 : 0) || created(x) - created(y));
+  r.sort((x, y) => String(x.name).localeCompare(String(y.name), "ar"));
+  cache = { branches: b, rooms: r, main: b[0] ? b[0].id : "" };
+  return cache;
+}
+export const resetBranches = () => { cache = null; };
+export const branchesOn = () => !!(cache && cache.branches.length);
+
+// الفروع المسموحة للمستخدم الحالي: null = كلها
+export function myBranchIds() {
+  const S = session();
+  if (!branchesOn() || S.role === "admin") return null;
+  const p = S.preview || S.profile || {};
+  if (p.allBranches) return null;
+  return Array.isArray(p.branchIds) ? p.branchIds : [];
+}
+// فلتر الفرع اللي فوق (اختياري): "" = كل فروعي
+export function branchFilter() {
+  let f = "";
+  try { f = sessionStorage.getItem(FILTER_KEY) || ""; } catch (e) { /* ignore */ }
+  const mine = myBranchIds();
+  if (f && cache && !cache.branches.find((b) => b.id === f)) f = "";
+  if (f && mine && !mine.includes(f)) f = "";
+  return f;
+}
+export function setBranchFilter(id) { try { if (id) sessionStorage.setItem(FILTER_KEY, id); else sessionStorage.removeItem(FILTER_KEY); } catch (e) { /* ignore */ } }
+
+// الفروع الشغالة دلوقتي (حسب الصلاحية والفلتر): null = مفيش قيود
+export function activeBranchIds() {
+  const f = branchFilter();
+  if (f) return [f];
+  return myBranchIds();
+}
+export const branchOf = (doc) => (doc && doc.branchId) || (cache ? cache.main : "");
+// المستند في نطاق المستخدم؟ (المجموعة الأونلاين من غير فرع بتظهر للكل)
+export function inScope(doc, { onlineFree = false } = {}) {
+  const ids = activeBranchIds();
+  if (!ids) return true;
+  if (onlineFree && doc && doc.mode === "online" && !doc.branchId) return true;
+  return ids.includes(branchOf(doc));
+}
+export const branchName = (id) => { const b = cache && cache.branches.find((x) => x.id === (id || cache.main)); return b ? b.name : ""; };
+export const roomName = (id) => { const r = cache && cache.rooms.find((x) => x.id === id); return r ? r.name : ""; };
+export const branchesFor = (ids) => (cache ? cache.branches.filter((b) => !ids || ids.includes(b.id)) : []);
+export const allAreas = () => [...new Set((cache ? cache.branches : []).flatMap((b) => b.areas || []))].sort((a, b) => a.localeCompare(b, "ar"));
+// الفرع اللي بيغطي المنطقة
+export const branchForArea = (area) => (area && cache ? (cache.branches.find((b) => (b.areas || []).includes(area)) || {}).id || "" : "");
+
+export const branchBadge = (doc) => (branchesOn() ? (doc && doc.mode === "online" && !doc.branchId ? `<span class="badge branch-badge is-online"><i class="bi bi-camera-video"></i> ${t("online")}</span>` : `<span class="badge branch-badge"><i class="bi bi-geo-alt"></i> ${esc(branchName(branchOf(doc)))}</span>`) : "");
+
+// شريط اختيار الفرع فوق (لو فيه أكتر من فرع متاح للمستخدم)
+export function mountBranchSwitcher(slot, onChange) {
+  if (!branchesOn() || !slot) return;
+  const list = branchesFor(myBranchIds());
+  if (list.length < 2) return;
+  const cur = branchFilter();
+  slot.innerHTML = `<label class="visually-hidden" for="branchPick">${t("branch")}</label>
+    <select id="branchPick" class="form-select form-select-sm branch-pick"><option value="">${t(myBranchIds() ? "my_branches" : "all_branches")}</option>${list.map((b) => `<option value="${b.id}" ${b.id === cur ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select>`;
+  slot.querySelector("select").addEventListener("change", (e) => { setBranchFilter(e.target.value); onChange(); });
+}
+
+// اختيار فرع في الفورمات (الفروع المسموحة بس)
+export function branchOptions(sel, { allowNone = false, noneLabel = "" } = {}) {
+  const list = branchesFor(myBranchIds());
+  return `${allowNone ? `<option value="">${esc(noneLabel || "—")}</option>` : ""}${list.map((b) => `<option value="${b.id}" ${b.id === sel ? "selected" : ""}>${esc(b.name)}</option>`).join("")}`;
+}
+
+// ===== مواعيد القاعات =====
+export const toMin = (hm) => { if (!hm) return null; const [h, m] = String(hm).split(":").map(Number); return h * 60 + (m || 0); };
+export const fromMin = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
+// محاضرات في نفس القاعة ونفس اليوم والوقت متداخل (بيرجع أول تعارض أو null)
+export async function roomConflicts(roomId, date, start, end, { exceptSessionIds = [], exceptGroupId = "" } = {}) {
+  if (!roomId || !date || !start || !end) return [];
+  const groups = (await fs.getDocs(fs.query(col("groups"), fs.where("roomId", "==", roomId)))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((g) => !g.deleted && g.id !== exceptGroupId);
+  if (!groups.length) return [];
+  const s = toMin(start), e = toMin(end), out = [];
+  const ses = await fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", date)));
+  ses.docs.forEach((d) => {
+    const x = d.data();
+    if (x.deleted || exceptSessionIds.includes(d.id)) return;
+    const g = groups.find((y) => y.id === x.groupId);
+    if (!g) return;
+    const a = toMin(x.startTime || g.startTime), b = toMin(x.endTime || g.endTime);
+    if (a != null && b != null && a < e && s < b) out.push({ group: g.code, start: fromMin(a), end: fromMin(b) });
+  });
+  return out;
+}
+
+// قبل حفظ محاضرات في قاعة: لو فيه تعارض، أول ضغطة بتعرض التعارضات، والضغطة التانية بتحفظ برضه
+// rows: [{date, startTime, endTime}]
+export async function guardRoom(form, roomId, rowsToCheck, opts = {}) {
+  if (!roomId || form.dataset.roomOk === "1") return;
+  const found = [];
+  for (const r of rowsToCheck) {
+    const c = await roomConflicts(roomId, r.date, r.startTime, r.endTime, opts);
+    c.forEach((x) => found.push(`${r.date}: ${x.group} (${x.start}–${x.end})`));
+  }
+  if (!found.length) return;
+  form.dataset.roomOk = "1";
+  const { UserError } = await import("./util.js?v=20261220081939");
+  throw new UserError(`${t("room_busy")} ${roomName(roomId)}: ${found.slice(0, 6).join("، ")}${found.length > 6 ? "…" : ""}. ${t("room_busy_again")}`);
+}

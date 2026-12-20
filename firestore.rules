@@ -248,6 +248,18 @@ service cloud.firestore {
         allow update: if isOwner() && ownerColl == 'treasuryBalances' && request.resource.data.balance == 0;
       }
 
+      // الفروع والقاعات: كل اللي في الأكاديمية يقراها (للأسماء والمواعيد)، والمدير بس اللي يعدّل
+      match /branches/{id} {
+        allow read: if inTenant(t);
+        allow create, update: if isTenantAdmin(t);
+        allow delete: if false;
+      }
+      match /rooms/{id} {
+        allow read: if inTenant(t);
+        allow create, update: if isTenantAdmin(t);
+        allow delete: if false;
+      }
+
       // الإشعارات: الموظفين بيبعتوها، وكل طالب/محاضر بيقرا بتاعته ويعلّمها مقروءة بس
       match /notifications/{id} {
         function mine() { return (isStudent() || isInstructor()) && resource.data.to == me().type + ':' + myRef(); }
@@ -282,7 +294,7 @@ service cloud.firestore {
 
       // باقي الأجزاء حسب الصلاحيات. المسح = سلة ومحتاج "يمسح"، والمسح النهائي للمدير بس
       match /{coll}/{id} {
-        function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs', 'notifications']); }
+        function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs', 'notifications', 'branches', 'rooms']); }
         // الطالب والمحاضر: بياناتهم بس، وفي حدود إعدادات الظهور
         function portalRead() {
           return (coll == 'students' && isStudent() && id == myRef())

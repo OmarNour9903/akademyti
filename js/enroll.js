@@ -1,12 +1,13 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261213172256";
-import { t, currentLang } from "./i18n.js?v=20261213172256";
-import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261213172256";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261213172256";
-import { can, hasSpecial } from "./perms.js?v=20261213172256";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261213172256";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261213172256";
-import { notifyStudent, notifyInstructors } from "./notify.js?v=20261213172256";
+import { db, fs } from "./firebase.js?v=20261220081939";
+import { t, currentLang } from "./i18n.js?v=20261220081939";
+import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261220081939";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261220081939";
+import { can, hasSpecial } from "./perms.js?v=20261220081939";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261220081939";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261220081939";
+import { notifyStudent, notifyInstructors } from "./notify.js?v=20261220081939";
+import { loadBranches, branchesOn, branchName, branchOf } from "./branches.js?v=20261220081939";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -78,7 +79,9 @@ export async function openEnroll(student, done) {
   const canDiscount = hasSpecial(S, "discount");
   const canOver = hasSpecial(S, "overrideCapacity");
   const seats = (g) => (Number(g.capacity) || 0) - (Number(g.enrolledCount) || 0);
-  const opts = groups.map((g) => `<option value="${g.id}" ${seats(g) <= 0 && !canOver ? "disabled" : ""}>${esc(g.code)} — ${esc(g.courseName)} (${t("seats")}: ${Math.max(0, seats(g))}) — ${fmtMoney(g.price)}</option>`).join("");
+  await loadBranches();
+  const where = (g) => (branchesOn() ? ` · ${g.mode === "online" && !g.branchId ? t("online") : branchName(branchOf(g))}` : "");
+  const opts = groups.map((g) => `<option value="${g.id}" ${seats(g) <= 0 && !canOver ? "disabled" : ""}>${esc(g.code)} — ${esc(g.courseName)}${esc(where(g))} (${t("seats")}: ${Math.max(0, seats(g))}) — ${fmtMoney(g.price)}</option>`).join("");
   const html = `
     <div class="row g-3">
       <div class="col-12"><label class="form-label">${t("group")} <span class="text-danger">*</span></label><select name="groupId" class="form-select" required><option value="">—</option>${opts}</select></div>
@@ -378,7 +381,7 @@ export function paymentsTable(list, withStudent = true) {
 
 export function bindReprint(box, list, reload) {
   box.querySelectorAll("[data-print]").forEach((b) => b.addEventListener("click", () => printReceipt(list.find((p) => p.id === b.dataset.print))));
-  box.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261213172256").then((m) => m.proofOfPayment(list.find((p) => p.id === b.dataset.proofp)))));
+  box.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261220081939").then((m) => m.proofOfPayment(list.find((p) => p.id === b.dataset.proofp)))));
   box.querySelectorAll("[data-reverse]").forEach((b) => b.addEventListener("click", () => reversePayment(list.find((p) => p.id === b.dataset.reverse), reload || (() => location.reload()))));
 }
 
@@ -456,6 +459,7 @@ export async function openCancel(e, done) {
 // ===== نقل طالب لمجموعة تانية =====
 export async function openTransfer(e, done) {
   const S = session();
+  await loadBranches();
   const snap = await fs.getDocs(fs.query(col("groups"), fs.where("status", "in", ["open", "running"])));
   const canOver = hasSpecial(S, "overrideCapacity");
   const seats = (g) => (Number(g.capacity) || 0) - (Number(g.enrolledCount) || 0);
@@ -464,7 +468,7 @@ export async function openTransfer(e, done) {
   const html = `<p class="mb-2"><b>${esc(e.studentCode)} ${esc(e.studentName)}</b> — ${t("from")}: ${esc(e.groupCode)} (${fmtMoney(e.originalPrice)})</p>
     <div class="row g-3">
       <div class="col-12"><label class="form-label">${t("to_group")} <span class="text-danger">*</span></label><select name="groupId" class="form-select" required><option value="">—</option>${
-        groups.map((g) => `<option value="${g.id}" ${seats(g) <= 0 && !canOver ? "disabled" : ""}>${esc(g.code)} — ${esc(g.courseName)} — ${fmtMoney(g.price)} (${t("seats")}: ${Math.max(0, seats(g))})</option>`).join("")}</select></div>
+        groups.map((g) => `<option value="${g.id}" ${seats(g) <= 0 && !canOver ? "disabled" : ""}>${esc(g.code)} — ${esc(g.courseName)}${branchesOn() ? ` · ${esc(g.mode === "online" && !g.branchId ? t("online") : branchName(branchOf(g)))}` : ""} — ${fmtMoney(g.price)} (${t("seats")}: ${Math.max(0, seats(g))})</option>`).join("")}</select></div>
       <div class="col-12"><label class="form-label">${t("transfer_reason")} <span class="text-danger">*</span></label><input name="reason" class="form-control" required></div>
       <div class="col-12"><p class="form-text" id="diffNote">${t("transfer_price_note")}</p></div>
     </div>`;

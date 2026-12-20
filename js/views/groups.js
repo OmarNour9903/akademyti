@@ -1,20 +1,30 @@
-import { fs } from "../firebase.js?v=20261213172256";
-import { t } from "../i18n.js?v=20261213172256";
-import { esc, UserError } from "../util.js?v=20261213172256";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261213172256";
-import { can, hasSpecial } from "../perms.js?v=20261213172256";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261213172256";
-import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261213172256";
-import { notifyInstructors } from "../notify.js?v=20261213172256";
+import { fs } from "../firebase.js?v=20261220081939";
+import { t } from "../i18n.js?v=20261220081939";
+import { esc, UserError } from "../util.js?v=20261220081939";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261220081939";
+import { can, hasSpecial } from "../perms.js?v=20261220081939";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261220081939";
+import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261220081939";
+import { loadBranches, branchesOn, branchesFor, inScope, branchBadge, branchName, roomName, branchOf, myBranchIds } from "../branches.js?v=20261220081939";
+import { notifyInstructors } from "../notify.js?v=20261220081939";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
 
 async function loadRefs() {
+  roomRefs = (await loadBranches()).rooms;
   const [c, i] = await Promise.all([fs.getDocs(col("courses")), can(session(), "instructors", "view") ? fs.getDocs(col("instructors")) : Promise.resolve({ docs: [] })]);
   cache.courses = c.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted && x.status !== "archived");
   cache.instructors = i.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted && x.status !== "archived");
 }
+
+// اختيارات الفروع والقاعات في فورم المجموعة
+let roomRefs = [];
+const branchOptionsList = () => {
+  const ids = myBranchIds();
+  return branchesFor(ids).map((b) => ({ value: b.id, label: b.name }));
+};
+const roomOptionsList = () => roomRefs.map((r) => ({ value: r.id, label: `${branchName(r.branchId)} — ${r.name}${r.capacity ? ` (${r.capacity})` : ""}` }));
 
 const seats = (g) => Math.max(0, (Number(g.capacity) || 0) - (Number(g.enrolledCount) || 0));
 
@@ -34,6 +44,20 @@ export function groupsTable(groups, withCourse = true) {
 
 export const view = crudView({
   coll: "groups", title: "groups", addLabel: "add_group", detail: "group",
+  scope: (x) => inScope(x, { onlineFree: true }),
+  // القاعات بتتفلتر حسب الفرع المختار
+  formReady: (form) => {
+    if (!form || !form.branchId) return;
+    // بنبني اختيارات القاعة من جديد (Safari على الآيفون ما بيخبّيش الاختيارات بـ hidden)
+    const keep = form.roomId.value;
+    const sync = () => {
+      const b = form.branchId.value, online = form.mode.value === "online", cur = form.roomId.value || keep;
+      form.roomId.innerHTML = `<option value="">—</option>${roomRefs.filter((r) => r.branchId === b).map((r) => `<option value="${esc(r.id)}" ${r.id === cur ? "selected" : ""}>${esc(r.name)}${r.capacity ? ` (${r.capacity})` : ""}</option>`).join("")}`;
+      form.roomId.disabled = online;
+    };
+    form.branchId.addEventListener("change", sync); form.mode.addEventListener("change", sync); sync();
+  },
+
   makeCode: async (data) => {
     const course = cache.courses.find((c) => c.id === data.courseId);
     const n = await nextNumber(`groups_${data.courseId}`);
@@ -50,6 +74,10 @@ export const view = crudView({
       { name: "endDate", label: "end_date", type: "date" },
       { name: "schedule", label: "schedule", col: "col-12", hint: "schedule_hint" },
       { name: "mode", label: "mode", type: "select", default: "offline", options: ["offline", "online"].map((m) => ({ value: m, label: t("mode_" + m) })) },
+      ...(branchesOn() ? [
+        { name: "branchId", label: "branch", type: "select", empty: true, default: existing ? (existing.mode === "online" ? "" : branchOf(existing)) : (myBranchIds() || [branchesFor(null)[0] ? branchesFor(null)[0].id : ""])[0], options: branchOptionsList(), hint: "branch_online_hint" },
+        { name: "roomId", label: "room", type: "select", empty: true, options: roomOptionsList() }
+      ] : []),
       { name: "capacity", label: "capacity", type: "number", min: 1, required: true },
       { name: "location", label: "location" },
       { name: "price", label: "group_price", type: "number", min: 0, disabled: lockPrice, hint: lockPrice ? "price_from_course" : "price_default_hint" },
@@ -66,6 +94,14 @@ export const view = crudView({
       if (data.price == null) data.price = Number(course.price) || 0;
     } else if (data.price == null && !("price" in data)) { /* السعر مقفول */ }
     if (data.capacity < 1) throw new UserError("err_capacity");
+    if (branchesOn()) {
+      if (data.mode !== "online" && !data.branchId) throw new UserError("err_branch_required");
+      const mine = myBranchIds();
+      if (data.branchId && mine && !mine.includes(data.branchId)) throw new UserError("no_permission");
+      const room = (await loadBranches()).rooms.find((r) => r.id === data.roomId);
+      if (data.roomId && (!room || room.branchId !== data.branchId)) throw new UserError("err_room_branch");
+      if (data.mode === "online") data.roomId = "";
+    }
     if (data.waGroup && !/^https:\/\/chat\.whatsapp\.com\//i.test(data.waGroup)) throw new UserError("err_wa_group");
     if (data.instructorIds) data.instructorNames = data.instructorIds.map((iid) => (cache.instructors.find((i) => i.id === iid) || {}).name || "");
     data.name = data.courseName || existing?.courseName || "";
@@ -80,6 +116,7 @@ export const view = crudView({
     { key: "code", label: "code", render: (x) => `<span class="badge text-bg-light font-monospace">${esc(x.code)}</span>` },
     { key: "courseName", label: "course" },
     { key: "startDate", label: "start_date", sm: false, render: (x) => `<span dir="ltr">${esc(x.startDate || "-")}</span>` },
+    { key: "branchId", label: "branch", sm: false, render: (x) => (branchesOn() ? branchBadge(x) : "-") },
     { key: "mode", label: "mode", sm: false, render: (x) => t("mode_" + (x.mode || "offline")) },
     { key: "instructorNames", label: "instructors", render: (x) => `<span class="small">${esc((x.instructorNames || []).join("، ") || "-")}</span>` },
     { key: "capacity", label: "seats", render: (x) => `<span class="${seats(x) ? "text-success" : "text-danger"} fw-semibold">${seats(x)}</span> / ${esc(x.capacity)}` },
@@ -96,6 +133,8 @@ export async function renderDetail(root, id) {
   const S = session();
   const g = await getOne("groups", id);
   if (!g || g.deleted) { root.innerHTML = `<div class="alert alert-warning">${t("not_found")}</div>`; return; }
+  await loadBranches();
+  if (!inScope(g, { onlineFree: true })) { root.innerHTML = `<div class="alert alert-warning">${t("not_in_your_branches")}</div>`; return; }
   root.innerHTML = `
     <a href="#course/${g.courseId}" class="small text-decoration-none"><i class="bi bi-arrow-right"></i> ${esc(g.courseName)}</a>
     <div class="d-flex flex-wrap align-items-center gap-2 my-3">
@@ -110,7 +149,7 @@ export async function renderDetail(root, id) {
       ${g.schedule ? `<span><i class="bi bi-calendar-week"></i> ${esc(g.schedule)}</span>` : ""}
       <span><i class="bi bi-people"></i> ${t("seats")}: <b>${seats(g)} / ${esc(g.capacity)}</b></span>
       <span><i class="bi bi-person-video3"></i> ${esc((g.instructorNames || []).join("، ") || "-")}</span>
-      <span><i class="bi bi-${g.mode === "online" ? "camera-video" : "geo-alt"}"></i> ${t("mode_" + (g.mode || "offline"))}${g.location && g.mode !== "online" ? ` · ${esc(g.location)}` : ""}</span>
+      <span><i class="bi bi-${g.mode === "online" ? "camera-video" : "geo-alt"}"></i> ${t("mode_" + (g.mode || "offline"))}${branchesOn() && g.mode !== "online" ? ` · ${esc(branchName(branchOf(g)))}${g.roomId ? ` — ${esc(roomName(g.roomId))}` : ""}` : ""}${g.location && g.mode !== "online" ? ` · ${esc(g.location)}` : ""}</span>
     </div>
     <ul class="nav nav-pills report-tabs stu-tabs mb-3" role="tablist">${GROUP_TABS.map(([k, i, l]) => `<li class="nav-item" role="presentation">
       <button type="button" class="nav-link" role="tab" data-gtab="${k}" aria-controls="gpane_${k}"><i class="bi ${i}"></i> ${t(l)}</button></li>`).join("")}</ul>
@@ -138,8 +177,8 @@ export async function renderDetail(root, id) {
   };
   root.querySelectorAll("[data-gtab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.gtab)));
   showTab(groupTab);
-  import("../enroll.js?v=20261213172256").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261213172256").then((m) => {
+  import("../enroll.js?v=20261220081939").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261220081939").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه
@@ -150,7 +189,7 @@ export async function renderDetail(root, id) {
   });
   // Excel المجموعة: كشف الحضور (طالب × محاضرة) + جداول الصفحة
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
-    const [xl, ops] = await Promise.all([import("../excel.js?v=20261213172256"), import("../ops.js?v=20261213172256")]);
+    const [xl, ops] = await Promise.all([import("../excel.js?v=20261220081939"), import("../ops.js?v=20261220081939")]);
     const sheets = [];
     if (can(S, "sessions", "view") && can(S, "enrollments", "view")) {
       const [sessions, enr, policy] = await Promise.all([ops.groupSessionsList(g.id),

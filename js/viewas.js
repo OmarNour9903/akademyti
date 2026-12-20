@@ -1,8 +1,8 @@
 // "عين" المدير: يشوف السيستم بصلاحيات قسم أو موظف معيّن (معاينة للقراءة بس)
-import { t } from "./i18n.js?v=20261213172256";
-import { esc, openModal } from "./util.js?v=20261213172256";
-import { listActive } from "./data.js?v=20261213172256";
-import { effective } from "./perms.js?v=20261213172256";
+import { t } from "./i18n.js?v=20261220081939";
+import { esc, openModal } from "./util.js?v=20261220081939";
+import { listActive } from "./data.js?v=20261220081939";
+import { effective } from "./perms.js?v=20261220081939";
 
 const KEY = "viewAs";
 
@@ -40,11 +40,11 @@ export async function openPicker(session) {
     let p;
     if (kind === "d") {
       const d = depts.find((x) => x.id === id);
-      p = { kind, id, name: d.name, ...effective(d) };
+      p = { kind, id, name: d.name, ...effective(d), allBranches: true };
     } else {
       const e = emps.find((x) => x.id === id);
       const d = depts.find((x) => x.id === e.departmentId);
-      p = { kind, id, uid: e.uid || "", name: `${e.code} ${e.name}`, ...effective(d, e.overrides || {}, e.specialOverrides || {}) };
+      p = { kind, id, uid: e.uid || "", name: `${e.code} ${e.name}`, ...effective(d, e.overrides || {}, e.specialOverrides || {}), allBranches: e.allBranches !== false && !e.branchIds, branchIds: e.branchIds || [] };
     }
     p.tenantId = session.tenant.id;
     try { sessionStorage.setItem(KEY, JSON.stringify(p)); } catch (e) { /* ignore */ }

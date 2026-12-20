@@ -1,11 +1,12 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs } from "../firebase.js?v=20261213172256";
-import { t } from "../i18n.js?v=20261213172256";
-import { esc } from "../util.js?v=20261213172256";
-import { col, session } from "../data.js?v=20261213172256";
-import { can, MODULES, label } from "../perms.js?v=20261213172256";
-import { fmtMoney } from "../crud.js?v=20261213172256";
-import { today, enrollmentTotals } from "../enroll.js?v=20261213172256";
+import { fs } from "../firebase.js?v=20261220081939";
+import { t } from "../i18n.js?v=20261220081939";
+import { esc } from "../util.js?v=20261220081939";
+import { col, session } from "../data.js?v=20261220081939";
+import { can, MODULES, label } from "../perms.js?v=20261220081939";
+import { fmtMoney } from "../crud.js?v=20261220081939";
+import { today, enrollmentTotals } from "../enroll.js?v=20261220081939";
+import { loadBranches, branchesOn, inScope, activeBranchIds } from "../branches.js?v=20261220081939";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -45,11 +46,27 @@ export async function render(root) {
   const set = (id, v) => { const el = root.querySelector("#" + id); if (el) el.innerHTML = v; };
   if (S.role === "admin") startHere(root.querySelector("#startBox"));
 
-  if (can(S, "payments", "view")) count(fs.query(col("paymentRequests"), fs.where("status", "==", "pending"))).then((n) => set("sReq", n ? `<span class="text-danger">${n}</span>` : n));
-  if (P.students) count(fs.query(col("students"), fs.where("deleted", "==", false))).then((n) => set("sTotal", n));
+  // الفروع: لو الموظف (أو الفلتر) على فروع معيّنة، الأرقام بتتحسب عليها بس
+  await loadBranches();
+  const scoped = !!activeBranchIds();
+  let gOk = null, tOk = null;
+  if (scoped) {
+    const [gs, tn] = await Promise.all([fs.getDocs(col("groups")).catch(() => ({ docs: [] })), fs.getDocs(col("treasuryNames")).catch(() => ({ docs: [] }))]);
+    gOk = new Set(gs.docs.filter((d) => inScope(d.data(), { onlineFree: true })).map((d) => d.id));
+    tOk = new Set(tn.docs.filter((d) => inScope(d.data())).map((d) => d.id));
+  }
+  const gIn = (gid) => !gOk || gOk.has(gid);
+  if (S.role === "admin" && branchesOn()) cards.length && root.querySelector(".row.g-3")?.insertAdjacentHTML("beforeend", stat("bi-diagram-2", "c1", "branches", "sBranches", "#branches"));
+  set("sBranches", (await loadBranches()).branches.length);
+  if (can(S, "payments", "view")) (scoped
+    ? fs.getDocs(fs.query(col("paymentRequests"), fs.where("status", "==", "pending"))).then((s) => s.docs.filter((d) => gIn(d.data().groupId)).length)
+    : count(fs.query(col("paymentRequests"), fs.where("status", "==", "pending")))).then((n) => set("sReq", n ? `<span class="text-danger">${n}</span>` : n));
+  if (P.students) (scoped
+    ? fs.getDocs(fs.query(col("students"), fs.where("deleted", "==", false))).then((s) => s.docs.filter((d) => inScope(d.data())).length)
+    : count(fs.query(col("students"), fs.where("deleted", "==", false)))).then((n) => set("sTotal", n));
   if (P.courses) count(fs.query(col("courses"), fs.where("status", "==", "available"), fs.where("deleted", "==", false))).then((n) => set("sCourses", n));
   if (P.enr) fs.getDocs(fs.query(col("enrollments"), fs.where("status", "==", "active"))).then((snap) => {
-    const list = rows(snap);
+    const list = rows(snap).filter((e) => gIn(e.groupId));
     set("sCurrent", new Set(list.map((e) => e.studentId)).size);
     let n = 0, amt = 0;
     list.forEach((e) => { const x = enrollmentTotals(e); n += x.overdueCount; amt += x.overdueAmount; });
@@ -63,8 +80,8 @@ export async function render(root) {
       fs.getDocs(fs.query(col("payments"), fs.where("date", ">=", from), fs.where("date", "<=", to))),
       fs.getDocs(fs.query(col("transactions"), fs.where("date", ">=", from), fs.where("date", "<=", to)))
     ]).then(([ps, ts]) => {
-      const income = ps.docs.map((d) => d.data()).filter((p) => !p.reversedBy && inRange(p)).reduce((a, p) => a + p.amount, 0);
-      const tx = ts.docs.map((d) => d.data()).filter((x) => !x.reversedBy && inRange(x));
+      const income = ps.docs.map((d) => d.data()).filter((p) => !p.reversedBy && inRange(p) && gIn(p.groupId)).reduce((a, p) => a + p.amount, 0);
+      const tx = ts.docs.map((d) => d.data()).filter((x) => !x.reversedBy && inRange(x) && (!tOk || tOk.has(x.treasuryId)));
       const refunds = tx.filter((x) => x.type === "refund").reduce((a, x) => a + x.amount, 0);
       const expenses = tx.filter((x) => x.type === "expense").reduce((a, x) => a + x.amount, 0);
       set("mIn", fmtMoney(income - refunds));
@@ -75,8 +92,8 @@ export async function render(root) {
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261213172256");
-    const list = rows(snap).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
+    const ops = await import("../ops.js?v=20261220081939");
+    const list = rows(snap).filter((x) => gIn(x.groupId)).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
       const n = Object.keys(x.attendance || {}).length;
@@ -93,7 +110,7 @@ export async function render(root) {
   if (P.sessions) loadToday();
 
   if (P.groups) fs.getDocs(fs.query(col("groups"), fs.where("status", "==", "open"))).then((snap) => {
-    const list = rows(snap).sort((a, b) => (a.startDate || "").localeCompare(b.startDate || ""));
+    const list = rows(snap).filter((g) => inScope(g, { onlineFree: true })).sort((a, b) => (a.startDate || "").localeCompare(b.startDate || ""));
     const seats = (g) => Math.max(0, (Number(g.capacity) || 0) - (Number(g.enrolledCount) || 0));
     set("pOpen", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((g) => `<li class="row-link" data-go="#group/${g.id}"><bdi class="code-chip">${esc(g.code)}</bdi>
       <span class="flex-grow-1 min-w-0 text-truncate">${esc(g.courseName)} <span class="text-muted small">· <bdi>${esc(g.startDate || "-")}</bdi> · ${t("mode_" + (g.mode || "offline"))}</span></span>
@@ -117,7 +134,7 @@ function bindGo(box) {
 
 // ===== ابدأ من هنا: خطوات تجهيز الأكاديمية (للمدير بس، وبتختفي لما تخلص أو لما يقفلها) =====
 async function startHere(box) {
-  const { ref } = await import("../data.js?v=20261213172256");
+  const { ref } = await import("../data.js?v=20261220081939");
   const ob = await fs.getDoc(ref("settings", "onboarding")).catch(() => null);
   if (ob && ob.exists() && ob.data().hidden) return;
   const has = (q) => fs.getCountFromServer(fs.query(q, fs.limit(1))).then((s) => s.data().count > 0).catch(() => false);

@@ -1,10 +1,10 @@
 // الفروع والقاعات: كل فرع ليه قاعاته وخزنته ومجموعاته وطلابه (الفرع الأساسي للطالب)
 // الموظف بيشوف الفروع اللي ليه صلاحية عليها بس، والمدير بيشوف الكل.
 // أي بيانات قديمة من غير branchId بتتحسب على الفرع الرئيسي (أول فرع اتعمل)، فمفيش داعي نعدّل البيانات القديمة.
-import { fs } from "./firebase.js?v=20261220081939";
-import { col, session } from "./data.js?v=20261220081939";
-import { t } from "./i18n.js?v=20261220081939";
-import { esc } from "./util.js?v=20261220081939";
+import { fs } from "./firebase.js?v=20261220082402";
+import { col, session } from "./data.js?v=20261220082402";
+import { t } from "./i18n.js?v=20261220082402";
+import { esc } from "./util.js?v=20261220082402";
 
 const FILTER_KEY = "akd_branch_filter";
 let cache = null;
@@ -117,6 +117,6 @@ export async function guardRoom(form, roomId, rowsToCheck, opts = {}) {
   }
   if (!found.length) return;
   form.dataset.roomOk = "1";
-  const { UserError } = await import("./util.js?v=20261220081939");
+  const { UserError } = await import("./util.js?v=20261220082402");
   throw new UserError(`${t("room_busy")} ${roomName(roomId)}: ${found.slice(0, 6).join("، ")}${found.length > 6 ? "…" : ""}. ${t("room_busy_again")}`);
 }

@@ -1,7 +1,7 @@
 // لوحة المالك: الباقات وفوترة كل أكاديمية والفواتير
-import { db, fs } from "./firebase.js?v=20261220095716";
-import { t } from "./i18n.js?v=20261220095716";
-import * as BL from "./billing.js?v=20261220095716";
+import { db, fs } from "./firebase.js?v=20261220100009";
+import { t } from "./i18n.js?v=20261220100009";
+import * as BL from "./billing.js?v=20261220100009";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-US")} ${t("currency")}`;
@@ -169,6 +169,8 @@ export async function openBilling(x, panel, onChange) {
     try {
       await fs.setDoc(BL.billingRef(x.id), { planId: p ? p.id : "", planName: p ? p.name : t("custom_pricing"), snapshot: snapNew, isCustom,
         activatedAt: b.activatedAt && s.invoices.length ? b.activatedAt : f.blAct.value || BL.todayIso(), overrides: b.overrides || {}, updatedAt: fs.serverTimestamp() });
+      // الدورة ممكن تتغير مع تاريخ البداية: نعد دلوقتي عشان القمة متبانش صفر
+      await BL.recordUsage(x.id, { by: "owner" }).catch((e) => console.error(e));
       refresh();
     } catch (e) { console.error(e); say(`${t("err_generic")} (${e.code || e.message})`, "text-danger"); }
   });

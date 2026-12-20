@@ -1,9 +1,9 @@
-import "./update-check.js?v=20261220095716";
-import { db, fs, createAccount } from "./firebase.js?v=20261220095716";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261220095716";
-import { requireSession, logout } from "./session.js?v=20261220095716";
-import * as B from "./backup.js?v=20261220095716";
-import * as OB from "./owner-billing.js?v=20261220095716";
+import "./update-check.js?v=20261220100009";
+import { db, fs, createAccount } from "./firebase.js?v=20261220100009";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261220100009";
+import { requireSession, logout } from "./session.js?v=20261220100009";
+import * as B from "./backup.js?v=20261220100009";
+import * as OB from "./owner-billing.js?v=20261220100009";
 
 applyI18n();
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); loadTenants(); });

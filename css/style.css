@@ -696,3 +696,10 @@ body.lp { background: var(--paper); }
 .area-bars > div { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem .7rem; background: var(--paper); border-radius: var(--radius-sm); }
 @media (max-width: 767.98px) { .branch-slot .branch-pick { min-width: 0; max-width: 34vw; } }
 .slot-busy.is-clash { background: #FCE8E6; border-inline-start-color: var(--danger); }
+
+/* ===== الاشتراك والنسخ الاحتياطية والتراجع ===== */
+.sub-warn { border-radius: 0; border-inline: 0; border-top: 0; padding-block: .6rem; }
+.badge.audit-undo { background: #FFF3CD; color: #7A5A00; }
+#appModal .modal-body > p.mb-0:only-child { white-space: pre-line; }
+.pick-list { max-height: 320px; overflow-y: auto; border-top: 1px solid var(--line-2); border-bottom: 1px solid var(--line-2); }
+.owner-table td { vertical-align: middle; }

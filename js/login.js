@@ -1,7 +1,7 @@
-import "./update-check.js?v=20261220084405";
-import { auth, authMod, DEMO } from "./firebase.js?v=20261220084405";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261220084405";
-import { loadSession, homeFor } from "./session.js?v=20261220084405";
+import "./update-check.js?v=20261220091444";
+import { auth, authMod, DEMO } from "./firebase.js?v=20261220091444";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261220091444";
+import { loadSession, homeFor } from "./session.js?v=20261220091444";
 
 applyI18n();
 let lastAlert = null;
@@ -35,7 +35,7 @@ document.getElementById("loginForm").addEventListener("submit", async (ev) => {
     location.replace(homeFor(s.role));
   } catch (e) {
     await authMod.signOut(auth).catch(() => {});
-    const code = e.message === "no_account" || e.message === "inactive" ? "err_" + e.message
+    const code = ["no_account", "inactive", "expired"].includes(e.message) ? "err_" + e.message
       : (e.code && e.code.startsWith("auth/")) ? "err_login" : "err_generic";
     showAlert(code);
   } finally {
@@ -62,7 +62,7 @@ document.getElementById("googleBtn").addEventListener("click", async () => {
   } catch (e) {
     await authMod.signOut(auth).catch(() => {});
     if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") { /* قفل النافذة */ }
-    else showAlert(e.message === "no_account" ? "err_google_no_account" : e.message === "inactive" ? "err_inactive"
+    else showAlert(e.message === "no_account" ? "err_google_no_account" : e.message === "inactive" ? "err_inactive" : e.message === "expired" ? "err_expired"
       : e.code === "auth/account-exists-with-different-credential" ? "err_google_use_password"
       : e.code === "auth/operation-not-allowed" || e.code === "auth/unauthorized-domain" ? "err_google_off" : "err_generic");
   } finally {

@@ -1,10 +1,10 @@
 // الفروع: إدارة الفروع والقاعات (المدير)، جدول القاعات (المشغول والفاضي)، وداشبورد الفروع واقتراحات توزيع الطلاب
-import { fs, db } from "../firebase.js?v=20261220084405";
-import { t } from "../i18n.js?v=20261220084405";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220084405";
-import { col, ref, audit, session, softDelete } from "../data.js?v=20261220084405";
-import { can } from "../perms.js?v=20261220084405";
-import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261220084405";
+import { fs, db } from "../firebase.js?v=20261220091444";
+import { t } from "../i18n.js?v=20261220091444";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220091444";
+import { col, ref, audit, session, softDelete } from "../data.js?v=20261220091444";
+import { can } from "../perms.js?v=20261220091444";
+import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261220091444";
 
 let tab = "list";
 let weekStart = null;

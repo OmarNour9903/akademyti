@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261220084405">
+  <link rel="stylesheet" href="css/style.css?v=20261220091444">
   <title>أكاديميتي | مالك المنصة</title>
 </head>
 <body>
@@ -35,7 +35,20 @@
   </nav>
   <main class="content container-xl">
     <div class="row g-4">
-      <div class="col-lg-4">
+      <div class="col-12">
+        <div class="card card-soft p-4">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="h5 fw-bold mb-0" data-i18n="academies">الأكاديميات</h2>
+            <span id="autoBk" class="small text-muted ms-auto" role="status"></span></div>
+          <div class="table-responsive">
+            <table class="table align-middle mb-0 owner-table">
+              <thead><tr><th data-i18n="academy_name">اسم الأكاديمية</th><th data-i18n="subscription">الاشتراك</th><th data-i18n="sub_left">المتبقي</th><th data-i18n="status">الحالة</th><th data-i18n="last_backup">آخر نسخة احتياطية</th><th></th></tr></thead>
+              <tbody id="tenantRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="col-12 d-none" id="wipeBox"></div>
+      <div class="col-lg-6">
         <div class="card card-soft p-4">
           <h2 class="h5 fw-bold mb-3" data-i18n="new_academy">أكاديمية جديدة</h2>
           <div id="alertBox" class="alert d-none" role="alert"></div>
@@ -56,24 +69,18 @@
               <label for="aPass" class="form-label" data-i18n="admin_password">كلمة مرور مبدئية</label>
               <input id="aPass" type="text" class="form-control" minlength="6" autocomplete="off" required>
             </div>
+            <div class="row g-2 mb-3">
+              <div class="col-12"><label for="nPlan" class="form-label" data-i18n="plan_type">نوع الاشتراك</label>
+                <select id="nPlan" class="form-select"><option value="yearly" data-i18n="plan_yearly">سنوي</option><option value="trial" data-i18n="plan_trial">تجربة مجانية</option><option value="lifetime" data-i18n="plan_lifetime">مدى الحياة / مؤسس</option></select></div>
+              <div class="col-6"><label for="nStart" class="form-label" data-i18n="sub_start">بداية الاشتراك</label><input id="nStart" type="date" class="form-control"></div>
+              <div class="col-6"><label for="nEnd" class="form-label" data-i18n="sub_end">نهاية الاشتراك</label><input id="nEnd" type="date" class="form-control"></div>
+            </div>
             <button id="createBtn" type="submit" class="btn btn-brand w-100" data-i18n="create">إنشاء</button>
           </form>
         </div>
       </div>
-      <div class="col-lg-8">
-        <div class="card card-soft p-4">
-          <h2 class="h5 fw-bold mb-3" data-i18n="academies">الأكاديميات</h2>
-          <div class="table-responsive">
-            <table class="table align-middle mb-0">
-              <thead><tr><th data-i18n="academy_name">اسم الأكاديمية</th><th data-i18n="admin_email">إيميل المدير</th><th data-i18n="status">الحالة</th><th data-i18n="created_at">تاريخ الإنشاء</th><th></th></tr></thead>
-              <tbody id="tenantRows"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-      <div class="col-12 d-none" id="wipeBox"></div>
     </div>
   </main>
-  <script type="module" src="js/owner.js?v=20261220084405"></script>
+  <script type="module" src="js/owner.js?v=20261220091444"></script>
 </body>
 </html>

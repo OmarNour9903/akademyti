@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261220084405";
-import { t } from "../i18n.js?v=20261220084405";
-import { esc, toast, confirmBox } from "../util.js?v=20261220084405";
-import { col, ref, userRef, restore, purge } from "../data.js?v=20261220084405";
+import { db, fs } from "../firebase.js?v=20261220091444";
+import { t } from "../i18n.js?v=20261220091444";
+import { esc, toast, confirmBox } from "../util.js?v=20261220091444";
+import { col, ref, userRef, restore, purge, audit, session } from "../data.js?v=20261220091444";
 
 // الأجزاء اللي بتدخل السلة (هتزيد مع كل مرحلة)
 const SOURCES = [
@@ -28,6 +28,7 @@ export async function render(root) {
     snap.forEach((d) => items.push({ src: s.key, id: d.id, data: d.data(), title: s.title()(d.data()) }));
   }
   const body = root.querySelector("#trashRows");
+  archive(root);
   if (!items.length) { body.innerHTML = `<tr><td colspan="4" class="text-center text-muted py-4">${t("trash_empty")}</td></tr>`; return; }
   body.innerHTML = items.map((it, i) => `<tr>
     <td>${t(it.src)}</td><td class="fw-semibold">${esc(it.title)}</td><td class="small">${esc(it.data.deletedBy || "-")}</td>
@@ -48,5 +49,33 @@ export async function render(root) {
     await purge(it.src, it.id, it.title);
     toast(t("purged"));
     render(root);
+  }));
+}
+
+// اللي اتمسح نهائي من السلة في آخر 30 يوم: يرجع للسلة تاني، ومنها يترجّع عادي
+async function archive(root) {
+  const since = fs.Timestamp.fromDate(new Date(Date.now() - 30 * 86400000));
+  const snap = await fs.getDocs(fs.query(col("deletedArchive"), fs.where("deletedAt", ">=", since), fs.orderBy("deletedAt", "desc"))).catch(() => null);
+  const list = snap ? snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.restoredAt) : [];
+  if (!list.length) return;
+  const fmt = (ts) => (ts && ts.toDate ? ts.toDate().toLocaleDateString("en-GB") : "-");
+  root.insertAdjacentHTML("beforeend", `<h2 class="h6 fw-bold mt-4 mb-1"><i class="bi bi-shield-check text-brand"></i> ${t("purged_archive")}</h2>
+    <p class="text-muted small mb-2">${t("purged_archive_hint")}</p>
+    <div class="card card-soft"><div class="table-responsive"><table class="table align-middle mb-0">
+      <thead><tr><th>${t("section")}</th><th>${t("item")}</th><th>${t("deleted_by")}</th><th>${t("date")}</th><th></th></tr></thead>
+      <tbody>${list.map((x, i) => `<tr><td>${t(x.coll)}</td><td class="fw-semibold">${esc(x.label)}</td><td class="small">${esc(x.deletedBy || "-")}</td><td class="small" dir="ltr">${fmt(x.deletedAt)}</td>
+        <td class="text-end"><button class="btn btn-sm btn-outline-success btn-wide" data-unpurge="${i}"><i class="bi bi-arrow-counterclockwise"></i> ${t("back_to_trash")}</button></td></tr>`).join("")}</tbody></table></div></div>`);
+  root.querySelectorAll("[data-unpurge]").forEach((b) => b.addEventListener("click", async () => {
+    const x = list[b.dataset.unpurge];
+    b.disabled = true;
+    try {
+      const { unpack } = await import("../backup.js?v=20261220091444");
+      const data = unpack(x.data);
+      await fs.setDoc(ref(x.coll, x.docId), { ...data, deleted: true });
+      await fs.updateDoc(ref("deletedArchive", x.id), { restoredAt: fs.serverTimestamp(), restoredBy: session().profile.name || "" });
+      await audit("restore", x.coll, x.docId, x.label);
+      toast(t("back_in_trash"));
+      render(root);
+    } catch (e) { console.error(e); toast(t("err_generic"), "danger"); b.disabled = false; }
   }));
 }

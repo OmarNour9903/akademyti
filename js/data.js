@@ -1,4 +1,4 @@
-import { db, fs } from "./firebase.js?v=20261220084405";
+import { db, fs } from "./firebase.js?v=20261220091444";
 
 let S;
 export const setSession = (s) => { S = s; };
@@ -99,7 +99,16 @@ export async function restore(name, id, label) {
   await audit("restore", name, id, label);
 }
 
+// المسح النهائي من السلة: بنحتفظ بنسخة 30 يوم في deletedArchive عشان لو اتمسح بالغلط
 export async function purge(name, id, label) {
+  const snap = await fs.getDoc(ref(name, id));
+  if (snap.exists()) {
+    const { pack } = await import("./backup.js?v=20261220091444");
+    await fs.addDoc(colRef("deletedArchive"), {
+      coll: name, docId: id, label: label || "", data: pack(snap.data()),
+      deletedAt: fs.serverTimestamp(), deletedBy: S.profile.name || S.user.email, deletedByUid: S.user.uid
+    });
+  }
   await fs.deleteDoc(ref(name, id));
   await audit("purge", name, id, label);
 }

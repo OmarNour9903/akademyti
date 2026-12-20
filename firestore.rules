@@ -7,7 +7,11 @@ service cloud.firestore {
     function isOwner() { return signedIn() && request.auth.token.email == 'omarnour992003@gmail.com'; }
     function me() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
     function hasUser() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
-    function tenantActive(t) { return get(/databases/$(database)/documents/tenants/$(t)).data.status == 'active'; }
+    // الأكاديمية شغالة: مش موقوفة، واشتراكها لسه مخلصش (من غير تاريخ نهاية = مفتوح)
+    function tenantActive(t) {
+      let d = get(/databases/$(database)/documents/tenants/$(t)).data;
+      return d.status == 'active' && (d.get('endDate', null) == null || request.time < d.endDate);
+    }
     function inTenant(t) { return hasUser() && me().tenantId == t && me().status == 'active' && tenantActive(t); }
     function isTenantAdmin(t) { return inTenant(t) && me().type == 'admin'; }
     function isEmployee(t) { return inTenant(t) && me().type == 'employee'; }
@@ -36,10 +40,12 @@ service cloud.firestore {
     }
 
     match /tenants/{t} {
-      allow read: if isOwner() || inTenant(t);
+      // أي حد تبع الأكاديمية يقرا بياناتها حتى لو الاشتراك خلص (عشان يشوف رسالة الانتهاء)
+      allow read: if isOwner() || (hasUser() && me().tenantId == t);
       allow create: if isOwner();
+      // الاشتراك (النوع والمدة) في إيد المالك بس
       allow update: if isOwner()
-        || (isTenantAdmin(t) && !changed().hasAny(['status', 'plan', 'adminUid']));
+        || (isTenantAdmin(t) && !changed().hasAny(['status', 'plan', 'adminUid', 'startDate', 'endDate', 'planNote', 'planHistory']));
       allow delete: if false;
 
       function tPath(coll, id) { return /databases/$(database)/documents/tenants/$(t)/$(coll)/$(id); }
@@ -242,10 +248,30 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
-      // تصفير بيانات الأكاديمية من لوحة المالك: يقرا ويمسح، وأرصدة الخزن بترجع صفر بس
+      // المالك: يقرا ويمسح (التصفير) ويكتب (الاسترجاع من نسخة احتياطية) في كل بيانات الأكاديمية
       match /{ownerColl}/{ownerId} {
-        allow read, delete: if isOwner();
-        allow update: if isOwner() && ownerColl == 'treasuryBalances' && request.resource.data.balance == 0;
+        allow read, create, update, delete: if isOwner();
+      }
+
+      // ===== النسخ الاحتياطية =====
+      // المدير بيعمل النسخة التلقائية، وميقدرش يعدّلها ولا يمسح نسخة عمرها أقل من 7 أيام. الاسترجاع للمالك بس.
+      function backupOld(bid) { return get(tPath('backups', bid)).data.createdAt < request.time - duration.value(7, 'd'); }
+      match /backups/{bid} {
+        allow read, create: if isTenantAdmin(t);
+        allow delete: if isTenantAdmin(t) && resource.data.createdAt < request.time - duration.value(7, 'd');
+        match /parts/{pid} {
+          allow read: if isOwner() || isTenantAdmin(t);
+          allow create: if isOwner() || isTenantAdmin(t);
+          allow delete: if isOwner() || (isTenantAdmin(t) && backupOld(bid));
+        }
+      }
+
+      // ===== اللي اتمسح نهائي من السلة: بيتحفظ نسخة منه 30 يوم =====
+      match /deletedArchive/{id} {
+        allow read: if isTenantAdmin(t);
+        allow create: if isTenantAdmin(t) && request.resource.data.deletedByUid == request.auth.uid;
+        allow update: if isTenantAdmin(t) && changed().hasOnly(['restoredAt', 'restoredBy']);
+        allow delete: if isTenantAdmin(t) && resource.data.deletedAt < request.time - duration.value(30, 'd');
       }
 
       // الفروع والقاعات: كل اللي في الأكاديمية يقراها (للأسماء والمواعيد)، والمدير بس اللي يعدّل
@@ -318,7 +344,7 @@ service cloud.firestore {
             || (branchReadOk()
               && (!changed().hasAny(['branchId']) || request.resource.data.branchId == '' && coll == 'groups' || isMyBranch(request.resource.data.branchId)));
         }
-        function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs', 'notifications', 'branches', 'rooms']); }
+        function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs', 'notifications', 'branches', 'rooms', 'backups', 'deletedArchive']); }
         // الطالب والمحاضر: بياناتهم بس، وفي حدود إعدادات الظهور
         function portalRead() {
           return (coll == 'students' && isStudent() && id == myRef())

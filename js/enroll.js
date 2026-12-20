@@ -1,13 +1,13 @@
 // الاشتراكات والأقساط والدفعات والإيصالات
-import { db, fs } from "./firebase.js?v=20261220084405";
-import { t, currentLang } from "./i18n.js?v=20261220084405";
-import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261220084405";
-import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261220084405";
-import { can, hasSpecial } from "./perms.js?v=20261220084405";
-import { fmtMoney, statusBadge } from "./crud.js?v=20261220084405";
-import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261220084405";
-import { notifyStudent, notifyInstructors } from "./notify.js?v=20261220084405";
-import { loadBranches, branchesOn, branchName, branchOf } from "./branches.js?v=20261220084405";
+import { db, fs } from "./firebase.js?v=20261220091444";
+import { t, currentLang } from "./i18n.js?v=20261220091444";
+import { esc, toast, openModal, UserError, fill, waLink } from "./util.js?v=20261220091444";
+import { col, ref, audit, nextCode, nextNumber, session } from "./data.js?v=20261220091444";
+import { can, hasSpecial } from "./perms.js?v=20261220091444";
+import { fmtMoney, statusBadge } from "./crud.js?v=20261220091444";
+import { myTreasuries, recordTx, balRef, migrateLegacy } from "./money.js?v=20261220091444";
+import { notifyStudent, notifyInstructors } from "./notify.js?v=20261220091444";
+import { loadBranches, branchesOn, branchName, branchOf } from "./branches.js?v=20261220091444";
 
 // تاريخ النهارده بالتوقيت المحلي (مش UTC)
 const localISO = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -381,7 +381,7 @@ export function paymentsTable(list, withStudent = true) {
 
 export function bindReprint(box, list, reload) {
   box.querySelectorAll("[data-print]").forEach((b) => b.addEventListener("click", () => printReceipt(list.find((p) => p.id === b.dataset.print))));
-  box.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261220084405").then((m) => m.proofOfPayment(list.find((p) => p.id === b.dataset.proofp)))));
+  box.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261220091444").then((m) => m.proofOfPayment(list.find((p) => p.id === b.dataset.proofp)))));
   box.querySelectorAll("[data-reverse]").forEach((b) => b.addEventListener("click", () => reversePayment(list.find((p) => p.id === b.dataset.reverse), reload || (() => location.reload()))));
 }
 

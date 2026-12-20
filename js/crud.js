@@ -1,9 +1,9 @@
 // محرك عام لصفحات القوايم والفورمز (كورسات، طلاب، محاضرين، مجموعات)
-import { db, fs } from "./firebase.js?v=20261220082402";
-import { t } from "./i18n.js?v=20261220082402";
-import { esc, toast, openModal, confirmBox, UserError, pagerHtml, bindPager, PAGE_SIZE } from "./util.js?v=20261220082402";
-import { col, ref, audit, nextEntityCode, softDelete, session } from "./data.js?v=20261220082402";
-import { can } from "./perms.js?v=20261220082402";
+import { db, fs } from "./firebase.js?v=20261220082614";
+import { t } from "./i18n.js?v=20261220082614";
+import { esc, toast, openModal, confirmBox, UserError, pagerHtml, bindPager, PAGE_SIZE } from "./util.js?v=20261220082614";
+import { col, ref, audit, nextEntityCode, softDelete, session } from "./data.js?v=20261220082614";
+import { can } from "./perms.js?v=20261220082614";
 
 export const STATUS_BADGE = {
   active: "text-bg-success", available: "text-bg-success", open: "text-bg-success", running: "text-bg-primary",
@@ -87,7 +87,7 @@ export function crudView(cfg) {
     };
     // التصدير بياخد كل النتايج (مش الصفحة الحالية بس)
     root.querySelector("#xlsBtn").addEventListener("click", async () => {
-      const { exportXlsx, cellValue } = await import("./excel.js?v=20261220082402");
+      const { exportXlsx, cellValue } = await import("./excel.js?v=20261220082614");
       const tmp = document.createElement("div");
       const text = (html) => { tmp.innerHTML = html; return cellValue(tmp.textContent); };
       const rows = [cfg.columns.map((c) => t(c.label)), ...filtered().map((x) => cfg.columns.map((c) => (c.render ? text(c.render(x)) : cellValue(x[c.key] ?? ""))))];

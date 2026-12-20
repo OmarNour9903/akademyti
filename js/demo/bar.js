@@ -1,7 +1,7 @@
 // شريط وضع التجربة: الدخول بعين أي دور، والجولة، والخروج (البيانات بترجع لأصلها)
-import { t, currentLang } from "../i18n.js?v=20261220082402";
-import { esc } from "../util.js?v=20261220082402";
-import { listDemoUsers, rawCollection, ensurePortalUser, switchTo, exitDemo } from "./mock.js?v=20261220082402";
+import { t, currentLang } from "../i18n.js?v=20261220082614";
+import { esc } from "../util.js?v=20261220082614";
+import { listDemoUsers, rawCollection, ensurePortalUser, switchTo, exitDemo } from "./mock.js?v=20261220082614";
 
 const homeOf = (type) => (type === "student" || type === "instructor" ? "portal.html#home" : "app.html#dashboard");
 
@@ -49,7 +49,7 @@ export function mountDemoBar(session) {
     if (location.pathname.endsWith(target.split("#")[0])) { location.hash = target.split("#")[1]; location.reload(); }
     else location.href = target;
   });
-  bar.querySelector("#demoTour").addEventListener("click", () => import("./tour.js?v=20261220082402").then((m) => m.startTour(session)));
+  bar.querySelector("#demoTour").addEventListener("click", () => import("./tour.js?v=20261220082614").then((m) => m.startTour(session)));
   bar.querySelector("#demoExit").addEventListener("click", () => exitDemo());
 
   // أول دخول: رسالة ترحيب صغيرة بتعرض الجولة
@@ -62,7 +62,7 @@ export function mountDemoBar(session) {
         <div class="d-flex gap-2"><button type="button" class="btn btn-sm btn-brand" id="helloTour">${t("demo_tour")}</button><button type="button" class="btn btn-sm btn-light" id="helloClose">${t("close")}</button></div>`;
       document.body.appendChild(tip);
       tip.querySelector("#helloClose").addEventListener("click", () => tip.remove());
-      tip.querySelector("#helloTour").addEventListener("click", () => { tip.remove(); import("./tour.js?v=20261220082402").then((m) => m.startTour(session)); });
+      tip.querySelector("#helloTour").addEventListener("click", () => { tip.remove(); import("./tour.js?v=20261220082614").then((m) => m.startTour(session)); });
     }
   } catch (e) { /* ignore */ }
   document.documentElement.lang = currentLang();

@@ -1,12 +1,12 @@
-import { fs } from "../firebase.js?v=20261220082402";
-import { t } from "../i18n.js?v=20261220082402";
-import { esc, UserError } from "../util.js?v=20261220082402";
-import { col, session, nextNumber, codeFormat } from "../data.js?v=20261220082402";
-import { can, hasSpecial } from "../perms.js?v=20261220082402";
-import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261220082402";
-import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261220082402";
-import { loadBranches, branchesOn, branchesFor, inScope, branchBadge, branchName, roomName, branchOf, myBranchIds } from "../branches.js?v=20261220082402";
-import { notifyInstructors } from "../notify.js?v=20261220082402";
+import { fs } from "../firebase.js?v=20261220082614";
+import { t } from "../i18n.js?v=20261220082614";
+import { esc, UserError } from "../util.js?v=20261220082614";
+import { col, session, nextNumber, codeFormat } from "../data.js?v=20261220082614";
+import { can, hasSpecial } from "../perms.js?v=20261220082614";
+import { crudView, statusBadge, infoGrid, getOne, fmtMoney } from "../crud.js?v=20261220082614";
+import { linkBtn, linkEditBtn, waGroupBtn } from "../ops.js?v=20261220082614";
+import { loadBranches, branchesOn, branchesFor, inScope, branchBadge, branchName, roomName, branchOf, myBranchIds } from "../branches.js?v=20261220082614";
+import { notifyInstructors } from "../notify.js?v=20261220082614";
 
 const statuses = ["open", "running", "finished", "cancelled", "archived"];
 let cache = { courses: [], instructors: [] };
@@ -177,8 +177,8 @@ export async function renderDetail(root, id) {
   };
   root.querySelectorAll("[data-gtab]").forEach((b) => b.addEventListener("click", () => showTab(b.dataset.gtab)));
   showTab(groupTab);
-  import("../enroll.js?v=20261220082402").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
-  import("../ops.js?v=20261220082402").then((m) => {
+  import("../enroll.js?v=20261220082614").then((m) => m.enrolledStudents(root.querySelector("#stuBox"), "groupId", id));
+  import("../ops.js?v=20261220082614").then((m) => {
     const evBox = root.querySelector("#evBox");
     const refreshEv = () => m.groupEvaluations(evBox, g);
     // بعد ما الحضور يتسجل، جدول التقييم بيتحدث معاه
@@ -189,7 +189,7 @@ export async function renderDetail(root, id) {
   });
   // Excel المجموعة: كشف الحضور (طالب × محاضرة) + جداول الصفحة
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
-    const [xl, ops] = await Promise.all([import("../excel.js?v=20261220082402"), import("../ops.js?v=20261220082402")]);
+    const [xl, ops] = await Promise.all([import("../excel.js?v=20261220082614"), import("../ops.js?v=20261220082614")]);
     const sheets = [];
     if (can(S, "sessions", "view") && can(S, "enrollments", "view")) {
       const [sessions, enr, policy] = await Promise.all([ops.groupSessionsList(g.id),

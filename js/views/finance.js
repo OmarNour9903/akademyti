@@ -1,12 +1,12 @@
-import { db, fs } from "../firebase.js?v=20261220082402";
-import { t } from "../i18n.js?v=20261220082402";
-import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261220082402";
-import { col, ref, audit, session, listActive } from "../data.js?v=20261220082402";
-import { can } from "../perms.js?v=20261220082402";
-import { fmtMoney } from "../crud.js?v=20261220082402";
-import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261220082402";
-import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261220082402";
-import { loadBranches, branchesOn, inScope, activeBranchIds, branchName, branchOf, branchOptions } from "../branches.js?v=20261220082402";
+import { db, fs } from "../firebase.js?v=20261220082614";
+import { t } from "../i18n.js?v=20261220082614";
+import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261220082614";
+import { col, ref, audit, session, listActive } from "../data.js?v=20261220082614";
+import { can } from "../perms.js?v=20261220082614";
+import { fmtMoney } from "../crud.js?v=20261220082614";
+import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261220082614";
+import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261220082614";
+import { loadBranches, branchesOn, inScope, activeBranchIds, branchName, branchOf, branchOptions } from "../branches.js?v=20261220082614";
 
 let tab = "payments";
 const monthStart = () => today().slice(0, 8) + "01";
@@ -15,6 +15,8 @@ const monthStart = () => today().slice(0, 8) + "01";
 let GB = {}, TB = {};
 const byGroup = (gid) => inScope({ branchId: GB[gid] || "" }, {}) || GB[gid] === "__online";
 const byTreasury = (tid) => inScope({ branchId: TB[tid] || "" });
+// فلوس المجموعة الأونلاين (ملهاش فرع) بتتحسب على فرع الخزنة اللي دخلت فيها، عشان متتحسبش مرتين
+const payOk = (p) => (GB[p.groupId] === "__online" ? byTreasury(p.treasuryId) : byGroup(p.groupId));
 async function loadScopeMaps() {
   await loadBranches();
   if (!activeBranchIds()) { GB = {}; TB = {}; return; }
@@ -49,12 +51,12 @@ export async function render(root) {
   const reload = () => render(root);
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
     const label = t((tabs.find((x) => x[0] === tab) || [])[2] || "finance");
-    (await import("../excel.js?v=20261220082402")).exportTables(`${t("finance")} - ${label} ${today()}`, box);
+    (await import("../excel.js?v=20261220082614")).exportTables(`${t("finance")} - ${label} ${today()}`, box);
   });
-  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261220082402").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
+  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261220082614").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
   try {
     if (tab === "payments") await payments(box, reload);
-    else if (tab === "requests") await (await import("../payreq.js?v=20261220082402")).requestsTab(box, reload);
+    else if (tab === "requests") await (await import("../payreq.js?v=20261220082614")).requestsTab(box, reload);
     else if (tab === "expenses") await expenses(box, reload);
     else if (tab === "moves") await moves(box, reload);
     else if (tab === "overdue") await overdue(box);
@@ -77,7 +79,7 @@ async function payments(box, reload) {
   box.innerHTML = "";
   const go = dateFilter(box, async (a, b) => {
     const snap = await fs.getDocs(fs.query(col("payments"), fs.where("date", ">=", a), fs.where("date", "<=", b)));
-    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !activeBranchIds() || byGroup(p.groupId)).sort((x, y) => (y.code || "").localeCompare(x.code || ""));
+    const list = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((p) => !activeBranchIds() || payOk(p)).sort((x, y) => (y.code || "").localeCompare(x.code || ""));
     const sum = list.filter((p) => !p.reversedBy).reduce((s, p) => s + (Number(p.amount) || 0), 0);
     box.querySelector(".f-sum").innerHTML = `${t("total_collected")}: <b class="text-success fs-5">${fmtMoney(sum)}</b> <span class="text-muted small">(${list.length})</span>`;
     const lb = box.querySelector("#pList");

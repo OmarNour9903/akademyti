@@ -1,10 +1,10 @@
 // الفروع: إدارة الفروع والقاعات (المدير)، جدول القاعات (المشغول والفاضي)، وداشبورد الفروع واقتراحات توزيع الطلاب
-import { fs, db } from "../firebase.js?v=20261220084008";
-import { t } from "../i18n.js?v=20261220084008";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220084008";
-import { col, ref, audit, session, softDelete } from "../data.js?v=20261220084008";
-import { can } from "../perms.js?v=20261220084008";
-import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261220084008";
+import { fs, db } from "../firebase.js?v=20261220084405";
+import { t } from "../i18n.js?v=20261220084405";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261220084405";
+import { col, ref, audit, session, softDelete } from "../data.js?v=20261220084405";
+import { can } from "../perms.js?v=20261220084405";
+import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261220084405";
 
 let tab = "list";
 let weekStart = null;
@@ -95,7 +95,8 @@ function openBranch(b, first, done) {
       seen.add(n);
       const owner = areaOwner(a, b ? b.id : "");
       if (owner) { const e = new UserError("area_dup"); e.userMessage = t("area_dup").replace("{a}", owner.area).replace("{b}", owner.branch.name); throw e; }
-      areas.push(a);
+      const old = b ? (b.areas || []).find((x) => normArea(x) === n) : null;
+      areas.push(old || a);
     });
     if (form.openTime.value && form.closeTime.value && toMin(form.closeTime.value) <= toMin(form.openTime.value)) throw new UserError("err_hours_range");
     const data = { name, phone: form.phone.value.trim(), address: form.address.value.trim(), openTime: form.openTime.value || "09:00", closeTime: form.closeTime.value || "22:00", areas };
@@ -172,7 +173,7 @@ async function scheduleTab(box, { branches, rooms }) {
       <tbody>${rs.map((r) => `<tr><th scope="row" class="room-name">${esc(r.name)}${r.capacity ? `<div class="small text-muted fw-normal">${t("capacity")} ${r.capacity}</div>` : ""}</th>${days.map((d) => {
         const dayBusy = busy.filter((s) => s.roomId === r.id && s.date === iso(d)).sort((a, c) => toMin(a.start) - toMin(c.start));
         const free = freeSlots(dayBusy, b.openTime || "09:00", b.closeTime || "22:00");
-        return `<td class="${iso(d) === todayIso ? "is-today" : ""}">${dayBusy.map((s) => `<a href="#group/${s.groupId}" class="slot-busy" title="${esc(s.courseName || "")}"><b>${t12(s.start)} – ${t12(s.end)}</b><span>${esc(s.groupCode || "")}</span></a>`).join("")}
+        return `<td class="${iso(d) === todayIso ? "is-today" : ""}">${dayBusy.map((s) => `<a href="#group/${s.groupId}" class="slot-busy ${dayBusy.some((o) => o !== s && toMin(o.start) < toMin(s.end) && toMin(s.start) < toMin(o.end)) ? "is-clash" : ""}" title="${esc(s.courseName || "")}"><b>${t12(s.start)} – ${t12(s.end)}</b><span>${esc(s.groupCode || "")}</span></a>`).join("")}
           ${free.map(([a, c]) => `<span class="slot-free">${t12(fromMin(a))} – ${t12(fromMin(c))}</span>`).join("")}</td>`;
       }).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="card card-soft p-4 text-muted">${t("no_rooms")}</div>`}`;
   const again = () => scheduleTab(box, { branches, rooms });

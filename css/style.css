@@ -695,3 +695,4 @@ body.lp { background: var(--paper); }
 .area-bars { display: grid; gap: .4rem; }
 .area-bars > div { display: flex; justify-content: space-between; gap: 1rem; padding: .45rem .7rem; background: var(--paper); border-radius: var(--radius-sm); }
 @media (max-width: 767.98px) { .branch-slot .branch-pick { min-width: 0; max-width: 34vw; } }
+.slot-busy.is-clash { background: #FCE8E6; border-inline-start-color: var(--danger); }

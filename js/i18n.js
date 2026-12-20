@@ -1043,7 +1043,10 @@ const dict = {
     undo_done: "رجعت القيم القديمة.",
     undo_gone: "العنصر ده مش موجود (ممكن يكون اتمسح نهائي).",
     undo_denied: "مش مسموح التراجع عن التعديل ده.",
-    a_undo: "تراجع"
+    a_undo: "تراجع",
+    treasuryBalances: "أرصدة الخزن",
+    counters: "عدادات الأكواد",
+    treasuryNames: "أسماء الخزن"
   },
   en: {
     brand: "Akademyti",
@@ -2089,7 +2092,10 @@ const dict = {
     undo_done: "Old values restored.",
     undo_gone: "This item no longer exists (it may have been permanently deleted).",
     undo_denied: "This change can't be undone.",
-    a_undo: "Undo"
+    a_undo: "Undo",
+    treasuryBalances: "Treasury balances",
+    counters: "Code counters",
+    treasuryNames: "Treasury names"
   }
 };
 

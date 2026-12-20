@@ -2,7 +2,7 @@
 // (مقسومة أجزاء عشان حد حجم المستند الواحد 1 ميجا). بتتعمل تلقائي مرة في اليوم لما المدير أو المالك يفتح،
 // وبزرار من لوحة المالك. الاسترجاع من لوحة المالك بس.
 // مش بتدخل في النسخة: سجل النشاط والإشعارات وصور إيصالات الدفع (حجمها كبير ومش بتتعدّل).
-import { db, fs } from "./firebase.js?v=20261220091444";
+import { db, fs } from "./firebase.js?v=20261220091738";
 
 export const BACKUP_COLLS = ["settings", "departments", "employees", "counters", "expenseCategories", "branches", "rooms",
   "courses", "groups", "students", "instructors", "enrollments", "payments", "transactions",
@@ -123,17 +123,21 @@ export async function restoreFull(tid, payload, onStep) {
   await writeAll(Object.entries(users).map(([id, x]) => ["set", fs.doc(db, "users", id), unpack(x)]));
 }
 
+// مقارنة من غير ما ترتيب الحقول يفرق
+const canon = (v) => (Array.isArray(v) ? `[${v.map(canon).join(",")}]`
+  : v && typeof v === "object" ? `{${Object.keys(v).sort().map((k) => `${JSON.stringify(k)}:${canon(v[k])}`).join(",")}}` : JSON.stringify(v));
+
 // الفرق بين النسخة والبيانات الحالية لجزء واحد: اللي اتمسح واللي اتغير
 export async function diffColl(tid, payload, coll) {
   const src = payload.data[coll] || {};
   const cur = coll === USERS_KEY
     ? await fs.getDocs(fs.query(fs.collection(db, "users"), fs.where("tenantId", "==", tid)))
     : await fs.getDocs(tcol(tid, coll));
-  const now = Object.fromEntries(cur.docs.map((d) => [d.id, JSON.stringify(pack(d.data()))]));
+  const now = Object.fromEntries(cur.docs.map((d) => [d.id, canon(pack(d.data()))]));
   const missing = [], changed = [];
   Object.entries(src).forEach(([id, x]) => {
     if (!(id in now)) missing.push(id);
-    else if (now[id] !== JSON.stringify(x)) changed.push(id);
+    else if (now[id] !== canon(x)) changed.push(id);
   });
   const added = Object.keys(now).filter((id) => !src[id]);
   return { missing, changed, added };

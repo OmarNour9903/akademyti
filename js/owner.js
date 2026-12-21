@@ -1,9 +1,9 @@
-import "./update-check.js?v=20261221035936";
-import { db, fs, createAccount } from "./firebase.js?v=20261221035936";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261221035936";
-import { requireSession, logout } from "./session.js?v=20261221035936";
-import * as B from "./backup.js?v=20261221035936";
-import * as OB from "./owner-billing.js?v=20261221035936";
+import "./update-check.js?v=20261221040115";
+import { db, fs, createAccount } from "./firebase.js?v=20261221040115";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261221040115";
+import { requireSession, logout } from "./session.js?v=20261221040115";
+import * as B from "./backup.js?v=20261221040115";
+import * as OB from "./owner-billing.js?v=20261221040115";
 
 applyI18n();
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); loadTenants(); });
@@ -74,7 +74,7 @@ async function loadTenants() {
     </header>
     <dl class="ac-facts">
       <div><dt>${t("subscription")}</dt><dd><div class="d-flex flex-wrap align-items-center gap-2">${t("plan_" + planOf(x))} ${subBadge(x)}</div>
-        <div class="small text-muted" dir="ltr">${fmtD(asDate(x.startDate))} → ${fmtD(asDate(x.endDate))}</div></dd></div>
+        ${x.startDate || x.endDate ? `<div class="small text-muted" dir="ltr">${fmtD(asDate(x.startDate))} → ${fmtD(asDate(x.endDate))}</div>` : ""}</dd></div>
       <div><dt>${t("billing")}</dt><dd data-bill="${i}"><span class="placeholder-glow"><span class="placeholder col-8"></span></span></dd></div>
       <div><dt>${t("last_backup")}</dt><dd dir="ltr" class="text-muted small">${backupTxt(x)}</dd></div>
     </dl>

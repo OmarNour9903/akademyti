@@ -1,6 +1,6 @@
 // تصدير Excel بمكتبة SheetJS (بتتحمل أول مرة بس لما حد يدوس تصدير)
-import { t, currentLang } from "./i18n.js?v=20261221035936";
-import { toast } from "./util.js?v=20261221035936";
+import { t, currentLang } from "./i18n.js?v=20261221040115";
+import { toast } from "./util.js?v=20261221040115";
 
 const SRC = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
 let loading = null;

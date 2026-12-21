@@ -1,12 +1,12 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs, db, DEMO } from "../firebase.js?v=20261221035936";
-import { t } from "../i18n.js?v=20261221035936";
-import { esc } from "../util.js?v=20261221035936";
-import { col, ref, session } from "../data.js?v=20261221035936";
-import { can, MODULES, label } from "../perms.js?v=20261221035936";
-import { fmtMoney } from "../crud.js?v=20261221035936";
-import { today, enrollmentTotals } from "../enroll.js?v=20261221035936";
-import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261221035936";
+import { fs, db, DEMO } from "../firebase.js?v=20261221040115";
+import { t } from "../i18n.js?v=20261221040115";
+import { esc } from "../util.js?v=20261221040115";
+import { col, ref, session } from "../data.js?v=20261221040115";
+import { can, MODULES, label } from "../perms.js?v=20261221040115";
+import { fmtMoney } from "../crud.js?v=20261221040115";
+import { today, enrollmentTotals } from "../enroll.js?v=20261221040115";
+import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261221040115";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -97,7 +97,7 @@ export async function render(root) {
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261221035936");
+    const ops = await import("../ops.js?v=20261221040115");
     const list = rows(snap).filter((x) => gIn(x.groupId)).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
@@ -139,7 +139,7 @@ function bindGo(box) {
 
 // ===== ابدأ من هنا: خطوات تجهيز الأكاديمية (للمدير بس، وبتختفي لما تخلص أو لما يقفلها) =====
 async function startHere(box) {
-  const { ref } = await import("../data.js?v=20261221035936");
+  const { ref } = await import("../data.js?v=20261221040115");
   const ob = await fs.getDoc(ref("settings", "onboarding")).catch(() => null);
   if (ob && ob.exists() && ob.data().hidden) return;
   const has = (q) => fs.getCountFromServer(fs.query(q, fs.limit(1))).then((s) => s.data().count > 0).catch(() => false);
@@ -175,8 +175,8 @@ async function startHere(box) {
 
 // ===== اشتراك المنصة: كارت لمدير النظام بس =====
 async function billingCard(box, S) {
-  const BL = await import("../billing.js?v=20261221035936");
-  const { invoiceTable } = await import("../owner-billing.js?v=20261221035936");
+  const BL = await import("../billing.js?v=20261221040115");
+  const { invoiceTable } = await import("../owner-billing.js?v=20261221040115");
   if (S.usagePromise) await S.usagePromise;
   const tid = S.tenant.id;
   const billing = await BL.loadBilling(tid);

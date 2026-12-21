@@ -1033,7 +1033,7 @@ const dict = {
     restore_selected_hint: "هيرجع زي ما كان وقت النسخة.",
     auto_backup_running: "نسخة تلقائية:",
     backing_up_before_wipe: "بنعمل نسخة احتياطية قبل التصفير…",
-    purged_archive: "اتمسح نهائي في آخر 30 يوم",
+    purged_archive: "اتمسح نهائي في آخر 180 يوم",
     purged_archive_hint: "لو حاجة اتمسحت من السلة بالغلط، رجّعها للسلة ومن هناك استرجعها.",
     back_to_trash: "رجّعه للسلة",
     back_in_trash: "رجع للسلة.",
@@ -1114,7 +1114,19 @@ const dict = {
     expected_this_cycle: "المتوقع الدورة دي",
     unpaid_short: "فواتير مش مدفوعة",
     per_student: "طالب",
-    new_academy_hint: "بيتعمل حساب لمدير الأكاديمية بالإيميل وكلمة المرور دي، وهو يغيّرها بعد أول دخول."
+    new_academy_hint: "بيتعمل حساب لمدير الأكاديمية بالإيميل وكلمة المرور دي، وهو يغيّرها بعد أول دخول.",
+    deleted_items: "المحذوفات",
+    deleted_items_hint: "كل اللي اتمسح في الأكاديمية: اللي لسه في السلة، واللي المدير مسحه نهائي (بيتحفظ عندك 180 يوم ومحدش في الأكاديمية يقدر يمسحه). الاسترجاع بيرجّعه مكانه على طول.",
+    del_purged: "اتمسح نهائي",
+    del_in_trash: "في السلة",
+    no_deleted: "مفيش حاجة اتمسحت.",
+    restored_item: "اترجع:",
+    bk_usage: "النسخ الاحتياطية: {mb} ميجا من 1024 ({pct}%) · كل نسخة يومية بتقرا حوالي {reads} مستند ({rpct}% من حد القراءة اليومي). لما الرقمين يقربوا من 10% و20% نقلل.",
+    bk_admin: "من مدير الأكاديمية",
+    backup_title: "نسخة احتياطية",
+    backup_admin_hint: "بتنزّل ملف فيه كل بيانات الأكاديمية على جهازك، وبيتحفظ منه نسخة عند إدارة المنصة كمان. اعملها قبل أي تعديل كبير.",
+    backup_download: "اعمل نسخة ونزّلها",
+    backup_admin_done: "النسخة نزلت عندك، واتحفظ منها نسخة عند المنصة."
   },
   en: {
     brand: "Akademyti",
@@ -2150,7 +2162,7 @@ const dict = {
     restore_selected_hint: "They go back to how they were in the backup.",
     auto_backup_running: "Automatic backup:",
     backing_up_before_wipe: "Backing up before the wipe…",
-    purged_archive: "Permanently deleted in the last 30 days",
+    purged_archive: "Permanently deleted in the last 180 days",
     purged_archive_hint: "If something was deleted from the trash by mistake, send it back to the trash and restore it from there.",
     back_to_trash: "Back to trash",
     back_in_trash: "Back in the trash.",
@@ -2231,7 +2243,19 @@ const dict = {
     expected_this_cycle: "Expected this cycle",
     unpaid_short: "Unpaid invoices",
     per_student: "student",
-    new_academy_hint: "An admin account is created with this email and password; they can change it after the first login."
+    new_academy_hint: "An admin account is created with this email and password; they can change it after the first login.",
+    deleted_items: "Deleted items",
+    deleted_items_hint: "Everything deleted in the academy: items still in the trash, and items the admin permanently deleted (kept for you for 180 days; nobody in the academy can remove them). Restoring puts it right back.",
+    del_purged: "Permanently deleted",
+    del_in_trash: "In trash",
+    no_deleted: "Nothing has been deleted.",
+    restored_item: "Restored:",
+    bk_usage: "Backups: {mb} MB of 1024 ({pct}%) · each daily backup reads about {reads} documents ({rpct}% of the daily read limit). Reduce when these approach 10% and 20%.",
+    bk_admin: "By academy admin",
+    backup_title: "Backup",
+    backup_admin_hint: "Downloads a file with all the academy's data to your device, and a copy is kept by the platform too. Do it before any big change.",
+    backup_download: "Back up and download",
+    backup_admin_done: "The file downloaded, and the platform kept a copy."
   }
 };
 

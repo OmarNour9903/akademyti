@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261221040115";
-import { t } from "../i18n.js?v=20261221040115";
-import { esc, toast, confirmBox } from "../util.js?v=20261221040115";
-import { col, ref, userRef, restore, purge, audit, session } from "../data.js?v=20261221040115";
+import { db, fs } from "../firebase.js?v=20261221182630";
+import { t } from "../i18n.js?v=20261221182630";
+import { esc, toast, confirmBox } from "../util.js?v=20261221182630";
+import { col, ref, userRef, restore, purge, audit, session } from "../data.js?v=20261221182630";
 
 // الأجزاء اللي بتدخل السلة (هتزيد مع كل مرحلة)
 const SOURCES = [
@@ -52,9 +52,9 @@ export async function render(root) {
   }));
 }
 
-// اللي اتمسح نهائي من السلة في آخر 30 يوم: يرجع للسلة تاني، ومنها يترجّع عادي
+// اللي اتمسح نهائي من السلة في آخر 180 يوم: يرجع للسلة تاني، ومنها يترجّع عادي
 async function archive(root) {
-  const since = fs.Timestamp.fromDate(new Date(Date.now() - 30 * 86400000));
+  const since = fs.Timestamp.fromDate(new Date(Date.now() - 180 * 86400000));
   const snap = await fs.getDocs(fs.query(col("deletedArchive"), fs.where("deletedAt", ">=", since), fs.orderBy("deletedAt", "desc"))).catch(() => null);
   const list = snap ? snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.restoredAt) : [];
   if (!list.length) return;
@@ -69,7 +69,7 @@ async function archive(root) {
     const x = list[b.dataset.unpurge];
     b.disabled = true;
     try {
-      const { unpack } = await import("../backup.js?v=20261221040115");
+      const { unpack } = await import("../backup.js?v=20261221182630");
       const data = unpack(x.data);
       await fs.setDoc(ref(x.coll, x.docId), { ...data, deleted: true });
       await fs.updateDoc(ref("deletedArchive", x.id), { restoredAt: fs.serverTimestamp(), restoredBy: session().profile.name || "" });

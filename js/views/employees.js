@@ -1,9 +1,9 @@
-import { db, fs, createAccount } from "../firebase.js?v=20261221040115";
-import { t } from "../i18n.js?v=20261221040115";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261221040115";
-import { col, ref, userRef, audit, listActive, nextEntityCode, softDelete, session, MAX_LIMITED_BRANCHES } from "../data.js?v=20261221040115";
-import { loadBranches, branchesOn, branchesFor, branchName } from "../branches.js?v=20261221040115";
-import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261221040115";
+import { db, fs, createAccount } from "../firebase.js?v=20261221182630";
+import { t } from "../i18n.js?v=20261221182630";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261221182630";
+import { col, ref, userRef, audit, listActive, nextEntityCode, softDelete, session, MAX_LIMITED_BRANCHES } from "../data.js?v=20261221182630";
+import { loadBranches, branchesOn, branchesFor, branchName } from "../branches.js?v=20261221182630";
+import { MODULES, SPECIAL, ACTIONS, label, moduleActions, effective } from "../perms.js?v=20261221182630";
 
 let depts = [];
 

@@ -2,7 +2,7 @@
 // (مقسومة أجزاء عشان حد حجم المستند الواحد 1 ميجا). بتتعمل تلقائي مرة في اليوم لما المدير أو المالك يفتح،
 // وبزرار من لوحة المالك. الاسترجاع من لوحة المالك بس.
 // مش بتدخل في النسخة: سجل النشاط والإشعارات وصور إيصالات الدفع (حجمها كبير ومش بتتعدّل).
-import { db, fs } from "./firebase.js?v=20261221040115";
+import { db, fs } from "./firebase.js?v=20261221182630";
 
 export const BACKUP_COLLS = ["settings", "departments", "employees", "counters", "expenseCategories", "branches", "rooms",
   "courses", "groups", "students", "instructors", "enrollments", "payments", "transactions",
@@ -49,7 +49,7 @@ async function collect(tid, onStep) {
   return { data, counts };
 }
 
-export async function makeBackup(tid, { kind = "manual", by = "", onStep } = {}) {
+export async function makeBackup(tid, { kind = "manual", by = "", onStep, withPayload = false } = {}) {
   const { data, counts } = await collect(tid, onStep);
   const json = JSON.stringify({ v: 1, tenantId: tid, at: new Date().toISOString(), data });
   const ref = fs.doc(tcol(tid, "backups"));
@@ -58,7 +58,7 @@ export async function makeBackup(tid, { kind = "manual", by = "", onStep } = {})
   // المستند الأساسي آخر حاجة: لو النسخة وقفت في النص مش هتظهر في القايمة
   await fs.setDoc(ref, { kind, by, createdAt: fs.serverTimestamp(), parts: n, size: json.length, counts });
   await fs.updateDoc(fs.doc(db, "tenants", tid), { lastBackupAt: fs.serverTimestamp() }).catch(() => {});
-  return ref.id;
+  return withPayload ? { id: ref.id, json } : ref.id;
 }
 
 export async function listBackups(tid) {
@@ -90,6 +90,19 @@ export async function pruneBackups(tid, { owner = false } = {}) {
 
 // محتاجة نسخة تلقائية النهارده؟
 export const backupDue = (lastBackupAt) => !lastBackupAt || !lastBackupAt.toMillis || Date.now() - lastBackupAt.toMillis() > 20 * 60 * 60 * 1000;
+// حصل أي تعديل في الأكاديمية من آخر نسخة؟ (من سجل النشاط). يوم من غير شغل = مفيش نسخة جديدة
+export async function changedSince(tid, lastBackupAt) {
+  if (!lastBackupAt) return true;
+  const s = await fs.getDocs(fs.query(tcol(tid, "auditLog"), fs.where("at", ">", lastBackupAt), fs.limit(1))).catch(() => null);
+  return !s || !s.empty;
+}
+// النسخة التلقائية: مرة في اليوم بالكتير، وبس لو فيه تعديلات
+export async function autoBackupIfNeeded(tid, lastBackupAt, by) {
+  if (!backupDue(lastBackupAt)) return false;
+  if (!(await changedSince(tid, lastBackupAt))) return false;
+  await makeBackup(tid, { kind: "auto", by });
+  return true;
+}
 
 // ===== الاسترجاع (المالك بس) =====
 async function writeAll(writes) {

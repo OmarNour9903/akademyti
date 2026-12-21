@@ -1,10 +1,10 @@
 // الفروع: إدارة الفروع والقاعات (المدير)، جدول القاعات (المشغول والفاضي)، وداشبورد الفروع واقتراحات توزيع الطلاب
-import { fs, db } from "../firebase.js?v=20261221040115";
-import { t } from "../i18n.js?v=20261221040115";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261221040115";
-import { col, ref, audit, session, softDelete } from "../data.js?v=20261221040115";
-import { can } from "../perms.js?v=20261221040115";
-import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261221040115";
+import { fs, db } from "../firebase.js?v=20261221182630";
+import { t } from "../i18n.js?v=20261221182630";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261221182630";
+import { col, ref, audit, session, softDelete } from "../data.js?v=20261221182630";
+import { can } from "../perms.js?v=20261221182630";
+import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261221182630";
 
 let tab = "list";
 let weekStart = null;
@@ -110,7 +110,7 @@ function openBranch(b, first, done) {
       // أول فرع: المجموعات والطلاب الحاليين بيتسجلوا عليه
       if (first) { resetBranches(); await syncBranchFields().catch((e) => console.error(e)); }
       // حد الفروع في باقة المنصة: تنبيه بس، من غير منع
-      import("../billing.js?v=20261221040115").then(async (m) => {
+      import("../billing.js?v=20261221182630").then(async (m) => {
         const bl = await m.loadBilling(session().tenant.id);
         const max = bl && bl.activatedAt ? Number(bl.snapshot.maxBranches) || 0 : 0;
         const n = (await loadBranches(true)).branches.length;

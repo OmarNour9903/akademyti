@@ -1,9 +1,9 @@
-import "./update-check.js?v=20261221040115";
-import { db, fs, createAccount } from "./firebase.js?v=20261221040115";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261221040115";
-import { requireSession, logout } from "./session.js?v=20261221040115";
-import * as B from "./backup.js?v=20261221040115";
-import * as OB from "./owner-billing.js?v=20261221040115";
+import "./update-check.js?v=20261221182630";
+import { db, fs, createAccount } from "./firebase.js?v=20261221182630";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261221182630";
+import { requireSession, logout } from "./session.js?v=20261221182630";
+import * as B from "./backup.js?v=20261221182630";
+import * as OB from "./owner-billing.js?v=20261221182630";
 
 applyI18n();
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); loadTenants(); });
@@ -84,6 +84,7 @@ async function loadTenants() {
         <button class="btn btn-outline-primary" data-billing="${i}"><i class="bi bi-receipt"></i><span>${t("billing")}</span></button>
         <button class="btn btn-outline-primary" data-plan="${i}"><i class="bi bi-calendar2-check"></i><span>${t("subscription")}</span></button>
         <button class="btn btn-outline-secondary" data-bk="${i}"><i class="bi bi-cloud-arrow-down"></i><span>${t("backups")}</span></button>
+        <button class="btn btn-outline-secondary" data-del="${i}"><i class="bi bi-trash3"></i><span>${t("deleted_items")}</span></button>
       </div>
       <div class="ac-more">
         <button class="btn btn-sm btn-link text-secondary" data-status="${i}"><i class="bi ${x.status === "active" ? "bi-pause-circle" : "bi-play-circle"}"></i> ${x.status === "active" ? t("suspend") : t("activate")}</button>
@@ -94,6 +95,7 @@ async function loadTenants() {
   rows.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => openPlan(tenants[b.dataset.plan])));
   rows.querySelectorAll("[data-billing]").forEach((b) => b.addEventListener("click", () => OB.openBilling(tenants[b.dataset.billing], panelApi, loadTenants)));
   rows.querySelectorAll("[data-bk]").forEach((b) => b.addEventListener("click", () => openBackups(tenants[b.dataset.bk])));
+  rows.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", () => openDeleted(tenants[b.dataset.del])));
   rows.querySelectorAll("[data-wipe]").forEach((b) => b.addEventListener("click", () => openWipe(tenants[b.dataset.wipe].id, tenants[b.dataset.wipe])));
   rows.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", async () => {
     const x = tenants[b.dataset.status];
@@ -115,6 +117,7 @@ async function loadTenants() {
   set("stAm", `${Math.round(ok.reduce((a, s) => a + (s.amount ? s.amount.total : 0), 0)).toLocaleString("en-US")} <small class="fs-6">${t("currency")}</small>`);
   const unpaid = ok.reduce((a, s) => a + s.unpaid, 0);
   set("stUn", unpaid ? `<span class="text-danger">${unpaid}</span>` : "0");
+  backupUsage();
 }
 
 function openPlan(x) {
@@ -290,6 +293,76 @@ async function openRestore(x, bk, say, drawList) {
   }
 }
 
+// ===== حجم النسخ الاحتياطية (عشان نعرف إمتى نقلل) =====
+// حد الخطة المجانية: 1 جيجا تخزين و50 ألف قراءة في اليوم. كل نسخة بتقرا مستندات الأكاديمية كلها مرة واحدة.
+async function backupUsage() {
+  const el = document.getElementById("bkUsage");
+  let size = 0, reads = 0;
+  for (const x of tenants) {
+    const list = await B.listBackups(x.id).catch(() => []);
+    size += list.reduce((a, b) => a + (b.size || 0), 0);
+    const last = list[0];
+    if (last && last.counts) reads += Object.values(last.counts).reduce((a, n) => a + n, 0);
+  }
+  const mb = size / 1048576;
+  el.innerHTML = `<i class="bi bi-hdd"></i> ${t("bk_usage").replace("{mb}", mb < 0.1 ? mb.toFixed(2) : mb.toFixed(1)).replace("{pct}", ((mb / 1024) * 100).toFixed(2))
+    .replace("{reads}", reads.toLocaleString("en-US")).replace("{rpct}", ((reads / 50000) * 100).toFixed(1))}`;
+}
+
+// ===== المحذوفات لكل أكاديمية: اللي في السلة + اللي اتمسح نهائي (بيتحفظ 180 يوم) =====
+const DEL_SOURCES = [
+  ["departments", (x) => x.name], ["employees", (x) => `${x.code || ""} ${x.name || ""}`], ["courses", (x) => `${x.code || ""} ${x.name || ""}`],
+  ["groups", (x) => `${x.code || ""} ${x.courseName || ""}`], ["students", (x) => `${x.code || ""} ${x.name || ""}`], ["instructors", (x) => `${x.code || ""} ${x.name || ""}`],
+  ["sessions", (x) => `${x.groupCode || ""} — #${x.no || ""} (${x.date || ""})`], ["content", (x) => x.title], ["discipline", (x) => `${x.studentCode || ""} ${x.studentName || ""} — ${x.date || ""}`],
+  ["branches", (x) => x.name], ["rooms", (x) => x.name]
+];
+async function openDeleted(x) {
+  openPanel(`<div class="card card-soft p-4"><div class="spinner-border spinner-border-sm"></div></div>`);
+  const items = [];
+  for (const [c, title] of DEL_SOURCES) {
+    const s = await fs.getDocs(fs.query(fs.collection(db, "tenants", x.id, c), fs.where("deleted", "==", true))).catch(() => ({ docs: [] }));
+    s.docs.forEach((d) => items.push({ kind: "trash", coll: c, id: d.id, data: d.data(), label: title(d.data()), by: d.data().deletedBy, at: d.data().deletedAt }));
+  }
+  const arch = await fs.getDocs(fs.query(fs.collection(db, "tenants", x.id, "deletedArchive"), fs.orderBy("deletedAt", "desc"))).catch(() => ({ docs: [] }));
+  arch.docs.forEach((d) => { const a = d.data(); if (!a.restoredAt) items.push({ kind: "purged", coll: a.coll, id: a.docId, archiveId: d.id, data: a.data, label: a.label, by: a.deletedBy, at: a.deletedAt }); });
+  items.sort((a, b) => ((b.at && b.at.seconds) || 0) - ((a.at && a.at.seconds) || 0));
+  const when = (ts) => (ts && ts.toDate ? ts.toDate().toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—");
+  openPanel(`<div class="card card-soft p-4">
+    <div class="d-flex align-items-center gap-2 mb-1"><h2 class="h5 fw-bold mb-0"><i class="bi bi-trash3 text-brand"></i> ${t("deleted_items")}: ${esc(x.name)}</h2>
+      <button type="button" class="btn-close ms-auto" data-close aria-label="${t("close")}"></button></div>
+    <p class="small text-muted mb-3">${t("deleted_items_hint")}</p>
+    <div id="delMsg" class="small mb-2" role="status"></div>
+    ${items.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0 stackable">
+      <thead><tr><th>${t("section")}</th><th>${t("item")}</th><th>${t("type")}</th><th>${t("deleted_by")}</th><th>${t("date")}</th><th></th></tr></thead>
+      <tbody>${items.map((it, i) => `<tr><td data-label="${t("section")}">${esc(t(it.coll))}</td><td class="fw-semibold" data-label="${t("item")}">${esc(it.label || it.id)}</td>
+        <td data-label="${t("type")}"><span class="badge ${it.kind === "purged" ? "text-bg-danger" : "text-bg-light"}">${t(it.kind === "purged" ? "del_purged" : "del_in_trash")}</span></td>
+        <td class="small" data-label="${t("deleted_by")}">${esc(it.by || "—")}</td><td class="small" dir="ltr" data-label="${t("date")}">${when(it.at)}</td>
+        <td class="text-end" data-label=""><button class="btn btn-sm btn-outline-success btn-wide" data-undel="${i}"><i class="bi bi-arrow-counterclockwise"></i> ${t("restore")}</button></td></tr>`).join("")}</tbody></table></div>`
+      : `<p class="text-muted mb-0">${t("no_deleted")}</p>`}
+  </div>`);
+  panel.querySelectorAll("[data-undel]").forEach((b) => b.addEventListener("click", async () => {
+    const it = items[b.dataset.undel];
+    const msg = panel.querySelector("#delMsg");
+    b.disabled = true;
+    try {
+      const r = fs.doc(db, "tenants", x.id, it.coll, it.id);
+      const back = { deleted: false, deletedAt: null, deletedBy: null };
+      if (it.kind === "trash") await fs.updateDoc(r, back);
+      else {
+        await fs.setDoc(r, { ...B.unpack(it.data), ...back });
+        await fs.updateDoc(fs.doc(db, "tenants", x.id, "deletedArchive", it.archiveId), { restoredAt: fs.serverTimestamp(), restoredBy: t("owner_label") });
+      }
+      // الموظف: حساب الدخول بتاعه يرجع شغال
+      const uid = it.kind === "trash" ? it.data.uid : (it.data || {}).uid;
+      if (it.coll === "employees" && uid) await fs.updateDoc(fs.doc(db, "users", uid), { status: "active" }).catch(() => {});
+      await fs.addDoc(fs.collection(db, "tenants", x.id, "auditLog"), { action: "restore", entity: it.coll, entityId: it.id, label: it.label || "",
+        before: null, after: null, actorUid: "owner", actorName: t("owner_label"), actorType: "owner", at: fs.serverTimestamp() }).catch(() => {});
+      msg.className = "small mb-2 text-success fw-semibold"; msg.textContent = `${t("restored_item")} ${it.label || it.id}`;
+      b.closest("tr").remove();
+    } catch (e) { console.error(e); msg.className = "small mb-2 text-danger"; msg.textContent = `${t("err_generic")} (${e.code || e.message})`; b.disabled = false; }
+  }));
+}
+
 // نسخة تلقائية يومية لكل أكاديمية شغالة لما المالك يفتح اللوحة (في الخلفية، واحدة ورا التانية)
 async function autoBackups() {
   const line = document.getElementById("autoBk");
@@ -299,8 +372,7 @@ async function autoBackups() {
   for (const x of tenants.filter((y) => y.status === "active" && B.backupDue(y.lastBackupAt))) {
     try {
       line.textContent = `${t("auto_backup_running")} ${x.name}…`;
-      await B.makeBackup(x.id, { kind: "auto", by: t("owner_label") });
-      await B.pruneBackups(x.id, { owner: true });
+      if (await B.autoBackupIfNeeded(x.id, x.lastBackupAt, t("owner_label"))) await B.pruneBackups(x.id, { owner: true });
     } catch (e) { console.error("auto backup", x.name, e); }
   }
   line.textContent = "";

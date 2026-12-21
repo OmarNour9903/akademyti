@@ -1,7 +1,7 @@
 // لوحة المالك: الباقات وفوترة كل أكاديمية والفواتير
-import { db, fs } from "./firebase.js?v=20261221040115";
-import { t } from "./i18n.js?v=20261221040115";
-import * as BL from "./billing.js?v=20261221040115";
+import { db, fs } from "./firebase.js?v=20261221182630";
+import { t } from "./i18n.js?v=20261221182630";
+import * as BL from "./billing.js?v=20261221182630";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-US")} ${t("currency")}`;

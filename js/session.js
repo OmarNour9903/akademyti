@@ -1,5 +1,5 @@
-import { auth, db, authMod, fs } from "./firebase.js?v=20261221040115";
-import { OWNER_EMAIL } from "./config.js?v=20261221040115";
+import { auth, db, authMod, fs } from "./firebase.js?v=20261221182630";
+import { OWNER_EMAIL } from "./config.js?v=20261221182630";
 
 export const isOwnerUser = (user) => !!user && user.email && user.email.toLowerCase() === OWNER_EMAIL.toLowerCase();
 

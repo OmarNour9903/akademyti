@@ -298,12 +298,12 @@ service cloud.firestore {
         }
       }
 
-      // ===== اللي اتمسح نهائي من السلة: بيتحفظ نسخة منه 30 يوم =====
+      // ===== اللي اتمسح نهائي من السلة: بيتحفظ نسخة منه 180 يوم (المالك شايفها، والمدير ميقدرش يمسحها) =====
       match /deletedArchive/{id} {
         allow read: if isTenantAdmin(t);
         allow create: if isTenantAdmin(t) && request.resource.data.deletedByUid == request.auth.uid;
         allow update: if isTenantAdmin(t) && changed().hasOnly(['restoredAt', 'restoredBy']);
-        allow delete: if isTenantAdmin(t) && resource.data.deletedAt < request.time - duration.value(30, 'd');
+        allow delete: if false;
       }
 
       // الفروع والقاعات: كل اللي في الأكاديمية يقراها (للأسماء والمواعيد)، والمدير بس اللي يعدّل

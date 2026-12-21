@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261221040115";
-import { t } from "../i18n.js?v=20261221040115";
-import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261221040115";
-import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261221040115";
+import { db, fs } from "../firebase.js?v=20261221182630";
+import { t } from "../i18n.js?v=20261221182630";
+import { esc, toast, UserError, confirmBox, isPreview } from "../util.js?v=20261221182630";
+import { col, ref, audit, session, DEFAULT_CODES, codeFormat, formatCode, resetCodeCache } from "../data.js?v=20261221182630";
 
 const ENTITIES = [["students", "students"], ["courses", "courses"], ["instructors", "instructors"], ["employees", "employees"], ["groups", "groups_suffix"]];
 
@@ -10,8 +10,8 @@ export async function render(root) {
   resetCodeCache();
   const fmts = {};
   for (const [k] of ENTITIES) fmts[k] = await codeFormat(k);
-  const { loadAttPolicy } = await import("../ops.js?v=20261221040115");
-  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261221040115");
+  const { loadAttPolicy } = await import("../ops.js?v=20261221182630");
+  const { PORTAL_KEYS, loadVisibility } = await import("../visibility.js?v=20261221182630");
   const vis = await loadVisibility();
   const pol = await loadAttPolicy();
   const cats = (await fs.getDocs(col("expenseCategories"))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((x) => !x.deleted);
@@ -64,7 +64,8 @@ export async function render(root) {
       <button id="saveCodes" class="btn btn-brand">${t("save")}</button>
     </div></div>
   </div>`;
-  Promise.all([import("../payreq.js?v=20261221040115"), import("../money.js?v=20261221040115")]).then(async ([pr, mo]) => pr.payMethodsSettings(root.querySelector("#payMethodsBox"), await mo.myTreasuries()));
+  Promise.all([import("../payreq.js?v=20261221182630"), import("../money.js?v=20261221182630")]).then(async ([pr, mo]) => pr.payMethodsSettings(root.querySelector("#payMethodsBox"), await mo.myTreasuries()));
+  if (S.role === "admin" && !isPreview()) backupCard(root);
   const rows = [...root.querySelectorAll("tr[data-ent]")];
   const read = (tr) => ({ prefix: tr.querySelector(".c-prefix").value.trim().toUpperCase(), sep: tr.querySelector(".c-sep").value, digits: Math.min(8, Math.max(1, Number(tr.querySelector(".c-digits").value) || 1)) });
   const preview = () => rows.forEach((tr) => {
@@ -144,4 +145,30 @@ export async function render(root) {
     await audit("delete", "expenseCategories", c.id, c.name);
     render(root);
   }));
+}
+
+// ===== نسخة احتياطية بزرار من المدير: ملف عنده + نسخة محفوظة عند المنصة =====
+function backupCard(root) {
+  root.querySelector("h1").insertAdjacentHTML("afterend", `<div class="card card-soft p-4 mb-3 d-flex flex-column flex-md-row align-items-md-center gap-3">
+    <div class="flex-grow-1"><h2 class="h6 fw-bold mb-1"><i class="bi bi-cloud-arrow-down text-brand"></i> ${t("backup_title")}</h2>
+      <p class="small text-muted mb-0">${t("backup_admin_hint")}</p></div>
+    <div class="d-flex flex-column align-items-md-end gap-1"><button type="button" class="btn btn-brand btn-wide" id="adminBk"><i class="bi bi-download"></i> ${t("backup_download")}</button>
+      <span class="small" id="adminBkMsg" role="status"></span></div></div>`);
+  const btn = root.querySelector("#adminBk"), msg = root.querySelector("#adminBkMsg");
+  btn.addEventListener("click", async () => {
+    const S = session();
+    btn.disabled = true; msg.className = "small text-muted"; msg.textContent = t("backing_up") + "…";
+    try {
+      const B = await import("../backup.js?v=20261221182630");
+      const { json } = await B.makeBackup(S.tenant.id, { kind: "admin", by: S.profile.name || "", withPayload: true });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+      a.download = `backup-${S.tenant.name}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      await audit("create", "backups", "", t("backup_title"));
+      msg.className = "small text-success fw-semibold"; msg.textContent = t("backup_admin_done");
+    } catch (e) { console.error(e); msg.className = "small text-danger"; msg.textContent = `${t("err_generic")} (${e.code || e.message})`; }
+    btn.disabled = false;
+  });
 }

@@ -708,3 +708,58 @@ body.lp { background: var(--paper); }
 .billing-cell .badge { margin-top: .25rem; margin-inline-end: .25rem; }
 .peak-codes { display: flex; flex-wrap: wrap; gap: .3rem; max-height: 160px; overflow-y: auto; }
 .bill-card .stat-tile, .card .stat-tile { height: 100%; }
+
+/* ===== لوحة مالك المنصة ===== */
+.owner-main { max-width: 1320px; margin-inline: auto; }
+.owner-tabs { display: inline-flex; gap: .25rem; padding: .25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 999px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.owner-tabs::-webkit-scrollbar { display: none; }
+.owner-tab { border: 0; background: transparent; color: var(--ink-soft); font-weight: 600; padding: .55rem 1.1rem; border-radius: 999px; white-space: nowrap; display: inline-flex; align-items: center; gap: .4rem; min-height: 40px; }
+.owner-tab:hover { color: var(--ink); }
+.owner-tab.active { background: var(--ink); color: #fff; }
+.owner-tab:focus-visible { outline: 2px solid var(--stamp); outline-offset: 2px; }
+.owner-stat { padding: 1rem 1.1rem; }
+.owner-stat .st-label { display: flex; align-items: center; gap: .35rem; }
+.owner-stat .st-value { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.owner-panel > .card { box-shadow: 0 6px 24px rgba(23, 43, 58, .07); }
+.owner-form { max-width: 620px; }
+
+.academy-card { padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+.ac-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+.ac-head h2 { line-height: 1.4; overflow-wrap: anywhere; }
+.ac-facts { margin: 0; display: grid; gap: 0; }
+.ac-facts > div { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); gap: .75rem; padding: .7rem 0; border-top: 1px solid var(--line-2); }
+.ac-facts dt { font-weight: 500; font-size: .85rem; color: var(--ink-soft); padding-top: .1rem; }
+.ac-facts dd { margin: 0; min-width: 0; }
+.ac-nums { display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .88rem; margin-top: .3rem; }
+.ac-nums b { font-weight: 700; }
+.ac-flags { display: flex; flex-wrap: wrap; gap: .4rem; }
+.ac-flags:empty { display: none; }
+.ac-flags .badge { font-weight: 500; padding: .4em .65em; }
+.ac-actions { margin-top: auto; display: flex; flex-direction: column; gap: .5rem; }
+.ac-main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+.ac-main .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; padding: .6rem .25rem; font-size: .85rem; min-height: 60px; }
+.ac-main .btn i { font-size: 1.1rem; }
+.ac-more { display: flex; justify-content: space-between; gap: .5rem; padding-top: .4rem; border-top: 1px solid var(--line-2); }
+.ac-more .btn { text-decoration: none; padding-inline: .25rem; }
+
+.plan-card { padding: 1.25rem; display: flex; flex-direction: column; gap: .9rem; }
+.plan-card.is-archived { background: var(--paper); }
+.plan-price b { font-size: 1.5rem; font-weight: 700; }
+.plan-price span { color: var(--ink-soft); font-size: .9rem; }
+.plan-facts { margin: 0; display: grid; gap: .4rem; }
+.plan-facts > div { display: flex; justify-content: space-between; gap: 1rem; font-size: .9rem; padding-bottom: .4rem; border-bottom: 1px dashed var(--line); }
+.plan-facts dt { font-weight: 400; color: var(--ink-soft); }
+.plan-facts dd { margin: 0; font-weight: 600; }
+
+@media (max-width: 767.98px) {
+  .owner-tabs { display: flex; width: 100%; }
+  .owner-tab { flex: 1; justify-content: center; padding-inline: .6rem; }
+  .owner-stat { flex-direction: column; align-items: flex-start; justify-content: flex-start; padding: .85rem 1rem; }
+  .owner-stat .st-value { font-size: 1.3rem; }
+  .academy-card, .plan-card { padding: 1rem !important; }
+  .ac-facts > div { grid-template-columns: 1fr; gap: .2rem; }
+  .owner-main .content, .owner-main { padding-bottom: calc(2rem + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 380px) {
+  .owner-tab span { font-size: .85rem; }
+}

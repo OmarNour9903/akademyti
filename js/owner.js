@@ -1,9 +1,9 @@
-import "./update-check.js?v=20261220100009";
-import { db, fs, createAccount } from "./firebase.js?v=20261220100009";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261220100009";
-import { requireSession, logout } from "./session.js?v=20261220100009";
-import * as B from "./backup.js?v=20261220100009";
-import * as OB from "./owner-billing.js?v=20261220100009";
+import "./update-check.js?v=20261221035936";
+import { db, fs, createAccount } from "./firebase.js?v=20261221035936";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261221035936";
+import { requireSession, logout } from "./session.js?v=20261221035936";
+import * as B from "./backup.js?v=20261221035936";
+import * as OB from "./owner-billing.js?v=20261221035936";
 
 applyI18n();
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); loadTenants(); });
@@ -47,30 +47,52 @@ function subBadge(x) {
   return `<span class="badge ${n <= 7 ? "text-bg-warning" : "text-bg-success"}">${t("sub_days_left").replace("{n}", n)}</span>`;
 }
 
+// ===== التبويبات: الأكاديميات / الباقات / أكاديمية جديدة =====
+const tabs = [...document.querySelectorAll("[data-tab]")];
+function showTab(name) {
+  tabs.forEach((b) => { const on = b.dataset.tab === name; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+  document.querySelectorAll("[data-pane]").forEach((p) => p.classList.toggle("d-none", p.dataset.pane !== name));
+  closePanel();
+}
+tabs.forEach((b) => b.addEventListener("click", () => showTab(b.dataset.tab)));
+
+const backupTxt = (x) => (x.lastBackupAt ? asDate(x.lastBackupAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—");
+const stat = (icon, label, id) => `<div class="col-6 col-lg-3"><div class="stat-tile owner-stat"><span class="st-label"><i class="bi ${icon}"></i> ${label}</span><span class="st-value" id="${id}">…</span></div></div>`;
+
 async function loadTenants() {
   const rows = document.getElementById("tenantRows");
   const snap = await fs.getDocs(fs.query(fs.collection(db, "tenants"), fs.orderBy("createdAt", "desc")));
   tenants = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-  if (!tenants.length) { rows.innerHTML = `<tr><td colspan="7" class="text-muted text-center">${t("no_academies")}</td></tr>`; return; }
-  rows.innerHTML = tenants.map((x, i) => `<tr>
-    <td><div class="fw-semibold">${esc(x.name)}</div><div class="small text-muted" dir="ltr">${esc(x.adminEmail || "-")}</div></td>
-    <td><div>${t("plan_" + planOf(x))}</div><div class="small text-muted" dir="ltr">${fmtD(asDate(x.startDate))} → ${fmtD(asDate(x.endDate))}</div></td>
-    <td>${subBadge(x)}</td>
-    <td class="billing-cell" data-bill="${i}">…</td>
-    <td><span class="badge ${x.status === "active" ? "text-bg-success" : "text-bg-secondary"}">${esc(t(x.status))}</span></td>
-    <td class="small text-muted" dir="ltr">${x.lastBackupAt ? asDate(x.lastBackupAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—"}</td>
-    <td class="text-end"><div class="d-flex flex-wrap gap-1 justify-content-end">
-      <button class="btn btn-sm btn-outline-primary btn-wide" data-plan="${i}"><i class="bi bi-calendar2-check"></i> ${t("subscription")}</button>
-      <button class="btn btn-sm btn-outline-primary btn-wide" data-billing="${i}"><i class="bi bi-receipt"></i> ${t("billing")}</button>
-      <button class="btn btn-sm btn-outline-secondary btn-wide" data-bk="${i}"><i class="bi bi-cloud-arrow-down"></i> ${t("backups")}</button>
-      <button class="btn btn-sm btn-outline-secondary" data-status="${i}">${x.status === "active" ? t("suspend") : t("activate")}</button>
-      <button class="btn btn-sm btn-outline-danger btn-wide" data-wipe="${i}"><i class="bi bi-eraser"></i> ${t("wipe_data")}</button>
-    </div></td></tr>`).join("");
+  const stats = document.getElementById("ownerStats");
+  if (!tenants.length) { stats.innerHTML = ""; rows.innerHTML = `<div class="col-12"><div class="card card-soft p-4 text-muted text-center">${t("no_academies")}</div></div>`; return; }
+  stats.innerHTML = stat("bi-buildings", t("academies_active"), "stAc") + stat("bi-people", t("active_now"), "stSt")
+    + stat("bi-cash-coin", t("expected_this_cycle"), "stAm") + stat("bi-receipt", t("unpaid_short"), "stUn");
+  rows.innerHTML = tenants.map((x, i) => `<div class="col-md-6 col-xxl-4"><article class="card card-soft academy-card h-100">
+    <header class="ac-head">
+      <div class="min-w-0"><h2 class="h6 fw-bold mb-1">${esc(x.name)}</h2><div class="small text-muted text-truncate" dir="ltr">${esc(x.adminEmail || "-")}</div></div>
+      <span class="badge ${x.status === "active" ? "text-bg-success" : "text-bg-secondary"}">${esc(t(x.status))}</span>
+    </header>
+    <dl class="ac-facts">
+      <div><dt>${t("subscription")}</dt><dd><div class="d-flex flex-wrap align-items-center gap-2">${t("plan_" + planOf(x))} ${subBadge(x)}</div>
+        <div class="small text-muted" dir="ltr">${fmtD(asDate(x.startDate))} → ${fmtD(asDate(x.endDate))}</div></dd></div>
+      <div><dt>${t("billing")}</dt><dd data-bill="${i}"><span class="placeholder-glow"><span class="placeholder col-8"></span></span></dd></div>
+      <div><dt>${t("last_backup")}</dt><dd dir="ltr" class="text-muted small">${backupTxt(x)}</dd></div>
+    </dl>
+    <div class="ac-flags" data-flags="${i}"></div>
+    <footer class="ac-actions">
+      <div class="ac-main">
+        <button class="btn btn-outline-primary" data-billing="${i}"><i class="bi bi-receipt"></i><span>${t("billing")}</span></button>
+        <button class="btn btn-outline-primary" data-plan="${i}"><i class="bi bi-calendar2-check"></i><span>${t("subscription")}</span></button>
+        <button class="btn btn-outline-secondary" data-bk="${i}"><i class="bi bi-cloud-arrow-down"></i><span>${t("backups")}</span></button>
+      </div>
+      <div class="ac-more">
+        <button class="btn btn-sm btn-link text-secondary" data-status="${i}"><i class="bi ${x.status === "active" ? "bi-pause-circle" : "bi-play-circle"}"></i> ${x.status === "active" ? t("suspend") : t("activate")}</button>
+        <button class="btn btn-sm btn-link text-danger" data-wipe="${i}"><i class="bi bi-eraser"></i> ${t("wipe_data")}</button>
+      </div>
+    </footer>
+  </article></div>`).join("");
   rows.querySelectorAll("[data-plan]").forEach((b) => b.addEventListener("click", () => openPlan(tenants[b.dataset.plan])));
   rows.querySelectorAll("[data-billing]").forEach((b) => b.addEventListener("click", () => OB.openBilling(tenants[b.dataset.billing], panelApi, loadTenants)));
-  // الفوترة لكل أكاديمية (الباقة والدورة والقمة والمبلغ المتوقع والفواتير)
-  tenants.forEach((x, i) => OB.summary(x.id).then((s) => { const c = rows.querySelector(`[data-bill="${i}"]`); if (c) c.innerHTML = OB.summaryCell(s); })
-    .catch((e) => { console.error(e); const c = rows.querySelector(`[data-bill="${i}"]`); if (c) c.textContent = "—"; }));
   rows.querySelectorAll("[data-bk]").forEach((b) => b.addEventListener("click", () => openBackups(tenants[b.dataset.bk])));
   rows.querySelectorAll("[data-wipe]").forEach((b) => b.addEventListener("click", () => openWipe(tenants[b.dataset.wipe].id, tenants[b.dataset.wipe])));
   rows.querySelectorAll("[data-status]").forEach((b) => b.addEventListener("click", async () => {
@@ -79,6 +101,20 @@ async function loadTenants() {
     await fs.updateDoc(fs.doc(db, "tenants", x.id), { status: x.status === "active" ? "suspended" : "active" });
     loadTenants();
   }));
+  // الفوترة لكل أكاديمية + الأرقام اللي فوق
+  const sums = await Promise.all(tenants.map((x, i) => OB.summary(x.id).then((s) => {
+    const c = rows.querySelector(`[data-bill="${i}"]`), f = rows.querySelector(`[data-flags="${i}"]`);
+    if (c) c.innerHTML = OB.summaryCell(s);
+    if (f) f.innerHTML = OB.summaryFlags(s);
+    return s;
+  }).catch((e) => { console.error(e); const c = rows.querySelector(`[data-bill="${i}"]`); if (c) c.textContent = "—"; return null; })));
+  const ok = sums.filter(Boolean);
+  const set = (id, v) => { const el = document.getElementById(id); if (el) el.innerHTML = v; };
+  set("stAc", `${tenants.filter((x) => x.status === "active").length} <small class="text-muted fs-6">/ ${tenants.length}</small>`);
+  set("stSt", ok.reduce((a, s) => a + (s.current || 0), 0));
+  set("stAm", `${Math.round(ok.reduce((a, s) => a + (s.amount ? s.amount.total : 0), 0)).toLocaleString("en-US")} <small class="fs-6">${t("currency")}</small>`);
+  const unpaid = ok.reduce((a, s) => a + s.unpaid, 0);
+  set("stUn", unpaid ? `<span class="text-danger">${unpaid}</span>` : "0");
 }
 
 function openPlan(x) {
@@ -162,13 +198,13 @@ async function openBackups(x) {
     const box = panel.querySelector("#bkList");
     const list = await B.listBackups(x.id).catch((e) => { console.error(e); return []; });
     if (!list.length) { box.innerHTML = `<p class="text-muted mb-0">${t("no_backups")}</p>`; return; }
-    box.innerHTML = `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    box.innerHTML = `<div class="table-responsive"><table class="table table-sm align-middle mb-0 stackable">
       <thead><tr><th>${t("date")}</th><th>${t("type")}</th><th>${t("bk_contents")}</th><th>${t("size")}</th><th></th></tr></thead>
-      <tbody>${list.map((b, i) => `<tr><td dir="ltr" class="text-nowrap">${b.createdAt ? asDate(b.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "…"}</td>
-        <td>${esc(kindLabel(b.kind))}${b.by ? `<div class="small text-muted">${esc(b.by)}</div>` : ""}</td>
-        <td class="small">${["students", "groups", "enrollments", "payments"].map((c) => `${collName(c)}: <b>${(b.counts || {})[c] ?? 0}</b>`).join(" · ")}</td>
-        <td class="small">${sizeKb(b.size)}</td>
-        <td class="text-end text-nowrap"><button class="btn btn-sm btn-outline-secondary" data-dl="${i}" title="${t("download")}" aria-label="${t("download")}"><i class="bi bi-download"></i></button>
+      <tbody>${list.map((b, i) => `<tr><td dir="ltr" class="text-nowrap" data-label="${t("date")}">${b.createdAt ? asDate(b.createdAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "…"}</td>
+        <td data-label="${t("type")}">${esc(kindLabel(b.kind))}${b.by ? `<div class="small text-muted">${esc(b.by)}</div>` : ""}</td>
+        <td class="small" data-label="${t("bk_contents")}">${["students", "groups", "enrollments", "payments"].map((c) => `${collName(c)}: <b>${(b.counts || {})[c] ?? 0}</b>`).join(" · ")}</td>
+        <td class="small" data-label="${t("size")}">${sizeKb(b.size)}</td>
+        <td class="text-end text-nowrap" data-label=""><button class="btn btn-sm btn-outline-secondary" data-dl="${i}" title="${t("download")}" aria-label="${t("download")}"><i class="bi bi-download"></i></button>
           <button class="btn btn-sm btn-outline-primary btn-wide" data-rs="${i}"><i class="bi bi-arrow-counterclockwise"></i> ${t("restore")}</button></td></tr>`).join("")}</tbody></table></div>`;
     box.querySelectorAll("[data-dl]").forEach((b) => b.addEventListener("click", async () => {
       const bk = list[b.dataset.dl];
@@ -201,10 +237,10 @@ async function openRestore(x, bk, say, drawList) {
   const rows = Object.entries(diffs).filter(([, d]) => d.missing.length || d.changed.length || d.added.length);
   box.innerHTML = `<h3 class="h6 fw-bold mb-1">${t("restore_from")} <bdi dir="ltr">${esc(when)}</bdi></h3>
     <p class="small text-muted mb-2">${t("restore_hint")}</p>
-    ${rows.length ? `<div class="table-responsive"><table class="table table-sm align-middle">
+    ${rows.length ? `<div class="table-responsive"><table class="table table-sm align-middle stackable">
       <thead><tr><th>${t("section")}</th><th>${t("bk_missing")}</th><th>${t("bk_changed")}</th><th>${t("bk_added")}</th><th></th></tr></thead>
-      <tbody>${rows.map(([c, d]) => `<tr><td>${esc(collName(c))}</td><td class="${d.missing.length ? "text-danger fw-semibold" : ""}">${d.missing.length}</td><td>${d.changed.length}</td><td class="text-muted">${d.added.length}</td>
-        <td class="text-end">${d.missing.length || d.changed.length ? `<button class="btn btn-sm btn-outline-primary btn-wide" data-pick="${c}">${t("choose_items")}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
+      <tbody>${rows.map(([c, d]) => `<tr><td data-label="${t("section")}" class="fw-semibold">${esc(collName(c))}</td><td data-label="${t("bk_missing")}" class="${d.missing.length ? "text-danger fw-semibold" : ""}">${d.missing.length}</td><td data-label="${t("bk_changed")}">${d.changed.length}</td><td data-label="${t("bk_added")}" class="text-muted">${d.added.length}</td>
+        <td class="text-end" data-label="">${d.missing.length || d.changed.length ? `<button class="btn btn-sm btn-outline-primary btn-wide" data-pick="${c}">${t("choose_items")}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>
       <div id="pickBox"></div>` : `<p class="text-success">${t("bk_same")}</p>`}
     <div class="card p-3 mt-3 wipe-card">
       <h4 class="h6 fw-bold text-danger mb-1"><i class="bi bi-exclamation-octagon"></i> ${t("restore_full")}</h4>
@@ -363,7 +399,8 @@ document.getElementById("tenantForm").addEventListener("submit", async (ev) => {
     await batch.commit();
     ev.target.reset(); nStart.value = isoDay(new Date()); syncNew();
     showAlert(t("created_ok"), "success");
-    loadTenants();
+    await loadTenants();
+    showTab("academies");
   } catch (err) {
     console.error(err);
     showAlert(err.code === "auth/email-already-in-use" ? "الإيميل ده مستخدم قبل كده." : t("err_generic"));

@@ -1,7 +1,7 @@
 // لوحة المالك: الباقات وفوترة كل أكاديمية والفواتير
-import { db, fs } from "./firebase.js?v=20261220100009";
-import { t } from "./i18n.js?v=20261220100009";
-import * as BL from "./billing.js?v=20261220100009";
+import { db, fs } from "./firebase.js?v=20261221035936";
+import { t } from "./i18n.js?v=20261221035936";
+import * as BL from "./billing.js?v=20261221035936";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${(Math.round((Number(n) || 0) * 100) / 100).toLocaleString("en-US")} ${t("currency")}`;
@@ -19,16 +19,19 @@ const limitTxt = (v) => (v ? v : t("unlimited"));
 
 export async function renderPlans(box, panel) {
   const plans = await loadPlans();
-  box.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-2"><h2 class="h5 fw-bold mb-0"><i class="bi bi-tags text-brand"></i> ${t("plans")}</h2>
-      <button type="button" class="btn btn-brand btn-sm btn-wide ms-auto" id="planAdd"><i class="bi bi-plus-lg"></i> ${t("add_plan")}</button></div>
-    <p class="small text-muted mb-3">${t("plans_hint")}</p>
-    ${plans.length ? `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
-      <thead><tr><th>${t("plan_name")}</th><th>${t("price_per_student")}</th><th>${t("min_monthly")}</th><th>${t("max_students")}</th><th>${t("max_branches")}</th><th>${t("status")}</th><th></th></tr></thead>
-      <tbody>${plans.map((p, i) => `<tr class="${p.status === "archived" ? "text-muted" : ""}"><td class="fw-semibold">${esc(p.name)}</td><td>${money(p.pricePerStudent)}</td><td>${money(p.minMonthly)}</td>
-        <td>${limitTxt(p.maxStudents)}</td><td>${limitTxt(p.maxBranches)}</td><td>${t(p.status === "archived" ? "archived_plan" : "active_plan")}</td>
-        <td class="text-end"><button class="btn btn-sm btn-outline-secondary" data-pedit="${i}" aria-label="${t("edit")}" title="${t("edit")}"><i class="bi bi-pencil"></i></button>
-          <button class="btn btn-sm btn-outline-secondary btn-wide" data-parch="${i}">${t(p.status === "archived" ? "unarchive" : "archive")}</button></td></tr>`).join("")}</tbody></table></div>`
-      : `<p class="text-muted mb-0">${t("no_plans")}</p>`}`;
+  const row = (label, v) => `<div><dt>${label}</dt><dd>${v}</dd></div>`;
+  box.innerHTML = `<div class="d-flex flex-wrap align-items-center gap-2 mb-1"><h2 class="h5 fw-bold mb-0">${t("plans")}</h2>
+      <button type="button" class="btn btn-brand btn-wide ms-auto" id="planAdd"><i class="bi bi-plus-lg"></i> ${t("add_plan")}</button></div>
+    <p class="small text-muted mb-4">${t("plans_hint")}</p>
+    ${plans.length ? `<div class="row g-3">${plans.map((p, i) => `<div class="col-sm-6 col-xl-4"><article class="card card-soft plan-card h-100 ${p.status === "archived" ? "is-archived" : ""}">
+      <div class="d-flex align-items-start gap-2"><h3 class="h6 fw-bold mb-0 flex-grow-1">${esc(p.name)}</h3>
+        <span class="badge ${p.status === "archived" ? "text-bg-secondary" : "text-bg-success"}">${t(p.status === "archived" ? "archived_plan" : "active_plan")}</span></div>
+      <div class="plan-price"><b>${money(p.pricePerStudent)}</b> <span>/ ${t("per_student")}</span></div>
+      <dl class="plan-facts">${row(t("min_monthly"), money(p.minMonthly))}${row(t("max_students"), limitTxt(p.maxStudents))}${row(t("max_branches"), limitTxt(p.maxBranches))}</dl>
+      <div class="d-flex gap-2 mt-auto"><button class="btn btn-outline-primary flex-fill" data-pedit="${i}"><i class="bi bi-pencil"></i> ${t("edit")}</button>
+        <button class="btn btn-outline-secondary flex-fill" data-parch="${i}">${t(p.status === "archived" ? "unarchive" : "archive")}</button></div>
+    </article></div>`).join("")}</div>`
+      : `<div class="card card-soft p-4 text-muted text-center">${t("no_plans")}</div>`}`;
   const reload = () => renderPlans(box, panel);
   box.querySelector("#planAdd").addEventListener("click", () => planForm(null, panel, reload));
   box.querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => planForm(plans[b.dataset.pedit], panel, reload)));
@@ -90,12 +93,16 @@ export async function summary(tid) {
 }
 export function summaryCell(s) {
   if (!s) return "…";
-  const head = s.snap ? `<div>${esc(s.billing.planName || t("custom_pricing"))}${s.billing.isCustom ? ` <span class="badge text-bg-light">${t("custom_pricing")}</span>` : ""}</div>` : `<div class="text-muted">${t("billing_free")}</div>`;
-  return `${head}<div class="small text-muted"><span dir="ltr">${fmtIso(s.cyc.start)} → ${fmtIso(s.cyc.end)}</span></div>
-    <div class="small">${t("peak_short")}: <b>${s.peak}</b> · ${t("now_short")}: ${s.current}${s.amount ? ` · ${t("expected_short")}: <b>${money(s.amount.total)}</b>` : ""}</div>
-    ${s.overStudents || s.overBranches ? `<span class="badge text-bg-warning">${t("over_limit")}</span>` : ""}
-    ${s.unpaid ? `<span class="badge text-bg-danger">${t("unpaid_invoices").replace("{n}", s.unpaid)}</span>` : ""}
-    ${s.due.length ? `<span class="badge text-bg-info">${t("invoice_due")}</span>` : ""}`;
+  const head = s.snap ? `<div class="fw-semibold">${esc(s.billing.planName || t("custom_pricing"))}${s.billing.isCustom ? ` <span class="badge text-bg-light">${t("custom_pricing")}</span>` : ""}</div>`
+    : `<div class="text-muted">${t("billing_free")}</div>`;
+  return `${head}<div class="small text-muted" dir="ltr">${fmtIso(s.cyc.start)} → ${fmtIso(s.cyc.end)}</div>
+    <div class="ac-nums"><span>${t("peak_short")} <b>${s.peak}</b></span><span>${t("now_short")} <b>${s.current}</b></span>${s.amount ? `<span>${t("expected_short")} <b>${money(s.amount.total)}</b></span>` : ""}</div>`;
+}
+export function summaryFlags(s) {
+  if (!s) return "";
+  return [s.overStudents || s.overBranches ? `<span class="badge text-bg-warning"><i class="bi bi-exclamation-triangle"></i> ${t("over_limit")}</span>` : "",
+    s.unpaid ? `<span class="badge text-bg-danger"><i class="bi bi-receipt"></i> ${t("unpaid_invoices").replace("{n}", s.unpaid)}</span>` : "",
+    s.due.length ? `<span class="badge text-bg-info"><i class="bi bi-hourglass-bottom"></i> ${t("invoice_due")}</span>` : ""].join("");
 }
 
 // العد اليومي من جهاز المالك (الرقم ده اللي تقدر تثق فيه)
@@ -124,7 +131,7 @@ export async function openBilling(x, panel, onChange) {
     </div>
     ${s.usage && (s.usage.peakCodes || []).length ? `<details class="small mb-4"><summary>${t("peak_codes")} (${s.usage.peakCodes.length})</summary><div class="peak-codes mt-2">${s.usage.peakCodes.map((c) => `<bdi class="code-chip">${esc(c)}</bdi>`).join(" ")}</div></details>` : ""}
 
-    <h3 class="h6 fw-bold mb-2">${t("billing_settings")}</h3>
+    <h3 class="h6 fw-bold mb-2 pt-3 border-top">${t("billing_settings")}</h3>
     ${active ? "" : `<p class="small text-muted mb-2">${t("billing_free_hint")}</p>`}
     <form id="blF" class="row g-3 mb-2" novalidate>
       <div class="col-md-4"><label class="form-label" for="blPlan">${t("plan")}</label>
@@ -144,7 +151,7 @@ export async function openBilling(x, panel, onChange) {
       <div><label class="form-label small" for="extEnd">${t("extend_cycle")}</label><input id="extEnd" type="date" class="form-control form-control-sm" value="${s.cyc.end}" min="${s.cyc.start}"></div>
       <button type="submit" class="btn btn-sm btn-outline-primary btn-wide">${t("save")}</button></form>` : ""}
 
-    <h3 class="h6 fw-bold mb-2 mt-3">${t("invoices")}</h3>
+    <h3 class="h6 fw-bold mb-2 pt-3 border-top">${t("invoices")}</h3>
     ${s.due.length ? `<div class="alert alert-info py-2 d-flex flex-wrap align-items-center gap-2">${t("cycle_ended_no_invoice")} <b dir="ltr">${fmtIso(s.due[0].start)} → ${fmtIso(s.due[0].end)}</b>
       <button type="button" class="btn btn-sm btn-brand btn-wide ms-auto" id="issue">${t("issue_invoice")}</button></div>` : ""}
     <div id="invList">${invoiceTable(s.invoices, true)}</div>
@@ -193,15 +200,15 @@ export async function openBilling(x, panel, onChange) {
 
 export function invoiceTable(list, owner = false) {
   if (!list.length) return `<p class="text-muted small mb-0">${t("no_invoices")}</p>`;
-  return `<div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  return `<div class="table-responsive"><table class="table table-sm align-middle mb-0 stackable">
     <thead><tr><th>${t("invoice_no")}</th><th>${t("cycle")}</th><th>${t("cycle_peak")}</th><th>${t("total")}</th><th>${t("status")}</th>${owner ? "<th></th>" : ""}</tr></thead>
-    <tbody>${list.map((i) => `<tr><td class="font-monospace small">${esc(i.no)}</td><td class="small" dir="ltr">${fmtIso(i.cycleStart)} → ${fmtIso(i.cycleEnd)}</td>
-      <td>${i.peak}${i.peakDate ? ` <span class="small text-muted" dir="ltr">(${fmtIso(i.peakDate)})</span>` : ""}</td>
-      <td class="fw-semibold">${money(i.total)}<div class="small text-muted fw-normal">${i.usedMin ? t("min_applied") : `${i.peak} × ${money(i.pricePerStudent)}`}</div></td>
-      <td><span class="badge ${i.status === "paid" ? "text-bg-success" : i.status === "cancelled" ? "text-bg-secondary" : "text-bg-danger"}">${t("inv_" + i.status)}</span>
+    <tbody>${list.map((i) => `<tr><td class="font-monospace small" data-label="${t("invoice_no")}">${esc(i.no)}</td><td class="small" dir="ltr" data-label="${t("cycle")}">${fmtIso(i.cycleStart)} → ${fmtIso(i.cycleEnd)}</td>
+      <td data-label="${t("cycle_peak")}">${i.peak}${i.peakDate ? ` <span class="small text-muted" dir="ltr">(${fmtIso(i.peakDate)})</span>` : ""}</td>
+      <td class="fw-semibold" data-label="${t("total")}">${money(i.total)}<div class="small text-muted fw-normal">${i.usedMin ? t("min_applied") : `${i.peak} × ${money(i.pricePerStudent)}`}</div></td>
+      <td data-label="${t("status")}"><span class="badge ${i.status === "paid" ? "text-bg-success" : i.status === "cancelled" ? "text-bg-secondary" : "text-bg-danger"}">${t("inv_" + i.status)}</span>
         ${i.status === "paid" && i.payment ? `<div class="small text-muted">${fmtIso(i.payment.date)} · ${t("pm_" + i.payment.method)}${i.payment.ref ? ` · ${esc(i.payment.ref)}` : ""}</div>` : ""}
         ${i.status === "cancelled" ? `<div class="small text-muted">${esc(i.cancelReason || "")}</div>` : ""}</td>
-      ${owner ? `<td class="text-end text-nowrap">${i.status === "unpaid" ? `<button class="btn btn-sm btn-success btn-wide" data-pay="${i.id}">${t("record_payment")}</button>
+      ${owner ? `<td class="text-end" data-label="">${i.status === "unpaid" ? `<button class="btn btn-sm btn-success btn-wide" data-pay="${i.id}">${t("record_payment")}</button>
         <button class="btn btn-sm btn-outline-secondary" data-icancel="${i.id}">${t("cancel_invoice")}</button>` : ""}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
 }
 

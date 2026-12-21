@@ -1109,7 +1109,12 @@ const dict = {
     over_branch_limit: "عدّيت حد الفروع في باقتك ({n}). الفرع اتضاف، وتقدر تكلّم إدارة المنصة لو عايز باقة أكبر.",
     currency: "ج.م",
     payment_method: "طريقة الدفع",
-    total: "الإجمالي"
+    total: "الإجمالي",
+    academies_active: "الأكاديميات الشغالة",
+    expected_this_cycle: "المتوقع الدورة دي",
+    unpaid_short: "فواتير مش مدفوعة",
+    per_student: "طالب",
+    new_academy_hint: "بيتعمل حساب لمدير الأكاديمية بالإيميل وكلمة المرور دي، وهو يغيّرها بعد أول دخول."
   },
   en: {
     brand: "Akademyti",
@@ -2221,7 +2226,12 @@ const dict = {
     over_branch_limit: "You're over your plan's branch limit ({n}). The branch was added; contact the platform for a bigger plan.",
     currency: "EGP",
     payment_method: "Payment method",
-    total: "Total"
+    total: "Total",
+    academies_active: "Active academies",
+    expected_this_cycle: "Expected this cycle",
+    unpaid_short: "Unpaid invoices",
+    per_student: "student",
+    new_academy_hint: "An admin account is created with this email and password; they can change it after the first login."
   }
 };
 

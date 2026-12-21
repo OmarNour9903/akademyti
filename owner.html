@@ -21,37 +21,38 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261220100009">
+  <link rel="stylesheet" href="css/style.css?v=20261221035936">
   <title>أكاديميتي | مالك المنصة</title>
 </head>
 <body>
   <nav class="topbar">
     <span class="fw-bold text-brand fs-5"><img src="img/logo.svg" alt="" class="brand-mark"> <span data-i18n="brand">أكاديميتي</span></span>
-    <span class="text-muted" data-i18n="owner_console">لوحة مالك المنصة</span>
+    <span class="text-muted d-none d-md-inline" data-i18n="owner_console">لوحة مالك المنصة</span>
     <div class="ms-auto d-flex gap-2">
       <button id="langBtn" class="btn btn-light btn-sm" data-i18n="lang">English</button>
-      <button id="logoutBtn" class="btn btn-outline-danger btn-sm"><i class="bi bi-box-arrow-right"></i> <span data-i18n="logout">خروج</span></button>
+      <button id="logoutBtn" class="btn btn-outline-danger btn-sm" aria-label="خروج"><i class="bi bi-box-arrow-right"></i> <span class="d-none d-sm-inline" data-i18n="logout">خروج</span></button>
     </div>
   </nav>
-  <main class="content container-xl">
-    <div class="row g-4">
-      <div class="col-12">
-        <div class="card card-soft p-4">
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-3"><h2 class="h5 fw-bold mb-0" data-i18n="academies">الأكاديميات</h2>
-            <span id="autoBk" class="small text-muted ms-auto" role="status"></span></div>
-          <div class="table-responsive">
-            <table class="table align-middle mb-0 owner-table">
-              <thead><tr><th data-i18n="academy_name">اسم الأكاديمية</th><th data-i18n="subscription">الاشتراك</th><th data-i18n="sub_left">المتبقي</th><th data-i18n="billing">الفوترة</th><th data-i18n="status">الحالة</th><th data-i18n="last_backup">آخر نسخة احتياطية</th><th></th></tr></thead>
-              <tbody id="tenantRows"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-      <div class="col-12 d-none" id="wipeBox"></div>
-      <div class="col-lg-6"><div class="card card-soft p-4 h-100" id="plansBox"></div></div>
-      <div class="col-lg-6">
-        <div class="card card-soft p-4">
-          <h2 class="h5 fw-bold mb-3" data-i18n="new_academy">أكاديمية جديدة</h2>
+  <main class="content container-xl owner-main">
+    <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+      <h1 class="h4 fw-bold mb-0" data-i18n="owner_console">لوحة مالك المنصة</h1>
+      <span id="autoBk" class="small text-muted ms-auto" role="status"></span>
+    </div>
+    <div class="owner-tabs mb-4" role="tablist">
+      <button type="button" class="owner-tab active" role="tab" aria-selected="true" data-tab="academies"><i class="bi bi-buildings"></i> <span data-i18n="academies">الأكاديميات</span></button>
+      <button type="button" class="owner-tab" role="tab" aria-selected="false" data-tab="plans"><i class="bi bi-tags"></i> <span data-i18n="plans">الباقات</span></button>
+      <button type="button" class="owner-tab" role="tab" aria-selected="false" data-tab="new"><i class="bi bi-plus-lg"></i> <span data-i18n="new_academy">أكاديمية جديدة</span></button>
+    </div>
+    <div id="wipeBox" class="owner-panel mb-4 d-none"></div>
+    <section data-pane="academies">
+      <div id="ownerStats" class="row g-3 mb-4"></div>
+      <div id="tenantRows" class="row g-3"></div>
+    </section>
+    <section data-pane="plans" class="d-none"><div id="plansBox"></div></section>
+    <section data-pane="new" class="d-none">
+      <div class="card card-soft p-4 owner-form">
+        <h2 class="h5 fw-bold mb-1" data-i18n="new_academy">أكاديمية جديدة</h2>
+        <p class="small text-muted mb-4" data-i18n="new_academy_hint">بيتعمل حساب لمدير الأكاديمية بالإيميل وكلمة المرور دي، وهو يغيّرها بعد أول دخول.</p>
           <div id="alertBox" class="alert d-none" role="alert"></div>
           <form id="tenantForm" novalidate>
             <div class="mb-3">
@@ -78,10 +79,9 @@
             </div>
             <button id="createBtn" type="submit" class="btn btn-brand w-100" data-i18n="create">إنشاء</button>
           </form>
-        </div>
       </div>
-    </div>
+    </section>
   </main>
-  <script type="module" src="js/owner.js?v=20261220100009"></script>
+  <script type="module" src="js/owner.js?v=20261221035936"></script>
 </body>
 </html>

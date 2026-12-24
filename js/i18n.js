@@ -1182,7 +1182,11 @@ const dict = {
     extra_this_month: "الزيادة المتوقعة الشهر ده",
     term_ended_admin: "مدة اشتراكك خلصت. كلّم إدارة المنصة للتجديد.",
     term_ending_admin: "مدة اشتراكك بتخلص خلال أسبوع. كلّم إدارة المنصة للتجديد.",
-    credit_balance: "رصيد"
+    credit_balance: "رصيد",
+    trial_until: "تجربة مجانية لحد {d}",
+    billing_after_trial: "الفوترة متجهزة وهتبدأ بعد التجربة.",
+    trial_billing_note: "الأكاديمية دي في تجربة مجانية لحد {d}: مفيش فواتير ولا مبلغ متوقع لحد ما تخلص، والشهور اللي بدأت جوه التجربة مش هتتحسب بعدين.",
+    trial_admin_note: "إنت في فترة التجربة المجانية، ومفيش أي مبالغ مستحقة. العدد اللي تحت للمتابعة بس."
   },
   en: {
     brand: "Akademyti",
@@ -2367,7 +2371,11 @@ const dict = {
     extra_this_month: "Expected extra this month",
     term_ended_admin: "Your subscription term has ended. Contact the platform to renew.",
     term_ending_admin: "Your subscription term ends within a week. Contact the platform to renew.",
-    credit_balance: "Credit"
+    credit_balance: "Credit",
+    trial_until: "Free trial until {d}",
+    billing_after_trial: "Billing is set up and starts after the trial.",
+    trial_billing_note: "This academy is on a free trial until {d}: no invoices or expected amount until it ends, and months that started during the trial are never billed.",
+    trial_admin_note: "You're on the free trial and nothing is due. The numbers below are for your information only."
   }
 };
 

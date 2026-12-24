@@ -77,7 +77,7 @@ service cloud.firestore {
       allow create: if isOwner();
       // الاشتراك (النوع والمدة) في إيد المالك بس
       allow update: if isOwner()
-        || (isTenantAdmin(t) && !changed().hasAny(['status', 'plan', 'adminUid', 'startDate', 'endDate', 'planNote', 'planHistory']));
+        || (isTenantAdmin(t) && !changed().hasAny(['status', 'plan', 'adminUid', 'startDate', 'endDate', 'planNote', 'planHistory', 'trialEnd']));
       allow delete: if false;
 
       function tPath(coll, id) { return /databases/$(database)/documents/tenants/$(t)/$(coll)/$(id); }

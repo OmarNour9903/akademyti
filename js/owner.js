@@ -1,9 +1,9 @@
-import "./update-check.js?v=20261224124913";
-import { db, fs, createAccount } from "./firebase.js?v=20261224124913";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261224124913";
-import { requireSession, logout } from "./session.js?v=20261224124913";
-import * as B from "./backup.js?v=20261224124913";
-import * as OB from "./owner-billing.js?v=20261224124913";
+import "./update-check.js?v=20261224130702";
+import { db, fs, createAccount } from "./firebase.js?v=20261224130702";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261224130702";
+import { requireSession, logout } from "./session.js?v=20261224130702";
+import * as B from "./backup.js?v=20261224130702";
+import * as OB from "./owner-billing.js?v=20261224130702";
 
 applyI18n();
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); loadTenants(); });
@@ -63,6 +63,11 @@ async function loadTenants() {
   const rows = document.getElementById("tenantRows");
   const snap = await fs.getDocs(fs.query(fs.collection(db, "tenants"), fs.orderBy("createdAt", "desc")));
   tenants = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  // الأكاديميات اللي على تجربة من قبل التعديل ده: نسجّل نهاية التجربة
+  tenants.filter((x) => x.plan === "trial" && x.endDate && !x.trialEnd).forEach((x) => {
+    x.trialEnd = isoDay(asDate(x.endDate));
+    fs.updateDoc(fs.doc(db, "tenants", x.id), { trialEnd: x.trialEnd }).catch((e) => console.error(e));
+  });
   const stats = document.getElementById("ownerStats");
   if (!tenants.length) { stats.innerHTML = ""; rows.innerHTML = `<div class="col-12"><div class="card card-soft p-4 text-muted text-center">${t("no_academies")}</div></div>`; return; }
   stats.innerHTML = stat("bi-buildings", t("academies_active"), "stAc") + stat("bi-people", t("active_now"), "stSt")
@@ -161,7 +166,7 @@ function openPlan(x) {
     msg.className = "small"; msg.textContent = "…";
     try {
       await fs.updateDoc(fs.doc(db, "tenants", x.id), {
-        plan: p, startDate: dayStart(s), endDate: e ? dayEnd(e) : null, planNote: note,
+        plan: p, startDate: dayStart(s), endDate: e ? dayEnd(e) : null, planNote: note, ...(p === "trial" && e ? { trialEnd: e } : {}),
         planHistory: fs.arrayUnion({ plan: p, start: s, end: e, note, at: isoDay(new Date()) })
       });
       msg.className = "small text-success fw-semibold"; msg.textContent = t("saved");

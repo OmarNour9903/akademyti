@@ -1,10 +1,10 @@
 // جدولة المحاضرات: مواعيد ثابتة متكررة (أيام وساعة وعدد) أو مواعيد مختلفة لكل محاضرة
-import { db, fs } from "./firebase.js?v=20261224124913";
-import { t, currentLang } from "./i18n.js?v=20261224124913";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261224124913";
-import { col, ref, audit, session } from "./data.js?v=20261224124913";
-import { today } from "./enroll.js?v=20261224124913";
-import { hoursBetween, fmtTime } from "./ops.js?v=20261224124913";
+import { db, fs } from "./firebase.js?v=20261224130702";
+import { t, currentLang } from "./i18n.js?v=20261224130702";
+import { esc, toast, openModal, UserError } from "./util.js?v=20261224130702";
+import { col, ref, audit, session } from "./data.js?v=20261224130702";
+import { today } from "./enroll.js?v=20261224130702";
+import { hoursBetween, fmtTime } from "./ops.js?v=20261224130702";
 
 // السبت الأول (زي الأسبوع في مصر)
 const DAYS = [6, 0, 1, 2, 3, 4, 5];
@@ -70,7 +70,7 @@ export async function openScheduler(group, list, done) {
     if (!rows.length) throw new UserError(mode === "fixed" ? "sched_need_days" : "sched_need_rows");
     if (rows.some((r) => !r.date)) throw new UserError("required");
     // القاعة مشغولة في نفس الوقت؟ (تحذير، والضغطة التانية بتحفظ)
-    if (group.roomId && group.mode !== "online") await (await import("./branches.js?v=20261224124913")).guardRoom(form, group.roomId, rows, { exceptGroupId: group.id });
+    if (group.roomId && group.mode !== "online") await (await import("./branches.js?v=20261224130702")).guardRoom(form, group.roomId, rows, { exceptGroupId: group.id });
     let no = list.reduce((m, x) => Math.max(m, x.no || 0), 0);
     const ids = group.instructorIds || [];
     const batch = fs.writeBatch(db);
@@ -90,7 +90,7 @@ export async function openScheduler(group, list, done) {
     if (Object.keys(sched).length) batch.update(ref("groups", group.id), sched);
     await batch.commit();
     await audit("create", "sessions", group.id, `${group.code} — ${t("plan_sessions")} (${rows.length})`, null, { mode, count: rows.length, from: rows[0].date, to: rows[rows.length - 1].date, schedule: sched.schedule });
-    import("./notify.js?v=20261224124913").then((m) => m.notifyGroup(group, "sessions_planned", { count: rows.length, from: rows[0].date })).catch(() => {});
+    import("./notify.js?v=20261224130702").then((m) => m.notifyGroup(group, "sessions_planned", { count: rows.length, from: rows[0].date })).catch(() => {});
     toast(`${t("saved")} — ${rows.length} ${t("session_unit")}`);
     done();
   }, { size: "lg", submitLabel: t("sched_create") });

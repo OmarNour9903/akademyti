@@ -1,11 +1,11 @@
-import { firebaseConfig, SDK } from "./config.js?v=20261224124913";
+import { firebaseConfig, SDK } from "./config.js?v=20261224130702";
 
 // وضع التجربة: البيانات جوه المتصفح بدل Firebase (شوف js/demo/mock.js)
 export const DEMO = (() => { try { return sessionStorage.getItem("akd_demo") === "1"; } catch (e) { return false; } })();
 
 let app = null, auth, db, authMod, fs, createAccount;
 if (DEMO) {
-  const m = await import("./demo/mock.js?v=20261224124913");
+  const m = await import("./demo/mock.js?v=20261224130702");
   ({ auth, db, authMod, fs, createAccount } = m);
 } else {
   // الثلاث ملفات بيتحملوا مع بعض بدل ورا بعض (أسرع في أول فتح)

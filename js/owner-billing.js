@@ -1,9 +1,9 @@
 // لوحة المالك: الباقات (شهر / 6 شهور / سنة) وفوترة كل أكاديمية والفواتير
 // فاتورة المدة: الأساسي × عدد الشهور مقدم. فاتورة الزيادة: آخر كل شهر على أعلى عدد طلاب، في حدود السقف.
 // الإلغاء قبل نهاية المدة: الشهور اللي استخدمها (والشهر اللي بدأه كامل) بسعر الشهر العادي، والباقي رصيد بيتخصم من الفواتير الجاية.
-import { db, fs } from "./firebase.js?v=20261224124913";
-import { t } from "./i18n.js?v=20261224124913";
-import * as BL from "./billing.js?v=20261224124913";
+import { db, fs } from "./firebase.js?v=20261224130702";
+import { t } from "./i18n.js?v=20261224130702";
+import * as BL from "./billing.js?v=20261224130702";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${BL.round2(n).toLocaleString("en-US")} ${t("currency")}`;
@@ -99,8 +99,17 @@ async function invoicesOf(tid) {
 }
 const live = (i) => i.status !== "cancelled";
 
+// التجربة المجانية: من الأكاديمية نفسها (plan = trial لحد endDate). trialEnd بيفضل محفوظ بعد ما تتحول لمدفوعة
+async function trialOf(tid) {
+  const s = await fs.getDoc(fs.doc(db, "tenants", tid)).catch(() => null);
+  const x = s && s.exists() ? s.data() : {};
+  const endIso = x.endDate && x.endDate.toDate ? BL.isoDay(x.endDate.toDate()) : "";
+  const end = x.trialEnd || (x.plan === "trial" ? endIso : "");
+  return { active: x.plan === "trial" && !!x.endDate && x.endDate.toMillis() > Date.now(), end };
+}
 export async function summary(tid) {
   const billing = await BL.loadBilling(tid);
+  const trial = await trialOf(tid);
   const cyc = BL.currentCycle(billing);
   const v2 = BL.isV2(billing);
   const [usage, allUsage, invoices, branches] = await Promise.all([
@@ -125,19 +134,26 @@ export async function summary(tid) {
       if (a.overage > 0 && !invoices.some((i) => live(i) && i.type === "overage" && i.cycleStart === c.start)) due.push({ kind: "overage", term: tm, cycle: c, usage: u, amount: a.overage, calc: a });
     });
   });
+  // وقت التجربة مفيش فواتير خالص، وبعدها أي مدة أو شهر بدأ جوه التجربة مبيتحسبش
+  const dueNow = trial.active ? [] : due.filter((d) => !trial.end || (d.kind === "term" ? d.term.start : d.cycle.start) > trial.end);
+  due.length = 0; due.push(...dueNow);
   const ref = term || last;
-  const amount = ref ? BL.monthAmount(ref, peak) : null;
+  const amount = ref && !trial.active ? BL.monthAmount(ref, peak) : null;
   const snap = ref || null;
-  return { billing, v2, legacy: !!billing && !v2, cyc, usage, peak, current, invoices, due, branches, terms, term, last, amount,
+  return { trial, billing, v2, legacy: !!billing && !v2, cyc, usage, peak, current, invoices, due, branches, terms, term, last, amount,
     credit: (billing && billing.credit) || 0,
     termEnded: !!(v2 && last && last.end < today), termEnding: !!(term && !term.cancelledAt && term === last && daysBetween(today, term.end) <= 7),
     unpaid: invoices.filter((i) => i.status === "unpaid").length,
     overStudents: !!(snap && billing.maxStudents && current > billing.maxStudents), overBranches: !!(snap && billing.maxBranches && branches > billing.maxBranches) };
 }
+const addDay = (iso) => { const d = new Date(`${iso}T00:00:00`); d.setDate(d.getDate() + 1); return BL.isoDay(d); };
 const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`${a}T00:00:00`)) / 86400000);
 
 export function summaryCell(s) {
   if (!s) return "…";
+  if (s.trial && s.trial.active) return `<div class="fw-semibold">${t("trial_until").replace("{d}", fmtIso(s.trial.end))}</div>
+    <div class="ac-nums"><span>${t("peak_short")} <b>${s.peak}</b></span><span>${t("now_short")} <b>${s.current}</b></span></div>
+    ${s.v2 ? `<div class="small text-muted">${t("billing_after_trial")}</div>` : ""}`;
   if (s.legacy) return `<div class="text-warning-emphasis small">${t("billing_legacy")}</div>`;
   if (!s.v2) return `<div class="text-muted">${t("billing_free")}</div><div class="ac-nums"><span>${t("peak_short")} <b>${s.peak}</b></span><span>${t("now_short")} <b>${s.current}</b></span></div>`;
   const tm = s.term || s.last;
@@ -151,7 +167,7 @@ export function summaryFlags(s) {
   return [s.overStudents || s.overBranches ? `<span class="badge text-bg-warning"><i class="bi bi-exclamation-triangle"></i> ${t("over_limit")}</span>` : "",
     s.unpaid ? `<span class="badge text-bg-danger"><i class="bi bi-receipt"></i> ${t("unpaid_invoices").replace("{n}", s.unpaid)}</span>` : "",
     s.due.length ? `<span class="badge text-bg-info"><i class="bi bi-hourglass-bottom"></i> ${t("invoice_due")}</span>` : "",
-    s.termEnded ? `<span class="badge text-bg-dark"><i class="bi bi-arrow-repeat"></i> ${t("term_ended")}</span>` : s.termEnding ? `<span class="badge text-bg-warning"><i class="bi bi-calendar-event"></i> ${t("term_ending")}</span>` : "",
+    s.trial && s.trial.active ? "" : s.termEnded ? `<span class="badge text-bg-dark"><i class="bi bi-arrow-repeat"></i> ${t("term_ended")}</span>` : s.termEnding ? `<span class="badge text-bg-warning"><i class="bi bi-calendar-event"></i> ${t("term_ending")}</span>` : "",
     s.legacy ? `<span class="badge text-bg-warning">${t("billing_legacy_short")}</span>` : ""].join("");
 }
 
@@ -198,6 +214,7 @@ export async function openBilling(x, panel, onChange) {
         ${s.amount ? `<span class="small text-muted">${s.amount.over ? `${t("extra_short")} ${s.amount.over} × ${money(tm.perStudent)}${s.amount.capped ? ` · ${t("cap_reached")}` : ""}` : t("no_extra")}</span>` : ""}</div></div>
     </div>
     ${s.credit ? `<div class="alert alert-success py-2 small">${t("credit_note").replace("{n}", money(s.credit))}</div>` : ""}
+    ${s.trial.active ? `<div class="alert alert-info py-2 small">${t("trial_billing_note").replace("{d}", fmtIso(s.trial.end))}</div>` : ""}
     ${s.usage && (s.usage.peakCodes || []).length ? `<details class="small mb-3"><summary>${t("peak_codes")} (${s.usage.peakCodes.length})</summary><div class="peak-codes mt-2">${s.usage.peakCodes.map((c) => `<bdi class="code-chip">${esc(c)}</bdi>`).join(" ")}</div></details>` : ""}
 
     <div id="blDue">${s.due.length ? `<h3 class="h6 fw-bold mb-2 pt-3 border-top">${t("invoices_due")}</h3>
@@ -212,7 +229,7 @@ export async function openBilling(x, panel, onChange) {
       <form id="startF" class="row g-3 mb-3" novalidate>
         <div class="col-md-5"><label class="form-label small" for="stPlan">${t("plan")}</label><select id="stPlan" class="form-select">${planOpts(b.planId)}</select></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="stDur">${t("duration")}</label><select id="stDur" class="form-select">${durOpts(curPlan && isV2Plan(curPlan) ? curPlan : null, 1)}</select></div>
-        <div class="col-6 col-md-4"><label class="form-label small" for="stDate">${t("billing_start")}</label><input id="stDate" type="date" class="form-control" value="${today}"></div>
+        <div class="col-6 col-md-4"><label class="form-label small" for="stDate">${t("billing_start")}</label><input id="stDate" type="date" class="form-control" value="${s.trial.end && s.trial.end >= today ? addDay(s.trial.end) : today}"></div>
         ${priceFields("st", {})}
         <div class="col-12 small text-muted">${t("billing_snapshot_hint2")}</div>
         <div class="col-12 d-flex flex-wrap gap-2 align-items-center"><button type="submit" class="btn btn-brand btn-wide">${t("start_billing")}</button>

@@ -1,12 +1,12 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs, db, DEMO } from "../firebase.js?v=20261224124913";
-import { t } from "../i18n.js?v=20261224124913";
-import { esc } from "../util.js?v=20261224124913";
-import { col, ref, session } from "../data.js?v=20261224124913";
-import { can, MODULES, label } from "../perms.js?v=20261224124913";
-import { fmtMoney } from "../crud.js?v=20261224124913";
-import { today, enrollmentTotals } from "../enroll.js?v=20261224124913";
-import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261224124913";
+import { fs, db, DEMO } from "../firebase.js?v=20261224130702";
+import { t } from "../i18n.js?v=20261224130702";
+import { esc } from "../util.js?v=20261224130702";
+import { col, ref, session } from "../data.js?v=20261224130702";
+import { can, MODULES, label } from "../perms.js?v=20261224130702";
+import { fmtMoney } from "../crud.js?v=20261224130702";
+import { today, enrollmentTotals } from "../enroll.js?v=20261224130702";
+import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261224130702";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -97,7 +97,7 @@ export async function render(root) {
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261224124913");
+    const ops = await import("../ops.js?v=20261224130702");
     const list = rows(snap).filter((x) => gIn(x.groupId)).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
@@ -139,7 +139,7 @@ function bindGo(box) {
 
 // ===== ابدأ من هنا: خطوات تجهيز الأكاديمية (للمدير بس، وبتختفي لما تخلص أو لما يقفلها) =====
 async function startHere(box) {
-  const { ref } = await import("../data.js?v=20261224124913");
+  const { ref } = await import("../data.js?v=20261224130702");
   const ob = await fs.getDoc(ref("settings", "onboarding")).catch(() => null);
   if (ob && ob.exists() && ob.data().hidden) return;
   const has = (q) => fs.getCountFromServer(fs.query(q, fs.limit(1))).then((s) => s.data().count > 0).catch(() => false);
@@ -175,12 +175,22 @@ async function startHere(box) {
 
 // ===== اشتراك المنصة: كارت لمدير النظام بس =====
 async function billingCard(box, S) {
-  const OB = await import("../owner-billing.js?v=20261224124913");
+  const OB = await import("../owner-billing.js?v=20261224130702");
   if (S.usagePromise) await S.usagePromise;
   const s = await OB.summary(S.tenant.id);
   const fmt = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
   const tm = s.term || s.last;
   const b = s.billing || {};
+  if (s.trial && s.trial.active) {
+    box.innerHTML = `<div class="card card-soft p-4 mb-4 bill-card">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-1"><h2 class="h6 fw-bold mb-0"><i class="bi bi-receipt text-brand"></i> ${t("platform_subscription")}</h2>
+        <span class="badge text-bg-info ms-auto">${t("trial_until").replace("{d}", fmt(s.trial.end))}</span></div>
+      <p class="small text-muted mb-3">${t("trial_admin_note")}</p>
+      <div class="row g-3"><div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("active_now")}</span><span class="st-value">${s.current}</span></div></div>
+        <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("cycle_peak")}</span><span class="st-value">${s.peak}</span></div></div></div>
+    </div>`;
+    return;
+  }
   const lim = (n, max) => (max ? `${n} / ${max}${n > max ? ` <span class="badge text-bg-warning">${t("over_limit")}</span>` : ""}` : `${n} <span class="small text-muted">(${t("unlimited")})</span>`);
   box.innerHTML = `<div class="card card-soft p-4 mb-4 bill-card">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-1"><h2 class="h6 fw-bold mb-0"><i class="bi bi-receipt text-brand"></i> ${t("platform_subscription")}</h2>

@@ -1,9 +1,9 @@
 // لوحة المالك: الباقات (شهر / 6 شهور / سنة) وفوترة كل أكاديمية والفواتير
 // فاتورة المدة: الأساسي × عدد الشهور مقدم. فاتورة الزيادة: آخر كل شهر على أعلى عدد طلاب، في حدود السقف.
 // الإلغاء قبل نهاية المدة: الشهور اللي استخدمها (والشهر اللي بدأه كامل) بسعر الشهر العادي، والباقي رصيد بيتخصم من الفواتير الجاية.
-import { db, fs } from "./firebase.js?v=20261224124304";
-import { t } from "./i18n.js?v=20261224124304";
-import * as BL from "./billing.js?v=20261224124304";
+import { db, fs } from "./firebase.js?v=20261224124714";
+import { t } from "./i18n.js?v=20261224124714";
+import * as BL from "./billing.js?v=20261224124714";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${BL.round2(n).toLocaleString("en-US")} ${t("currency")}`;
@@ -94,7 +94,8 @@ function planForm(p, panel, done) {
 // ===== حالة فوترة أكاديمية =====
 async function invoicesOf(tid) {
   const s = await fs.getDocs(fs.query(fs.collection(db, "platformInvoices"), fs.where("tenantId", "==", tid))).catch(() => ({ docs: [] }));
-  return s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => String(b.cycleStart || b.termStart || "").localeCompare(String(a.cycleStart || a.termStart || "")));
+  // الأحدث فوق (بتاريخ الإصدار)
+  return s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => ((b.issuedAt && b.issuedAt.seconds) || 0) - ((a.issuedAt && a.issuedAt.seconds) || 0));
 }
 const live = (i) => i.status !== "cancelled";
 
@@ -108,13 +109,16 @@ export async function summary(tid) {
   ]);
   const peak = usage ? usage.peak || 0 : 0, current = usage ? usage.current ?? peak : 0;
   const today = BL.todayIso();
+  const soonD = new Date(); soonD.setDate(soonD.getDate() + 14);
+  const soon = BL.isoDay(soonD);
   const terms = BL.termsWithDates(billing);
   const term = terms.find((x) => x.start <= today && today <= x.end) || null;
   const last = terms[terms.length - 1] || null;
   // الفواتير المطلوبة: فاتورة مقدمة لكل مدة بدأت، وفاتورة زيادة لكل شهر خلص وفيه طلاب فوق المشمولين
   const due = [];
   terms.forEach((tm) => {
-    if (tm.start <= today && !tm.cancelledAt && !invoices.some((i) => live(i) && i.type === "term" && i.termStart === tm.start)) due.push({ kind: "term", term: tm, amount: BL.round2(tm.base * tm.months) });
+    // فاتورة المدة مقدم: تتصدر من أول ما المدة تبدأ، أو قبلها بأسبوعين (التجديد)
+    if (tm.start <= soon && !tm.cancelledAt && !invoices.some((i) => live(i) && i.type === "term" && i.termStart === tm.start)) due.push({ kind: "term", term: tm, amount: BL.round2(tm.base * tm.months) });
     tm.cycles.filter((c) => c.end < today).forEach((c) => {
       const u = allUsage[c.start];
       const a = BL.monthAmount(tm, u ? u.peak || 0 : 0);
@@ -313,7 +317,8 @@ const alertIn = (el, text) => { const d = el.querySelector("#blDue"); if (d) d.i
 
 // ===== إصدار الفواتير (الرصيد بيتخصم لوحده) =====
 async function writeInvoice(x, data) {
-  const year = String(data.periodEnd || BL.todayIso()).slice(0, 4);
+  // رقم الفاتورة بسنة الإصدار
+  const year = BL.todayIso().slice(0, 4);
   const cRef = fs.doc(db, "platform", "counters"), iRef = fs.doc(fs.collection(db, "platformInvoices")), bRef = BL.billingRef(x.id);
   await fs.runTransaction(db, async (tx) => {
     const [c, bs] = await Promise.all([tx.get(cRef), tx.get(bRef)]);

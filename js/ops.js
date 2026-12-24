@@ -1,11 +1,11 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261224130702";
-import { t } from "./i18n.js?v=20261224130702";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261224130702";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261224130702";
-import { can } from "./perms.js?v=20261224130702";
-import { today } from "./enroll.js?v=20261224130702";
-import { notifyStudent, notifyGroup, notifyCourse } from "./notify.js?v=20261224130702";
+import { fs } from "./firebase.js?v=20261224131308";
+import { t } from "./i18n.js?v=20261224131308";
+import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261224131308";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261224131308";
+import { can } from "./perms.js?v=20261224131308";
+import { today } from "./enroll.js?v=20261224131308";
+import { notifyStudent, notifyGroup, notifyCourse } from "./notify.js?v=20261224131308";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;
@@ -125,7 +125,7 @@ export async function groupSessions(box, group, onChange, { onLinkChange } = {})
           </td></tr>`; }).join("")}</tbody></table></div>` : empty("no_sessions")}`;
   const find = (id) => list.find((x) => x.id === id);
   box.querySelector("#addSession")?.addEventListener("click", () => openSession(group, null, list, reload));
-  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261224130702").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
+  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261224131308").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
   box.querySelectorAll("[data-link-edit]").forEach((b) => b.addEventListener("click", () => openLinkEditor(group, find(b.dataset.linkEdit), onLinkChange || reload)));
   box.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => openAttendance(find(b.dataset.att), group, reload)));
   box.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openSession(group, find(b.dataset.edit), list, reload)));
@@ -164,7 +164,7 @@ function openSession(group, existing, list, done) {
       instructorIds: [...new Set([...(group.instructorIds || []), ...(iid ? [iid] : [])])]
     };
     if (data.hours != null && (data.hours < 0 || Number.isNaN(data.hours))) throw new UserError("err_hours");
-    if (group.roomId && group.mode !== "online") await (await import("./branches.js?v=20261224130702")).guardRoom(form, group.roomId, [{ date, startTime: data.startTime, endTime: data.endTime }], { exceptGroupId: group.id });
+    if (group.roomId && group.mode !== "online") await (await import("./branches.js?v=20261224131308")).guardRoom(form, group.roomId, [{ date, startTime: data.startTime, endTime: data.endTime }], { exceptGroupId: group.id });
     if (existing) {
       await fs.updateDoc(ref("sessions", existing.id), { ...data, updatedAt: fs.serverTimestamp() });
       await audit("update", "sessions", existing.id, `${group.code} — ${t("session")} ${existing.no || ""}`, Object.fromEntries(Object.keys(data).map((k) => [k, existing[k] ?? ""])), data);
@@ -296,7 +296,7 @@ export async function openAttendance(sess, group, done, { roster } = {}) {
   };
   scanBtn.addEventListener("click", async () => {
     if (stopScan) { stop(); return; }
-    const qr = await import("./qr.js?v=20261224130702");
+    const qr = await import("./qr.js?v=20261224131308");
     try {
       stopScan = await qr.startScanner(body.querySelector("#scanBox"), async (text) => {
         const p = qr.parsePayload(text, session().tenant.id);

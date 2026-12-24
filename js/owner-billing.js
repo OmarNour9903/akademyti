@@ -1,9 +1,9 @@
 // لوحة المالك: الباقات (شهر / 6 شهور / سنة) وفوترة كل أكاديمية والفواتير
 // فاتورة المدة: الأساسي × عدد الشهور مقدم. فاتورة الزيادة: آخر كل شهر على أعلى عدد طلاب، في حدود السقف.
 // الإلغاء قبل نهاية المدة: الشهور اللي استخدمها (والشهر اللي بدأه كامل) بسعر الشهر العادي، والباقي رصيد بيتخصم من الفواتير الجاية.
-import { db, fs } from "./firebase.js?v=20261224130702";
-import { t } from "./i18n.js?v=20261224130702";
-import * as BL from "./billing.js?v=20261224130702";
+import { db, fs } from "./firebase.js?v=20261224131308";
+import { t } from "./i18n.js?v=20261224131308";
+import * as BL from "./billing.js?v=20261224131308";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${BL.round2(n).toLocaleString("en-US")} ${t("currency")}`;
@@ -105,7 +105,18 @@ async function trialOf(tid) {
   const x = s && s.exists() ? s.data() : {};
   const endIso = x.endDate && x.endDate.toDate ? BL.isoDay(x.endDate.toDate()) : "";
   const end = x.trialEnd || (x.plan === "trial" ? endIso : "");
-  return { active: x.plan === "trial" && !!x.endDate && x.endDate.toMillis() > Date.now(), end };
+  const on = x.plan === "trial";
+  const active = on && !!x.endDate && x.endDate.toMillis() > Date.now();
+  return { on, active, expired: on && !active, end };
+}
+// الأكاديمية بقت مدفوعة: نهاية اشتراكها = نهاية آخر مدة (بعدها بتتقفل لوحدها لو متجددتش)
+const dayStartTs = (iso) => fs.Timestamp.fromDate(new Date(`${iso}T00:00:00`));
+const dayEndTs = (iso) => fs.Timestamp.fromDate(new Date(`${iso}T23:59:59`));
+async function syncTenant(tid, billing, extra = {}) {
+  const terms = BL.termsWithDates(billing);
+  if (!terms.length) return;
+  const last = terms[terms.length - 1];
+  await fs.updateDoc(fs.doc(db, "tenants", tid), { plan: "paid", endDate: dayEndTs(last.end), ...extra });
 }
 export async function summary(tid) {
   const billing = await BL.loadBilling(tid);
@@ -135,10 +146,10 @@ export async function summary(tid) {
     });
   });
   // وقت التجربة مفيش فواتير خالص، وبعدها أي مدة أو شهر بدأ جوه التجربة مبيتحسبش
-  const dueNow = trial.active ? [] : due.filter((d) => !trial.end || (d.kind === "term" ? d.term.start : d.cycle.start) > trial.end);
+  const dueNow = trial.on ? [] : due.filter((d) => !trial.end || (d.kind === "term" ? d.term.start : d.cycle.start) > trial.end);
   due.length = 0; due.push(...dueNow);
   const ref = term || last;
-  const amount = ref && !trial.active ? BL.monthAmount(ref, peak) : null;
+  const amount = ref && !trial.on ? BL.monthAmount(ref, peak) : null;
   const snap = ref || null;
   return { trial, billing, v2, legacy: !!billing && !v2, cyc, usage, peak, current, invoices, due, branches, terms, term, last, amount,
     credit: (billing && billing.credit) || 0,
@@ -151,9 +162,9 @@ const daysBetween = (a, b) => Math.round((new Date(`${b}T00:00:00`) - new Date(`
 
 export function summaryCell(s) {
   if (!s) return "…";
-  if (s.trial && s.trial.active) return `<div class="fw-semibold">${t("trial_until").replace("{d}", fmtIso(s.trial.end))}</div>
+  if (s.trial && s.trial.on) return `<div class="fw-semibold">${t(s.trial.active ? "trial_until" : "trial_ended_on").replace("{d}", fmtIso(s.trial.end))}</div>
     <div class="ac-nums"><span>${t("peak_short")} <b>${s.peak}</b></span><span>${t("now_short")} <b>${s.current}</b></span></div>
-    ${s.v2 ? `<div class="small text-muted">${t("billing_after_trial")}</div>` : ""}`;
+    <div class="small text-muted">${t(s.trial.active ? "billing_paused_trial" : "trial_ended_locked")}</div>`;
   if (s.legacy) return `<div class="text-warning-emphasis small">${t("billing_legacy")}</div>`;
   if (!s.v2) return `<div class="text-muted">${t("billing_free")}</div><div class="ac-nums"><span>${t("peak_short")} <b>${s.peak}</b></span><span>${t("now_short")} <b>${s.current}</b></span></div>`;
   const tm = s.term || s.last;
@@ -167,7 +178,7 @@ export function summaryFlags(s) {
   return [s.overStudents || s.overBranches ? `<span class="badge text-bg-warning"><i class="bi bi-exclamation-triangle"></i> ${t("over_limit")}</span>` : "",
     s.unpaid ? `<span class="badge text-bg-danger"><i class="bi bi-receipt"></i> ${t("unpaid_invoices").replace("{n}", s.unpaid)}</span>` : "",
     s.due.length ? `<span class="badge text-bg-info"><i class="bi bi-hourglass-bottom"></i> ${t("invoice_due")}</span>` : "",
-    s.trial && s.trial.active ? "" : s.termEnded ? `<span class="badge text-bg-dark"><i class="bi bi-arrow-repeat"></i> ${t("term_ended")}</span>` : s.termEnding ? `<span class="badge text-bg-warning"><i class="bi bi-calendar-event"></i> ${t("term_ending")}</span>` : "",
+    s.trial && s.trial.on ? (s.trial.expired ? `<span class="badge text-bg-dark"><i class="bi bi-lock"></i> ${t("trial_ended_short")}</span>` : "") : s.termEnded ? `<span class="badge text-bg-dark"><i class="bi bi-arrow-repeat"></i> ${t("term_ended")}</span>` : s.termEnding ? `<span class="badge text-bg-warning"><i class="bi bi-calendar-event"></i> ${t("term_ending")}</span>` : "",
     s.legacy ? `<span class="badge text-bg-warning">${t("billing_legacy_short")}</span>` : ""].join("");
 }
 
@@ -197,8 +208,8 @@ export async function openBilling(x, panel, onChange) {
   const b = s.billing || {}, today = BL.todayIso();
   const v2Plans = plans.filter((p) => isV2Plan(p) && (p.status !== "archived" || p.id === b.planId));
   const tm = s.term || s.last;
-  const canRenew = s.v2 && s.last && (s.termEnded || s.termEnding || s.last.cancelledAt);
-  const canCancel = s.v2 && s.term && !s.term.cancelledAt;
+  const canRenew = !s.trial.on && s.v2 && s.last && (s.termEnded || s.termEnding || s.last.cancelledAt);
+  const canCancel = !s.trial.on && s.v2 && s.term && !s.term.cancelledAt;
   const planOpts = (sel) => `<option value="">${t("choose_plan")}</option>${v2Plans.map((p) => `<option value="${p.id}" ${p.id === sel ? "selected" : ""}>${esc(p.name)}</option>`).join("")}`;
   const durOpts = (p, sel) => (p ? planDurations(p) : BL.DURATIONS).map((m) => `<option value="${m}" ${String(m) === String(sel) ? "selected" : ""}>${durLabel(m)}</option>`).join("");
   const curPlan = plans.find((p) => p.id === b.planId);
@@ -214,7 +225,7 @@ export async function openBilling(x, panel, onChange) {
         ${s.amount ? `<span class="small text-muted">${s.amount.over ? `${t("extra_short")} ${s.amount.over} × ${money(tm.perStudent)}${s.amount.capped ? ` · ${t("cap_reached")}` : ""}` : t("no_extra")}</span>` : ""}</div></div>
     </div>
     ${s.credit ? `<div class="alert alert-success py-2 small">${t("credit_note").replace("{n}", money(s.credit))}</div>` : ""}
-    ${s.trial.active ? `<div class="alert alert-info py-2 small">${t("trial_billing_note").replace("{d}", fmtIso(s.trial.end))}</div>` : ""}
+    ${s.trial.on ? `<div class="alert alert-info py-2 small">${t(s.trial.active ? "trial_billing_note2" : "trial_ended_note").replace("{d}", fmtIso(s.trial.end))}</div>` : ""}
     ${s.usage && (s.usage.peakCodes || []).length ? `<details class="small mb-3"><summary>${t("peak_codes")} (${s.usage.peakCodes.length})</summary><div class="peak-codes mt-2">${s.usage.peakCodes.map((c) => `<bdi class="code-chip">${esc(c)}</bdi>`).join(" ")}</div></details>` : ""}
 
     <div id="blDue">${s.due.length ? `<h3 class="h6 fw-bold mb-2 pt-3 border-top">${t("invoices_due")}</h3>
@@ -224,8 +235,8 @@ export async function openBilling(x, panel, onChange) {
           : `<span dir="ltr">${fmtIso(d.cycle.start)} → ${fmtIso(d.cycle.end)}</span> · ${t("cycle_peak")} ${d.usage ? d.usage.peak : 0} · ${d.calc.over} × ${money(d.term.perStudent)}${d.calc.capped ? ` (${t("cap_reached")})` : ""}`}</div></div>
         <b class="text-nowrap">${money(d.amount)}</b><button type="button" class="btn btn-sm btn-brand btn-wide" data-issue="${i}">${t("issue_invoice")}</button></div>`).join("")}</div>` : ""}</div>
 
-    ${!s.v2 ? `<h3 class="h6 fw-bold mb-2 pt-3 border-top">${t("start_billing")}</h3>
-      ${s.legacy ? `<div class="alert alert-warning py-2 small">${t("billing_legacy_hint")}</div>` : `<p class="small text-muted mb-2">${t("billing_free_hint")}</p>`}
+    ${!s.v2 || s.trial.on ? `<h3 class="h6 fw-bold mb-2 pt-3 border-top">${t("start_billing")}</h3>
+      ${s.trial.on ? `<p class="small text-muted mb-2">${t("start_billing_from_trial")}</p>` : s.legacy ? `<div class="alert alert-warning py-2 small">${t("billing_legacy_hint")}</div>` : `<p class="small text-muted mb-2">${t("billing_free_hint")}</p>`}
       <form id="startF" class="row g-3 mb-3" novalidate>
         <div class="col-md-5"><label class="form-label small" for="stPlan">${t("plan")}</label><select id="stPlan" class="form-select">${planOpts(b.planId)}</select></div>
         <div class="col-6 col-md-3"><label class="form-label small" for="stDur">${t("duration")}</label><select id="stDur" class="form-select">${durOpts(curPlan && isV2Plan(curPlan) ? curPlan : null, 1)}</select></div>
@@ -245,7 +256,7 @@ export async function openBilling(x, panel, onChange) {
         <div class="col-12 d-flex gap-2 align-items-center"><button type="submit" class="btn btn-brand btn-wide"><i class="bi bi-arrow-repeat"></i> ${t("renew")}</button><span class="small" data-msg2 role="status"></span></div>
       </form>` : ""}
 
-    ${s.v2 ? `<div class="d-flex flex-wrap gap-2 align-items-end mb-3 pt-3 border-top">
+    ${s.v2 && !s.trial.on ? `<div class="d-flex flex-wrap gap-2 align-items-end mb-3 pt-3 border-top">
       <form id="extF" class="d-flex flex-wrap gap-2 align-items-end"><div><label class="form-label small" for="extEnd">${t("extend_cycle")}</label><input id="extEnd" type="date" class="form-control form-control-sm" value="${s.cyc.end}" min="${s.cyc.start}"></div>
         <button type="submit" class="btn btn-sm btn-outline-primary btn-wide">${t("save")}</button></form>
       ${canCancel ? `<button type="button" class="btn btn-sm btn-outline-danger btn-wide ms-auto" id="cancelTerm"><i class="bi bi-x-circle"></i> ${t("cancel_term")}</button>` : ""}
@@ -291,8 +302,11 @@ export async function openBilling(x, panel, onChange) {
     if (!term.base) { say("[data-msg]", t("err_plan_form"), "text-danger"); return; }
     const start = el.querySelector("#stDate").value || today;
     try {
-      await fs.setDoc(BL.billingRef(x.id), { planId: p ? p.id : "", planName: p ? p.name : t("custom_pricing"), activatedAt: start, overrides: {}, credit: s.credit || 0,
-        maxStudents: p ? p.maxStudents || 0 : 0, maxBranches: p ? p.maxBranches || 0 : 0, terms: [term], status: "active", updatedAt: fs.serverTimestamp() });
+      const nb = { planId: p ? p.id : "", planName: p ? p.name : t("custom_pricing"), activatedAt: start, overrides: {}, credit: s.credit || 0,
+        maxStudents: p ? p.maxStudents || 0 : 0, maxBranches: p ? p.maxBranches || 0 : 0, terms: [term], status: "active" };
+      await fs.setDoc(BL.billingRef(x.id), { ...nb, updatedAt: fs.serverTimestamp() });
+      const nt = BL.termsWithDates(nb)[0];
+      await syncTenant(x.id, nb, { startDate: dayStartTs(start), planHistory: fs.arrayUnion({ plan: "paid", start, end: nt.end, note: `${nb.planName} · ${durLabel(term.months)}`, at: today }) });
       await BL.recordUsage(x.id, { by: "owner" }).catch((e) => console.error(e));
       refresh();
     } catch (e) { console.error(e); say("[data-msg]", `${t("err_generic")} (${e.code || e.message})`, "text-danger"); }
@@ -307,8 +321,11 @@ export async function openBilling(x, panel, onChange) {
     const nextIdx = s.last.startIdx + s.last.months;
     const gap = Math.max(0, BL.cycleIndex(b, today) - nextIdx);
     try {
-      await fs.updateDoc(BL.billingRef(x.id), { terms: [...b.terms, { ...term, gap }], planId: p ? p.id : b.planId, planName: p ? p.name : b.planName,
-        maxStudents: p ? p.maxStudents || 0 : b.maxStudents || 0, maxBranches: p ? p.maxBranches || 0 : b.maxBranches || 0, status: "active", updatedAt: fs.serverTimestamp() });
+      const upd = { terms: [...b.terms, { ...term, gap }], planId: p ? p.id : b.planId, planName: p ? p.name : b.planName,
+        maxStudents: p ? p.maxStudents || 0 : b.maxStudents || 0, maxBranches: p ? p.maxBranches || 0 : b.maxBranches || 0, status: "active" };
+      await fs.updateDoc(BL.billingRef(x.id), { ...upd, updatedAt: fs.serverTimestamp() });
+      const nbill = { ...b, ...upd }, terms = BL.termsWithDates(nbill), nt = terms[terms.length - 1];
+      await syncTenant(x.id, nbill, { planHistory: fs.arrayUnion({ plan: "paid", start: nt.start, end: nt.end, note: `${t("renew")} · ${durLabel(term.months)}`, at: today }) });
       refresh();
     } catch (e) { console.error(e); say("[data-msg2]", `${t("err_generic")} (${e.code || e.message})`, "text-danger"); }
   });
@@ -318,6 +335,7 @@ export async function openBilling(x, panel, onChange) {
     const end = ev.target.extEnd.value;
     if (!end || end < s.cyc.start) return;
     await fs.updateDoc(BL.billingRef(x.id), { [`overrides.${s.cyc.start}`]: end });
+    await syncTenant(x.id, { ...b, overrides: { ...(b.overrides || {}), [s.cyc.start]: end } });
     refresh();
   });
 
@@ -390,6 +408,8 @@ function cancelPreview(x, s, box, done) {
       const terms = b.terms.map((y, i) => (i === tm.index ? { ...y, origMonths: y.months, months: used, cancelledAt: today, charge, creditAdded: credit } : y));
       if (inv && inv.status === "unpaid") await fs.updateDoc(fs.doc(db, "platformInvoices", inv.id), { status: "cancelled", cancelReason: t("cancel_term_reason"), cancelledAt: fs.serverTimestamp() });
       await fs.updateDoc(BL.billingRef(x.id), { terms, credit: BL.round2((b.credit || 0) + credit), status: "cancelled", updatedAt: fs.serverTimestamp() });
+      // الاشتراك بيفضل شغال لحد آخر شهر اتحسب، وبعدها الأكاديمية بتتقفل
+      await syncTenant(x.id, { ...b, terms });
       if (owe > 0) await writeInvoice(x, { type: "cancel", termStart: tm.start, cycleStart: tm.start, cycleEnd: lastUsed.end, periodEnd: lastUsed.end,
         months: used, base: ref, perStudent: tm.perStudent, cap: tm.cap || 0, included: tm.included || 0, totalBefore: owe });
       done();

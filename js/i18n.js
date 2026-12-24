@@ -1186,7 +1186,15 @@ const dict = {
     trial_until: "تجربة مجانية لحد {d}",
     billing_after_trial: "الفوترة متجهزة وهتبدأ بعد التجربة.",
     trial_billing_note: "الأكاديمية دي في تجربة مجانية لحد {d}: مفيش فواتير ولا مبلغ متوقع لحد ما تخلص، والشهور اللي بدأت جوه التجربة مش هتتحسب بعدين.",
-    trial_admin_note: "إنت في فترة التجربة المجانية، ومفيش أي مبالغ مستحقة. العدد اللي تحت للمتابعة بس."
+    trial_admin_note: "إنت في فترة التجربة المجانية، ومفيش أي مبالغ مستحقة. العدد اللي تحت للمتابعة بس.",
+    trial_ended_on: "التجربة خلصت يوم {d}",
+    billing_paused_trial: "الفوترة متوقفة وقت التجربة.",
+    trial_ended_locked: "الأكاديمية مقفولة لحد ما تمد التجربة أو تبدأ الفوترة.",
+    trial_ended_short: "التجربة خلصت (مقفولة)",
+    trial_billing_note2: "الأكاديمية دي في تجربة مجانية لحد {d}. الفوترة متوقفة ومش هتبدأ لوحدها: لما تخلص التجربة الأكاديمية بتتقفل لحد ما تمدها أو تبدأ الفوترة من هنا.",
+    trial_ended_note: "التجربة خلصت يوم {d} والأكاديمية مقفولة. مفيش أي فواتير بتتحسب. تقدر تمد التجربة من «الاشتراك»، أو تبدأ الفوترة من هنا.",
+    start_billing_from_trial: "لما تبدأ الفوترة، الأكاديمية بتتحول من تجربة لاشتراك مدفوع، ونهاية اشتراكها بتبقى نهاية المدة دي. لو متجددتش بتتقفل لوحدها.",
+    plan_paid: "مدفوع (حسب الفوترة)"
   },
   en: {
     brand: "Akademyti",
@@ -2375,7 +2383,15 @@ const dict = {
     trial_until: "Free trial until {d}",
     billing_after_trial: "Billing is set up and starts after the trial.",
     trial_billing_note: "This academy is on a free trial until {d}: no invoices or expected amount until it ends, and months that started during the trial are never billed.",
-    trial_admin_note: "You're on the free trial and nothing is due. The numbers below are for your information only."
+    trial_admin_note: "You're on the free trial and nothing is due. The numbers below are for your information only.",
+    trial_ended_on: "Trial ended on {d}",
+    billing_paused_trial: "Billing is paused during the trial.",
+    trial_ended_locked: "The academy is locked until you extend the trial or start billing.",
+    trial_ended_short: "Trial ended (locked)",
+    trial_billing_note2: "This academy is on a free trial until {d}. Billing is paused and won't start by itself: when the trial ends the academy locks until you extend it or start billing here.",
+    trial_ended_note: "The trial ended on {d} and the academy is locked. Nothing is being billed. Extend the trial from «Subscription» or start billing here.",
+    start_billing_from_trial: "Starting billing turns the academy from a trial into a paid subscription that ends with this term. Without renewal it locks by itself.",
+    plan_paid: "Paid (by billing)"
   }
 };
 

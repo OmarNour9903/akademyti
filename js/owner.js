@@ -1,9 +1,9 @@
-import "./update-check.js?v=20261224130702";
-import { db, fs, createAccount } from "./firebase.js?v=20261224130702";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261224130702";
-import { requireSession, logout } from "./session.js?v=20261224130702";
-import * as B from "./backup.js?v=20261224130702";
-import * as OB from "./owner-billing.js?v=20261224130702";
+import "./update-check.js?v=20261224131308";
+import { db, fs, createAccount } from "./firebase.js?v=20261224131308";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261224131308";
+import { requireSession, logout } from "./session.js?v=20261224131308";
+import * as B from "./backup.js?v=20261224131308";
+import * as OB from "./owner-billing.js?v=20261224131308";
 
 applyI18n();
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); loadTenants(); });
@@ -24,7 +24,7 @@ const panelApi = { open: openPanel, close: closePanel, el: panel };
 let tenants = [];
 
 // ===== الاشتراك: النوع وتاريخ البداية والنهاية =====
-const PLANS = ["yearly", "trial", "lifetime"];
+const PLANS = ["trial", "paid", "yearly", "lifetime"];
 const TRIAL_DAYS = 14;
 const planOf = (x) => (!x.plan || x.plan === "founder" ? "lifetime" : x.plan);
 const asDate = (ts) => (ts && ts.toDate ? ts.toDate() : null);
@@ -35,7 +35,8 @@ const daysLeft = (x) => { const e = asDate(x.endDate); return e ? Math.ceil((e.g
 const dayStart = (iso) => fs.Timestamp.fromDate(new Date(`${iso}T00:00:00`));
 const dayEnd = (iso) => fs.Timestamp.fromDate(new Date(`${iso}T23:59:59`));
 function defaultEnd(plan, startIso) {
-  if (plan === "lifetime" || !startIso) return "";
+  // المدفوع: نهايته بتتحدد من الفوترة (أو يدوي)
+  if (plan === "lifetime" || plan === "paid" || !startIso) return "";
   const d = new Date(`${startIso}T00:00:00`);
   if (plan === "yearly") { d.setFullYear(d.getFullYear() + 1); d.setDate(d.getDate() - 1); } else d.setDate(d.getDate() + TRIAL_DAYS - 1);
   return isoDay(d);

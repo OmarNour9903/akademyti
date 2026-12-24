@@ -1,12 +1,12 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs, db, DEMO } from "../firebase.js?v=20261221182630";
-import { t } from "../i18n.js?v=20261221182630";
-import { esc } from "../util.js?v=20261221182630";
-import { col, ref, session } from "../data.js?v=20261221182630";
-import { can, MODULES, label } from "../perms.js?v=20261221182630";
-import { fmtMoney } from "../crud.js?v=20261221182630";
-import { today, enrollmentTotals } from "../enroll.js?v=20261221182630";
-import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261221182630";
+import { fs, db, DEMO } from "../firebase.js?v=20261224124304";
+import { t } from "../i18n.js?v=20261224124304";
+import { esc } from "../util.js?v=20261224124304";
+import { col, ref, session } from "../data.js?v=20261224124304";
+import { can, MODULES, label } from "../perms.js?v=20261224124304";
+import { fmtMoney } from "../crud.js?v=20261224124304";
+import { today, enrollmentTotals } from "../enroll.js?v=20261224124304";
+import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261224124304";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -97,7 +97,7 @@ export async function render(root) {
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261221182630");
+    const ops = await import("../ops.js?v=20261224124304");
     const list = rows(snap).filter((x) => gIn(x.groupId)).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
@@ -139,7 +139,7 @@ function bindGo(box) {
 
 // ===== ابدأ من هنا: خطوات تجهيز الأكاديمية (للمدير بس، وبتختفي لما تخلص أو لما يقفلها) =====
 async function startHere(box) {
-  const { ref } = await import("../data.js?v=20261221182630");
+  const { ref } = await import("../data.js?v=20261224124304");
   const ob = await fs.getDoc(ref("settings", "onboarding")).catch(() => null);
   if (ob && ob.exists() && ob.data().hidden) return;
   const has = (q) => fs.getCountFromServer(fs.query(q, fs.limit(1))).then((s) => s.data().count > 0).catch(() => false);
@@ -175,36 +175,31 @@ async function startHere(box) {
 
 // ===== اشتراك المنصة: كارت لمدير النظام بس =====
 async function billingCard(box, S) {
-  const BL = await import("../billing.js?v=20261221182630");
-  const { invoiceTable } = await import("../owner-billing.js?v=20261221182630");
+  const OB = await import("../owner-billing.js?v=20261224124304");
   if (S.usagePromise) await S.usagePromise;
-  const tid = S.tenant.id;
-  const billing = await BL.loadBilling(tid);
-  const cyc = BL.currentCycle(billing);
-  const [usage, invs, branches] = await Promise.all([
-    BL.loadCycleUsage(tid, cyc.start),
-    fs.getDocs(fs.query(fs.collection(db, "platformInvoices"), fs.where("tenantId", "==", tid))).then((x) => x.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []),
-    fs.getDocs(col("branches")).then((x) => x.docs.filter((d) => !d.data().deleted).length).catch(() => 0)
-  ]);
-  const peak = usage ? usage.peak || 0 : 0, current = usage ? usage.current ?? peak : 0;
-  const snap = billing && billing.activatedAt ? billing.snapshot : null;
-  const a = BL.amountFor(snap, peak);
+  const s = await OB.summary(S.tenant.id);
   const fmt = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");
+  const tm = s.term || s.last;
+  const b = s.billing || {};
   const lim = (n, max) => (max ? `${n} / ${max}${n > max ? ` <span class="badge text-bg-warning">${t("over_limit")}</span>` : ""}` : `${n} <span class="small text-muted">(${t("unlimited")})</span>`);
-  invs.sort((x, y) => String(y.cycleStart).localeCompare(String(x.cycleStart)));
   box.innerHTML = `<div class="card card-soft p-4 mb-4 bill-card">
     <div class="d-flex flex-wrap align-items-center gap-2 mb-1"><h2 class="h6 fw-bold mb-0"><i class="bi bi-receipt text-brand"></i> ${t("platform_subscription")}</h2>
-      <span class="badge text-bg-light ms-auto">${snap ? esc(billing.planName || "") : t("billing_free")}</span></div>
-    <p class="small text-muted mb-3">${t("billing_explain")}</p>
+      <span class="badge text-bg-light ms-auto">${s.v2 ? `${esc(b.planName || "")} · ${t("dur_" + (tm.origMonths || tm.months))}` : t("billing_free")}</span></div>
+    <p class="small text-muted mb-3">${t("billing_explain2")}</p>
     <div class="row g-3 mb-3">
-      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("current_cycle")}</span><span class="st-value fs-6" dir="ltr">${fmt(cyc.start)} → ${fmt(cyc.end)}</span></div></div>
-      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("active_now")}</span><span class="st-value">${current}</span></div></div>
-      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("cycle_peak")}</span><span class="st-value">${peak}</span>${usage && usage.peakDate ? `<span class="small text-muted" dir="ltr">${fmt(usage.peakDate)}</span>` : ""}</div></div>
-      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("expected_amount")}</span><span class="st-value">${a ? fmtMoney(a.total) : "—"}</span>
-        ${a ? `<span class="small text-muted">${a.usedMin ? t("min_applied") : `${peak} × ${fmtMoney(snap.pricePerStudent)}`}</span>` : ""}</div></div>
+      ${s.v2 ? `<div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("current_term")}</span><span class="st-value fs-6" dir="ltr">${fmt(tm.start)} → ${fmt(tm.end)}</span>
+        <span class="small text-muted">${t("prepaid")}: ${fmtMoney(tm.base * (tm.origMonths || tm.months))}</span></div></div>` : ""}
+      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("active_now")}</span><span class="st-value">${s.current}</span></div></div>
+      <div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("cycle_peak")}</span><span class="st-value">${s.peak}</span>
+        <span class="small text-muted" dir="ltr">${fmt(s.cyc.start)} → ${fmt(s.cyc.end)}</span></div></div>
+      ${s.amount ? `<div class="col-6 col-lg-3"><div class="stat-tile"><span class="st-label">${t("extra_this_month")}</span><span class="st-value">${fmtMoney(s.amount.overage)}</span>
+        <span class="small text-muted">${s.amount.over ? `${s.amount.over} × ${fmtMoney(tm.perStudent)}${s.amount.capped ? ` · ${t("cap_reached")}` : ""}` : t("no_extra")}</span></div></div>` : ""}
     </div>
-    ${snap ? `<p class="small mb-3">${t("max_students")}: ${lim(current, snap.maxStudents)} · ${t("max_branches")}: ${lim(branches, snap.maxBranches)} · ${t("min_monthly")}: ${fmtMoney(snap.minMonthly)}</p>
-      ${(snap.maxStudents && current > snap.maxStudents) || (snap.maxBranches && branches > snap.maxBranches) ? `<div class="alert alert-warning py-2 small">${t("over_limit_hint")}</div>` : ""}
-      <h3 class="h6 fw-bold mb-2">${t("invoices")}</h3>${invoiceTable(invs)}` : ""}
+    ${s.v2 ? `<p class="small mb-2">${t("included_students")}: <b>${tm.included || 0}</b> · ${t("extra_student")}: ${fmtMoney(tm.perStudent)} · ${t("monthly_cap")}: ${tm.cap ? fmtMoney(tm.cap) : t("unlimited")}
+        · ${t("max_branches")}: ${lim(s.branches, b.maxBranches)}</p>
+      ${s.credit ? `<div class="alert alert-success py-2 small">${t("credit_note").replace("{n}", fmtMoney(s.credit))}</div>` : ""}
+      ${s.termEnding || s.termEnded ? `<div class="alert alert-warning py-2 small">${t(s.termEnded ? "term_ended_admin" : "term_ending_admin")}</div>` : ""}
+      ${s.overStudents || s.overBranches ? `<div class="alert alert-warning py-2 small">${t("over_limit_hint")}</div>` : ""}
+      <h3 class="h6 fw-bold mb-2">${t("invoices")}</h3>${OB.invoiceTable(s.invoices)}` : ""}
   </div>`;
 }

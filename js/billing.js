@@ -2,7 +2,7 @@
 // الطالب النشط = عنده اشتراك نشط في مجموعة "مفتوحة للتسجيل" أو "شغالة" (مش من حالة الطالب اليدوية)، وبيتعد مرة واحدة.
 // العدد بيتحسب من جهاز المالك (كل يوم لما يفتح لوحته) ومن جهاز مدير الأكاديمية (كل ما يفتح السيستم).
 // القواعد بتسمح للقمة تزيد بس، فمحدش يقدر ينزّلها.
-import { db, fs } from "./firebase.js?v=20261221182630";
+import { db, fs } from "./firebase.js?v=20261224124304";
 
 const pad = (n) => String(n).padStart(2, "0");
 export const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -54,7 +54,59 @@ export function amountFor(snap, peak) {
   return { students, min, total: Math.max(students, min), usedMin: min > students };
 }
 
+// ===== الباقات بالمدد: شهر / 6 شهور / سنة =====
+// الأساسي (لحد عدد مشمولين) بيتدفع مقدم للمدة كلها. والطلاب الزيادة بيتحسبوا آخر كل شهر على أعلى عدد،
+// بسعر طالب المدة، والفاتورة الشهرية (أساسي + زيادة) متعديش السقف.
+export const DURATIONS = [1, 6, 12];
+export const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+export const isV2 = (b) => !!(b && Array.isArray(b.terms) && b.terms.length);
+export function monthAmount(term, peak) {
+  if (!term) return null;
+  const base = Number(term.base) || 0, ps = Number(term.perStudent) || 0, inc = Number(term.included) || 0, cap = Number(term.cap) || 0;
+  const over = Math.max(0, (Number(peak) || 0) - inc);
+  const raw = base + over * ps;
+  const total = cap ? Math.min(raw, Math.max(cap, base)) : raw;
+  return { base, over, raw: round2(raw), total: round2(total), overage: round2(total - base), capped: !!cap && raw > cap };
+}
+function cyclesN(billing, n) {
+  const out = [];
+  if (!billing || !billing.activatedAt) return out;
+  const anchor = Number(billing.activatedAt.slice(8, 10));
+  let start = billing.activatedAt;
+  for (let i = 0; i < n && i < 1200; i++) {
+    const end = (billing.overrides || {})[start] || cycleEnd(start, anchor);
+    out.push({ start, end });
+    start = addDays(end, 1);
+  }
+  return out;
+}
+// المدد بتواريخها: كل مدة = عدد دورات شهرية ورا بعض (gap = دورات فاتت من غير اشتراك قبل التجديد)
+export function termsWithDates(billing) {
+  if (!isV2(billing)) return [];
+  const need = billing.terms.reduce((a, t) => a + (t.gap || 0) + t.months, 0);
+  const cyc = cyclesN(billing, need);
+  let idx = 0;
+  return billing.terms.map((t, i) => {
+    idx += t.gap || 0;
+    const c = cyc.slice(idx, idx + t.months);
+    const startIdx = idx;
+    idx += t.months;
+    return { ...t, index: i, startIdx, start: c[0].start, end: c[c.length - 1].end, cycles: c };
+  });
+}
+export function termFor(billing, day = todayIso()) {
+  return termsWithDates(billing).find((t) => t.start <= day && day <= t.end) || null;
+}
+// رقم الدورة اللي فيها يوم معيّن (من التفعيل)
+export function cycleIndex(billing, day = todayIso()) {
+  return Math.max(0, cycles(billing, day).length - 1);
+}
+
 const tdoc = (tid, ...p) => fs.doc(db, "tenantUsage", tid, ...p);
+export async function loadAllCycleUsage(tid) {
+  const s = await fs.getDocs(fs.collection(db, "tenantUsage", tid, "cycles")).catch(() => ({ docs: [] }));
+  return Object.fromEntries(s.docs.map((d) => [d.id, d.data()]));
+}
 export const billingRef = (tid) => fs.doc(db, "tenantBilling", tid);
 export async function loadBilling(tid) {
   const s = await fs.getDoc(billingRef(tid)).catch(() => null);

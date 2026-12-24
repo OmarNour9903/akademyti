@@ -1,8 +1,8 @@
 // الخزن والحركات المالية (مصروفات، تحويلات، استرداد، حركات عكسية)
-import { db, fs } from "./firebase.js?v=20261221182630";
-import { t } from "./i18n.js?v=20261221182630";
-import { UserError } from "./util.js?v=20261221182630";
-import { col, ref, audit, nextNumber, session } from "./data.js?v=20261221182630";
+import { db, fs } from "./firebase.js?v=20261224124304";
+import { t } from "./i18n.js?v=20261224124304";
+import { UserError } from "./util.js?v=20261224124304";
+import { col, ref, audit, nextNumber, session } from "./data.js?v=20261224124304";
 
 export const TREASURY_PERMS = ["viewBalance", "viewTx", "deposit", "withdraw", "transfer"];
 const round2 = (n) => Math.round(Number(n) * 100) / 100;

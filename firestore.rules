@@ -64,7 +64,7 @@ service cloud.firestore {
     // الفواتير: المالك بيصدرها، ومتتعدلش بعد كده غير تسجيل الدفع أو الإلغاء بسبب. مدير الأكاديمية بيقرا فواتيره بس
     match /platformInvoices/{id} {
       allow read: if isOwner() || isTenantAdmin(resource.data.tenantId);
-      allow create: if isOwner() && request.resource.data.status == 'unpaid';
+      allow create: if isOwner() && (request.resource.data.status == 'unpaid' || (request.resource.data.status == 'paid' && request.resource.data.total == 0));
       allow update: if isOwner() && resource.data.status == 'unpaid'
         && request.resource.data.status in ['paid', 'cancelled']
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'payment', 'cancelReason', 'cancelledAt']);

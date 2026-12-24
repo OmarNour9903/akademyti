@@ -769,3 +769,8 @@ body.lp { background: var(--paper); }
 }
 .ac-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ac-main .btn { flex-direction: row; min-height: 46px; gap: .45rem; }
+/* ===== الباقات بالمدد ===== */
+.plan-durs { display: grid; gap: .5rem; }
+.plan-dur { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: .6rem .75rem; background: var(--paper); }
+.plan-dur b { font-size: 1.15rem; }
+.due-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }

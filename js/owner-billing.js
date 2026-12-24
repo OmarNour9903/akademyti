@@ -1,9 +1,9 @@
 // لوحة المالك: الباقات (شهر / 6 شهور / سنة) وفوترة كل أكاديمية والفواتير
 // فاتورة المدة: الأساسي × عدد الشهور مقدم. فاتورة الزيادة: آخر كل شهر على أعلى عدد طلاب، في حدود السقف.
 // الإلغاء قبل نهاية المدة: الشهور اللي استخدمها (والشهر اللي بدأه كامل) بسعر الشهر العادي، والباقي رصيد بيتخصم من الفواتير الجاية.
-import { db, fs } from "./firebase.js?v=20261224124714";
-import { t } from "./i18n.js?v=20261224124714";
-import * as BL from "./billing.js?v=20261224124714";
+import { db, fs } from "./firebase.js?v=20261224124913";
+import { t } from "./i18n.js?v=20261224124913";
+import * as BL from "./billing.js?v=20261224124913";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const money = (n) => `${BL.round2(n).toLocaleString("en-US")} ${t("currency")}`;
@@ -144,7 +144,7 @@ export function summaryCell(s) {
   return `<div class="fw-semibold">${esc(s.billing.planName || t("custom_pricing"))} · ${durLabel(tm.months === tm.origMonths || !tm.origMonths ? tm.months : tm.origMonths)}</div>
     <div class="small text-muted" dir="ltr">${fmtIso(tm.start)} → ${fmtIso(tm.end)}</div>
     <div class="ac-nums"><span>${t("peak_short")} <b>${s.peak}</b></span><span>${t("now_short")} <b>${s.current}</b></span>${s.amount ? `<span>${t("this_month")} <b>${money(s.amount.total)}</b></span>` : ""}</div>
-    ${s.credit ? `<div class="small text-success">${t("credit")}: ${money(s.credit)}</div>` : ""}`;
+    ${s.credit ? `<div class="small text-success">${t("credit_balance")}: ${money(s.credit)}</div>` : ""}`;
 }
 export function summaryFlags(s) {
   if (!s) return "";

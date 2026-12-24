@@ -1181,7 +1181,8 @@ const dict = {
     prepaid: "مقدم",
     extra_this_month: "الزيادة المتوقعة الشهر ده",
     term_ended_admin: "مدة اشتراكك خلصت. كلّم إدارة المنصة للتجديد.",
-    term_ending_admin: "مدة اشتراكك بتخلص خلال أسبوع. كلّم إدارة المنصة للتجديد."
+    term_ending_admin: "مدة اشتراكك بتخلص خلال أسبوع. كلّم إدارة المنصة للتجديد.",
+    credit_balance: "رصيد"
   },
   en: {
     brand: "Akademyti",
@@ -2365,7 +2366,8 @@ const dict = {
     prepaid: "Prepaid",
     extra_this_month: "Expected extra this month",
     term_ended_admin: "Your subscription term has ended. Contact the platform to renew.",
-    term_ending_admin: "Your subscription term ends within a week. Contact the platform to renew."
+    term_ending_admin: "Your subscription term ends within a week. Contact the platform to renew.",
+    credit_balance: "Credit"
   }
 };
 

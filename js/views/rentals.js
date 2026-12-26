@@ -1,15 +1,15 @@
 // تأجير القاعات والـ Workspace: جدول القاعات، الحجوزات (عربون/تكرار/إلغاء واسترداد)، وتسجيل دخول وخروج الـ Workspace
-import { fs, db } from "../firebase.js?v=20261226153854";
-import { t } from "../i18n.js?v=20261226153854";
-import { esc, toast, openModal, UserError, fill } from "../util.js?v=20261226153854";
-import { col, ref, audit, session, nextEntityCode } from "../data.js?v=20261226153854";
-import { can, hasSpecial } from "../perms.js?v=20261226153854";
-import { infoGrid, getOne, fmtMoney } from "../crud.js?v=20261226153854";
-import { myTreasuries, recordTx } from "../money.js?v=20261226153854";
-import { loadBranches, toMin, fromMin, myBranchIds } from "../branches.js?v=20261226153854";
-import { loadRental, hoursOf, hoursBetween, wsAmount, round2, roomBusyAt } from "../rental.js?v=20261226153854";
-import { renderSchedule, t12 } from "../roomschedule.js?v=20261226153854";
-import { clientPickerHtml, bindClientPicker } from "./clients.js?v=20261226153854";
+import { fs, db } from "../firebase.js?v=20261226155821";
+import { t } from "../i18n.js?v=20261226155821";
+import { esc, toast, openModal, UserError, fill } from "../util.js?v=20261226155821";
+import { col, ref, audit, session, nextEntityCode } from "../data.js?v=20261226155821";
+import { can, hasSpecial } from "../perms.js?v=20261226155821";
+import { infoGrid, getOne, fmtMoney } from "../crud.js?v=20261226155821";
+import { myTreasuries, recordTx } from "../money.js?v=20261226155821";
+import { loadBranches, toMin, fromMin, myBranchIds } from "../branches.js?v=20261226155821";
+import { loadRental, hoursOf, hoursBetween, wsAmount, round2, roomBusyAt } from "../rental.js?v=20261226155821";
+import { renderSchedule, t12 } from "../roomschedule.js?v=20261226155821";
+import { clientPickerHtml, bindClientPicker } from "./clients.js?v=20261226155821";
 
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -73,11 +73,11 @@ async function bookingsTab(box) {
     .sort((a, b) => a.date.localeCompare(b.date) || toMin(a.start) - toMin(b.start));
   const sum = round2(list.filter((b) => b.status !== "cancelled").reduce((a, b) => a + (b.amount || 0), 0));
   const due = round2(list.filter((b) => b.status !== "cancelled").reduce((a, b) => a + Math.max(0, rest(b)), 0));
-  box.innerHTML = `<div class="card card-soft p-3 mb-3"><div class="d-flex flex-wrap gap-2 align-items-end">
-      <div><label class="form-label small mb-1" for="bkFrom">${t("from")}</label><input id="bkFrom" type="date" class="form-control form-control-sm" value="${bkFrom}"></div>
-      <div><label class="form-label small mb-1" for="bkTo">${t("to")}</label><input id="bkTo" type="date" class="form-control form-control-sm" value="${bkTo}"></div>
-      <div><label class="form-label small mb-1" for="bkSt">${t("status")}</label><select id="bkSt" class="form-select form-select-sm">${["active", "cancelled", "all"].map((x) => `<option value="${x}" ${x === bkStatus ? "selected" : ""}>${t("rn_f_" + x)}</option>`).join("")}</select></div>
-      ${can(S, "roomBookings", "add") ? `<button type="button" class="btn btn-brand btn-sm ms-auto" id="bkAdd"><i class="bi bi-plus-lg"></i> ${t("rn_new_booking")}</button>` : ""}
+  box.innerHTML = `<div class="card card-soft p-3 mb-3"><div class="row g-2 align-items-end">
+      <div class="col-6 col-md-auto"><label class="form-label small mb-1" for="bkFrom">${t("from")}</label><input id="bkFrom" type="date" class="form-control form-control-sm" value="${bkFrom}"></div>
+      <div class="col-6 col-md-auto"><label class="form-label small mb-1" for="bkTo">${t("to")}</label><input id="bkTo" type="date" class="form-control form-control-sm" value="${bkTo}"></div>
+      <div class="col-6 col-md-auto"><label class="form-label small mb-1" for="bkSt">${t("status")}</label><select id="bkSt" class="form-select form-select-sm">${["active", "cancelled", "all"].map((x) => `<option value="${x}" ${x === bkStatus ? "selected" : ""}>${t("rn_f_" + x)}</option>`).join("")}</select></div>
+      ${can(S, "roomBookings", "add") ? `<div class="col-6 col-md-auto ms-md-auto"><button type="button" class="btn btn-brand btn-sm w-100" id="bkAdd"><i class="bi bi-plus-lg"></i> ${t("rn_new_booking")}</button></div>` : ""}
     </div>
     <div class="d-flex flex-wrap gap-3 small mt-3"><span>${t("rn_count")}: <b>${list.length}</b></span><span>${t("total")}: <b>${fmtMoney(sum)}</b></span><span>${t("rn_remaining")}: <b class="${due ? "text-danger" : ""}">${fmtMoney(due)}</b></span></div></div>
     <div class="card card-soft"><div class="table-responsive"><table class="table table-hover align-middle mb-0">
@@ -239,7 +239,7 @@ export async function renderDetail(root, id) {
         ["total", `<b>${fmtMoney(b.amount)}</b>`], ["rn_paid", fmtMoney(b.paid || 0)], b.refunded ? ["rn_refunded", fmtMoney(b.refunded)] : null,
         live ? ["rn_remaining", `<b class="${rest(b) > 0 ? "text-danger" : "text-success"}">${fmtMoney(Math.max(0, rest(b)))}</b>`] : null
       ])}
-      ${pays.length ? `<h2 class="h6 fw-bold mt-4">${t("rn_payments")}</h2><ul class="list-unstyled small mb-0">${pays.map((p) => `<li class="d-flex justify-content-between border-bottom py-1"><span>${esc(p.date)} · ${esc(p.treasuryName || "")} · ${esc(p.by || "")}${p.reversal ? ` · <span class="badge text-bg-danger">${t("reversed")}</span>` : ""}</span><b class="${p.amount < 0 ? "text-danger" : ""}">${fmtMoney(p.amount)}</b></li>`).join("")}</ul>` : ""}
+      ${pays.length ? `<h2 class="h6 fw-bold mt-4">${t("rn_payments")}</h2><ul class="list-unstyled small mb-0">${pays.map((p) => `<li class="d-flex justify-content-between border-bottom py-1"><span>${esc(p.date)} · ${esc(p.treasuryName || "")} · ${esc(p.by || "")}${p.reversal ? ` · <span class="badge text-bg-danger">${t("reversed")}</span>` : p.amount < 0 ? ` · <span class="badge text-bg-warning">${t("tx_rentalRefund")}</span>` : ""}</span><b class="${p.amount < 0 ? "text-danger" : ""}">${fmtMoney(p.amount)}</b></li>`).join("")}</ul>` : ""}
       </div></div></div>`;
   root.querySelector("#bkPayBtn")?.addEventListener("click", () => collectBooking(b, reload));
   root.querySelector("#bkEditBtn")?.addEventListener("click", () => openBooking({ existing: b }, reload));
@@ -302,6 +302,7 @@ async function cancelBooking(b, done) {
 }
 
 // ===== الـ Workspace =====
+const hm = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
 const elapsedH = (v, end = Date.now()) => Math.max(0, round2(((end - (v.checkInMs || end)) / 3600000)));
 async function workspaceTab(box) {
   const S = session();
@@ -311,23 +312,23 @@ async function workspaceTab(box) {
   const all = await fs.getDocs(fs.query(col("workspaceVisits"), fs.where("date", ">=", since))).then(rows).catch(() => []);
   const open = (await fs.getDocs(fs.query(col("workspaceVisits"), fs.where("status", "==", "in"))).then(rows).catch(() => [])).sort((a, b) => a.checkInMs - b.checkInMs);
   const done = all.filter((v) => v.status === "out").sort((a, b) => (b.checkOutMs || 0) - (a.checkOutMs || 0));
-  const roomN = c.ws.mode === "room" ? ((rooms.find((r) => r.id === c.ws.roomId) || {}).name || "-") : t("rn_ws_floating");
+  const roomN = c.ws.mode === "room" ? ((rooms.find((r) => r.id === c.ws.roomId) || {}).name || "-") : t("rn_ws_floating_short");
   const full = c.ws.seats && open.length >= c.ws.seats;
   const todayIncome = round2(all.filter((v) => v.status === "out" && v.date === today()).reduce((a, v) => a + (v.paid || 0), 0));
-  box.innerHTML = `<div class="row g-3 mb-3">
-      <div class="col-6 col-md-3"><div class="stat-tile"><span class="st-label">${t("rn_ws_place")}</span><span class="st-value fs-6">${esc(roomN)}</span></div></div>
-      <div class="col-6 col-md-3"><div class="stat-tile"><span class="st-label">${t("rn_ws_now")}</span><span class="st-value ${full ? "text-danger" : ""}">${open.length}${c.ws.seats ? ` / ${c.ws.seats}` : ""}</span></div></div>
-      <div class="col-6 col-md-3"><div class="stat-tile"><span class="st-label">${t("rn_ws_prices")}</span><span class="st-value fs-6">${fmtMoney(c.ws.hourPrice)} / ${t("rn_hour")} · ${fmtMoney(c.ws.dayPrice)} / ${t("rn_day")}</span></div></div>
-      <div class="col-6 col-md-3"><div class="stat-tile"><span class="st-label">${t("rn_ws_today_income")}</span><span class="st-value text-success">${fmtMoney(todayIncome)}</span></div></div></div>
+  box.innerHTML = `<div class="stat-row mb-3">
+      <div class="stat-tile"><span class="st-label">${t("rn_ws_now")}</span><span class="st-value ${full ? "text-danger" : ""}">${open.length}${c.ws.seats ? ` / ${c.ws.seats}` : ""}</span></div>
+      <div class="stat-tile"><span class="st-label">${t("rn_ws_today_income")}</span><span class="st-value text-success">${fmtMoney(todayIncome)}</span></div>
+      <div class="stat-tile"><span class="st-label">${t("rn_ws_prices")}</span><span class="st-value fs-6">${c.ws.hourPrice} / ${t("rn_hour")} · ${c.ws.dayPrice} / ${t("rn_day")}</span></div>
+      <div class="stat-tile"><span class="st-label">${t("rn_ws_place")}</span><span class="st-value fs-6">${esc(roomN)}</span></div></div>
     <div class="card card-soft p-3 mb-3"><div class="d-flex align-items-center gap-2 mb-2"><h2 class="h6 fw-bold mb-0">${t("rn_ws_inside")}</h2>
       ${can(S, "workspaceVisits", "add") ? `<button type="button" class="btn btn-brand btn-sm ms-auto" id="wsIn"><i class="bi bi-box-arrow-in-left"></i> ${t("rn_checkin")}</button>` : ""}</div>
       ${open.length ? `<div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>${t("rn_client")}</th><th>${t("rn_checkin_at")}</th><th>${t("rn_elapsed")}</th><th>${t("rn_so_far")}</th><th></th></tr></thead><tbody>
-        ${open.map((v) => { const h = elapsedH(v); const a = wsAmount(h, c.ws); return `<tr><td class="cell-head">${esc(v.clientName)}<div class="small text-muted">${esc(v.clientCode || "")}</div></td><td>${esc(v.date)} ${t12(v.checkIn)}</td><td class="text-nowrap">${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}</td><td>${fmtMoney(a.amount)}${a.dayCap ? ` <span class="badge text-bg-light">${t("rn_day_cap")}</span>` : ""}</td>
+        ${open.map((v) => { const h = elapsedH(v); const a = wsAmount(h, c.ws); return `<tr><td class="cell-head">${esc(v.clientName)}<div class="small text-muted">${esc(v.clientCode || "")}</div></td><td>${esc(v.date)} ${t12(v.checkIn)}</td><td class="text-nowrap">${hm(h)}</td><td>${fmtMoney(a.amount)}${a.dayCap ? ` <span class="badge text-bg-light">${t("rn_day_cap")}</span>` : ""}</td>
           <td class="text-end">${can(S, "workspaceVisits", "edit") ? `<button class="btn btn-sm btn-outline-primary" data-out="${v.id}"><i class="bi bi-box-arrow-right"></i> ${t("rn_checkout")}</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`
         : `<p class="text-muted small mb-0">${t("rn_ws_empty")}</p>`}</div>
     <div class="card card-soft p-3"><h2 class="h6 fw-bold mb-2">${t("rn_ws_recent")}</h2>
       ${done.length ? `<div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>${t("rn_client")}</th><th>${t("date")}</th><th>${t("rn_time")}</th><th>${t("amount")}</th><th>${t("rn_paid")}</th><th></th></tr></thead><tbody>
-        ${done.slice(0, 60).map((v) => `<tr><td class="cell-head">${esc(v.clientName)}</td><td>${esc(v.date)}</td><td class="text-nowrap">${t12(v.checkIn)} – ${t12(v.checkOut)} (${v.hours} ${t("rn_hour")})</td><td>${fmtMoney(v.amount)}</td>
+        ${done.slice(0, 60).map((v) => `<tr><td class="cell-head">${esc(v.clientName)}</td><td>${esc(v.date)}</td><td class="text-nowrap">${t12(v.checkIn)} – ${t12(v.checkOut)} (${hm(v.hours)})</td><td>${fmtMoney(v.amount)}</td>
           <td>${fmtMoney(v.paid || 0)}${rest(v) > 0 ? `<div class="small text-danger">${t("rn_remaining")} ${fmtMoney(rest(v))}</div>` : ""}</td>
           <td class="text-end">${rest(v) > 0 && can(S, "workspaceVisits", "edit") ? `<button class="btn btn-sm btn-outline-success" data-pay="${v.id}">${t("rn_collect")}</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`
         : `<p class="text-muted small mb-0">${t("no_data")}</p>`}</div>`;
@@ -393,7 +394,7 @@ async function checkOut(v, done) {
   };
   const calc = () => {
     const x = compute(form);
-    form.querySelector("#woCalc").innerHTML = `<div class="small text-muted">${t12(v.checkIn)} – ${t12(form.time.value)} · ${x.hours} ${t("rn_hour")} × ${ws.hourPrice}${x.dayCap ? ` → ${t("rn_day_cap")} ${fmtMoney(ws.dayPrice)}` : ""}</div><div class="fw-bold fs-5">${fmtMoney(x.amount)}</div>`;
+    form.querySelector("#woCalc").innerHTML = `<div class="small text-muted">${t12(v.checkIn)} – ${t12(form.time.value)} · ${hm(x.hours)} × ${ws.hourPrice}${x.dayCap ? ` → ${t("rn_day_cap")} ${fmtMoney(ws.dayPrice)}` : ""}</div><div class="fw-bold fs-5">${fmtMoney(x.amount)}</div>`;
     if (!form.pay.dataset.touched) form.pay.value = x.amount;
   };
   form.pay.addEventListener("input", () => { form.pay.dataset.touched = "1"; });

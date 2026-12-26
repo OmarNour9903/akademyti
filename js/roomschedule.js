@@ -1,8 +1,8 @@
 // جدول القاعات: كل قاعة × أيام الأسبوع، وكل يوم بالترتيب الزمني (فاضي / محاضرة / حجز / Workspace)
-import { t } from "./i18n.js?v=20261226153854";
-import { esc } from "./util.js?v=20261226153854";
-import { toMin, myBranchIds } from "./branches.js?v=20261226153854";
-import { loadRental, hoursOf, busyBetween, dayTimeline } from "./rental.js?v=20261226153854";
+import { t } from "./i18n.js?v=20261226155821";
+import { esc } from "./util.js?v=20261226155821";
+import { toMin, myBranchIds } from "./branches.js?v=20261226155821";
+import { loadRental, hoursOf, busyBetween, dayTimeline } from "./rental.js?v=20261226155821";
 
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -10,7 +10,7 @@ const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); r
 const satOf = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); return addDays(x, -((x.getDay() + 1) % 7)); };
 export const t12 = (hm) => { const n = toMin(hm); if (n == null) return ""; const h = Math.floor(n / 60) % 24, m = n % 60; return `${((h + 11) % 12) + 1}${m ? ":" + pad(m) : ""} ${t(h < 12 ? "am" : "pm")}`; };
 
-let weekStart = null, schedBranch = "";
+let weekStart = null, schedBranch = "", selDay = "";
 
 // onFree(roomId, date, start, end): لو موجود، الفترة الفاضية بتبقى زرار (حجز سريع)
 export async function renderSchedule(box, { branches, rooms, onFree } = {}) {
@@ -28,6 +28,13 @@ export async function renderSchedule(box, { branches, rooms, onFree } = {}) {
   const todayIso = iso(new Date());
   const fmtDay = (d) => d.toLocaleDateString(document.documentElement.lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { weekday: "short", day: "numeric", month: "short" });
   const wsRoom = c.workspaceOn && c.ws.mode === "room" ? c.ws.roomId : "";
+  if (!days.some((d) => iso(d) === selDay)) selDay = days.some((d) => iso(d) === todayIso) ? todayIso : iso(days[0]);
+  const roomMeta = (r) => `${r.capacity ? `<div class="small text-muted fw-normal">${t("capacity")} ${r.capacity}</div>` : ""}${c.roomsOn && r.hourPrice ? `<div class="small text-muted fw-normal">${r.hourPrice} ${t("currency")} / ${t("hour")}</div>` : ""}`;
+  const line = (r, day) => {
+    const items = busy.filter((x) => x.roomId === r.id && x.date === day);
+    if (wsRoom === r.id) items.push({ kind: "workspace", start: hrs.open, end: hrs.close });
+    return `<div class="day-line">${dayTimeline(items, hrs.open, hrs.close).map((x) => seg(x, r, day)).join("")}</div>`;
+  };
   const seg = (x, r, d) => {
     const time = `<b>${t12(x.startHm)} – ${t12(x.endHm)}</b>`;
     if (x.kind === "free") return onFree ? `<button type="button" class="slot-free" data-free="${r.id}|${d}|${x.startHm}|${x.endHm}" title="${t("book_this_slot")}">${t12(x.startHm)} – ${t12(x.endHm)}</button>`
@@ -41,21 +48,21 @@ export async function renderSchedule(box, { branches, rooms, onFree } = {}) {
       <div class="month-nav ms-auto"><button type="button" class="btn btn-sm btn-light" id="wPrev" aria-label="${t("prev_week")}"><i class="bi bi-chevron-right"></i></button>
         <span class="fw-semibold small px-2">${fmtDay(days[0])} – ${fmtDay(days[6])}</span>
         <button type="button" class="btn btn-sm btn-light" id="wNext" aria-label="${t("next_week")}"><i class="bi bi-chevron-left"></i></button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="wThis">${t("this_week")}</button></div></div>
+        <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="wThis">${t("this_week")}</button></div></div>
       <p class="small text-muted mb-0 mt-2">${t("working_hours")} ${t12(hrs.open)} – ${t12(hrs.close)}</p>
       <div class="slot-legend mt-2"><span class="slot-free">${t("free")}</span><span class="slot-busy">${t("session")}</span>${c.roomsOn ? `<span class="slot-book">${t("room_booking")}</span>` : ""}${wsRoom ? `<span class="slot-ws">Workspace</span>` : ""}</div></div>
     ${rs.length ? `<div class="table-responsive room-grid-wrap"><table class="table room-grid no-stack align-top mb-0">
       <thead><tr><th>${t("room")}</th>${days.map((d) => `<th class="${iso(d) === todayIso ? "is-today" : ""}">${fmtDay(d)}</th>`).join("")}</tr></thead>
-      <tbody>${rs.map((r) => `<tr><th scope="row" class="room-name">${esc(r.name)}${r.capacity ? `<div class="small text-muted fw-normal">${t("capacity")} ${r.capacity}</div>` : ""}${c.roomsOn && r.hourPrice ? `<div class="small text-muted fw-normal">${r.hourPrice} ${t("currency")} / ${t("hour")}</div>` : ""}</th>${days.map((d) => {
-        const day = iso(d);
-        const items = busy.filter((x) => x.roomId === r.id && x.date === day);
-        if (wsRoom === r.id) items.push({ kind: "workspace", start: hrs.open, end: hrs.close });
-        return `<td class="${day === todayIso ? "is-today" : ""}"><div class="day-line">${dayTimeline(items, hrs.open, hrs.close).map((x) => seg(x, r, day)).join("")}</div></td>`;
-      }).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="card card-soft p-4 text-muted">${t("no_rooms")}</div>`}`;
+      <tbody>${rs.map((r) => `<tr><th scope="row" class="room-name">${esc(r.name)}${roomMeta(r)}</th>${days.map((d) => `<td class="${iso(d) === todayIso ? "is-today" : ""}">${line(r, iso(d))}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="day-view">
+      <div class="day-chips" role="tablist">${days.map((d) => `<button type="button" role="tab" class="day-chip ${iso(d) === selDay ? "active" : ""} ${iso(d) === todayIso ? "is-today" : ""}" data-day="${iso(d)}" aria-selected="${iso(d) === selDay}">${fmtDay(d)}</button>`).join("")}</div>
+      ${rs.map((r) => `<div class="card card-soft p-3 mb-2"><div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2"><b>${esc(r.name)}</b><span class="small text-muted">${[r.capacity ? `${t("capacity")} ${r.capacity}` : "", c.roomsOn && r.hourPrice ? `${r.hourPrice} ${t("currency")} / ${t("hour")}` : ""].filter(Boolean).join(" · ")}</span></div>${line(r, selDay)}</div>`).join("")}
+    </div>` : `<div class="card card-soft p-4 text-muted">${t("no_rooms")}</div>`}`;
   const again = () => renderSchedule(box, { branches, rooms, onFree });
   box.querySelector("#schedBranch")?.addEventListener("change", (e) => { schedBranch = e.target.value; again(); });
   box.querySelector("#wPrev").addEventListener("click", () => { weekStart = addDays(weekStart, -7); again(); });
   box.querySelector("#wNext").addEventListener("click", () => { weekStart = addDays(weekStart, 7); again(); });
   box.querySelector("#wThis").addEventListener("click", () => { weekStart = satOf(new Date()); again(); });
+  box.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => { selDay = b.dataset.day; again(); }));
   if (onFree) box.querySelectorAll("[data-free]").forEach((x) => x.addEventListener("click", () => { const [r, d, s, e] = x.dataset.free.split("|"); onFree(r, d, s, e, again); }));
 }

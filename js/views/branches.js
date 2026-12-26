@@ -1,12 +1,12 @@
 // الفروع: إدارة الفروع والقاعات (المدير)، جدول القاعات (المشغول والفاضي)، وداشبورد الفروع واقتراحات توزيع الطلاب
-import { fs, db } from "../firebase.js?v=20261226153854";
-import { t } from "../i18n.js?v=20261226153854";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261226153854";
-import { col, ref, audit, session, softDelete } from "../data.js?v=20261226153854";
-import { can } from "../perms.js?v=20261226153854";
-import { loadRental, hoursOf } from "../rental.js?v=20261226153854";
-import { renderSchedule } from "../roomschedule.js?v=20261226153854";
-import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261226153854";
+import { fs, db } from "../firebase.js?v=20261226155821";
+import { t } from "../i18n.js?v=20261226155821";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261226155821";
+import { col, ref, audit, session, softDelete } from "../data.js?v=20261226155821";
+import { can } from "../perms.js?v=20261226155821";
+import { loadRental, hoursOf } from "../rental.js?v=20261226155821";
+import { renderSchedule } from "../roomschedule.js?v=20261226155821";
+import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261226155821";
 
 let tab = "list";
 let weekStart = null;
@@ -51,7 +51,7 @@ function listTab(box, { branches, rooms }, reload) {
         <div class="small mb-3"><span class="text-muted">${t("covered_areas")}:</span> ${(b.areas || []).length ? b.areas.map((a) => `<span class="area-chip">${esc(a)}</span>`).join("") : `<span class="text-muted">${t("no_areas")}</span>`}</div>
         <div class="d-flex align-items-center mb-2"><b class="small">${t("rooms")} (${rs.length})</b>
           <button type="button" class="btn btn-sm btn-outline-primary ms-auto btn-wide" data-radd="${b.id}"><i class="bi bi-plus-lg"></i> ${t("add_room")}</button></div>
-        ${rs.length ? `<ul class="room-list">${rs.map((r) => `<li><i class="bi bi-door-open"></i><span class="flex-grow-1">${esc(r.name)} <span class="text-muted small">· ${t("capacity")} ${esc(r.capacity || "-")}</span></span>
+        ${rs.length ? `<ul class="room-list">${rs.map((r) => `<li><i class="bi bi-door-open"></i><span class="flex-grow-1">${esc(r.name)} <span class="text-muted small">· ${t("capacity")} ${esc(r.capacity || "-")}${r.hourPrice ? ` · ${esc(r.hourPrice)} ${t("currency")}/${t("rn_hour")}` : ""}</span></span>
           <button type="button" class="btn btn-sm btn-link p-1" data-redit="${r.id}" aria-label="${t("edit")}"><i class="bi bi-pencil"></i></button>
           <button type="button" class="btn btn-sm btn-link text-danger p-1" data-rdel="${r.id}" aria-label="${t("delete")}"><i class="bi bi-x-lg"></i></button></li>`).join("")}</ul>` : `<p class="small text-muted mb-0">${t("no_rooms")}</p>`}
       </div></div>`;
@@ -116,7 +116,7 @@ function openBranch(b, first, done) {
       // أول فرع: المجموعات والطلاب الحاليين بيتسجلوا عليه
       if (first) { resetBranches(); await syncBranchFields().catch((e) => console.error(e)); }
       // حد الفروع في باقة المنصة: تنبيه بس، من غير منع
-      import("../billing.js?v=20261226153854").then(async (m) => {
+      import("../billing.js?v=20261226155821").then(async (m) => {
         const bl = await m.loadBilling(session().tenant.id);
         const max = bl && bl.activatedAt ? Number(bl.maxBranches || (bl.snapshot || {}).maxBranches) || 0 : 0;
         const n = (await loadBranches(true)).branches.length;
@@ -167,7 +167,7 @@ async function scheduleTab(box, data) {
   const c = await loadRental();
   const S = session();
   const onFree = c.roomsOn && can(S, "roomBookings", "add") ? async (roomId, date, start, end, again) => {
-    const m = await import("./rentals.js?v=20261226153854");
+    const m = await import("./rentals.js?v=20261226155821");
     m.openBooking({ roomId, date, start, end: fromMin(Math.min(toMin(end), toMin(start) + 120)) }, again);
   } : null;
   await renderSchedule(box, { ...data, onFree });

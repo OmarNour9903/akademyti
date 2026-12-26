@@ -1301,6 +1301,8 @@ const dict = {
     rn_branch_own_hours: "الفرع ده مواعيده مختلفة عن الأكاديمية",
     rn_branch_own_hours_hint: "لو مقفول بياخد مواعيد الأكاديمية من الإعدادات.",
     rn_room_hour_price: "سعر ساعة التأجير",
+    lp_p5_before: "القاعات فاضية نص اليوم، ومحدش عارف مين حاجز إمتى.",
+    lp_p5_after: "جدول لكل قاعة باليوم والساعة: المحاضرات والحجوزات والوقت الفاضي. الوقت الفاضي بيتأجّر بسعر الساعة وعربون، والـ Workspace بالدخول والخروج، والفلوس بتدخل الخزنة.",
     rn_room_hour_price_hint: "لو القاعة بتتأجّر. الساعة ونص = 1.5 × السعر."
   },
   en: {
@@ -2605,6 +2607,8 @@ const dict = {
     rn_branch_own_hours: "This branch has its own working hours",
     rn_branch_own_hours_hint: "Off = uses the academy hours from Settings.",
     rn_room_hour_price: "Rental price per hour",
+    lp_p5_before: "Rooms sit empty half the day, and nobody knows who booked what.",
+    lp_p5_after: "A timeline for every room: classes, bookings and free time. Rent free hours by the hour with a deposit, run a workspace with check-in/out, and the money lands in the treasury.",
     rn_room_hour_price_hint: "If the room is rented out. 1.5 h = 1.5 × price."
   }
 };

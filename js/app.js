@@ -1,11 +1,11 @@
-import "./update-check.js?v=20261226145356";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226145356";
-import { requireSession, logout } from "./session.js?v=20261226145356";
-import { setSession } from "./data.js?v=20261226145356";
-import { can } from "./perms.js?v=20261226145356";
-import { applyPreview, openPicker, exitPreview } from "./viewas.js?v=20261226145356";
-import { setPreviewMode, toast, autoTitles, esc } from "./util.js?v=20261226145356";
-import { DEMO } from "./firebase.js?v=20261226145356";
+import "./update-check.js?v=20261226150136";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226150136";
+import { requireSession, logout } from "./session.js?v=20261226150136";
+import { setSession } from "./data.js?v=20261226150136";
+import { can } from "./perms.js?v=20261226150136";
+import { applyPreview, openPicker, exitPreview } from "./viewas.js?v=20261226150136";
+import { setPreviewMode, toast, autoTitles, esc } from "./util.js?v=20261226150136";
+import { DEMO } from "./firebase.js?v=20261226150136";
 
 autoTitles();
 
@@ -31,7 +31,7 @@ new MutationObserver(() => { labelTables(document.getElementById("viewRoot")); l
 
 const session = await requireSession(["admin", "employee"]);
 setSession(session);
-if (DEMO) import("./demo/bar.js?v=20261226145356").then((m) => m.mountDemoBar(session));
+if (DEMO) import("./demo/bar.js?v=20261226150136").then((m) => m.mountDemoBar(session));
 const realAdmin = session.role === "admin";
 const preview = applyPreview(session);
 const isAdmin = session.role === "admin";
@@ -52,26 +52,26 @@ document.getElementById("userInitial").textContent = (session.profile.name || "?
 document.getElementById("roleBadge").textContent = preview ? t("previewing") : t(isAdmin ? "role_admin" : "role_employee");
 
 const views = {
-  dashboard: { load: () => import("./views/dashboard.js?v=20261226145356") },
-  courses: { perm: "courses", load: () => import("./views/courses.js?v=20261226145356") },
-  course: { perm: "courses", load: () => import("./views/courses.js?v=20261226145356"), detail: true },
-  groups: { perm: "groups", load: () => import("./views/groups.js?v=20261226145356") },
-  group: { perm: "groups", load: () => import("./views/groups.js?v=20261226145356"), detail: true },
-  students: { perm: "students", load: () => import("./views/students.js?v=20261226145356") },
-  student: { perm: "students", load: () => import("./views/students.js?v=20261226145356"), detail: true },
-  instructors: { perm: "instructors", load: () => import("./views/instructors.js?v=20261226145356") },
-  instructor: { perm: "instructors", load: () => import("./views/instructors.js?v=20261226145356"), detail: true },
-  departments: { admin: true, load: () => import("./views/departments.js?v=20261226145356") },
-  employees: { admin: true, load: () => import("./views/employees.js?v=20261226145356") },
-  audit: { perm: "auditLog", load: () => import("./views/audit.js?v=20261226145356") },
-  finance: { load: () => import("./views/finance.js?v=20261226145356") },
-  reports: { perm: "reports", load: () => import("./views/reports.js?v=20261226145356") },
-  rentals: { permAny: ["roomBookings", "workspaceVisits"], load: () => import("./views/rentals.js?v=20261226145356") },
-  booking: { perm: "roomBookings", load: () => import("./views/rentals.js?v=20261226145356"), detail: true },
-  clients: { perm: "clients", load: () => import("./views/clients.js?v=20261226145356") },
-  branches: { load: () => import("./views/branches.js?v=20261226145356") },
-  settings: { admin: true, load: () => import("./views/settings.js?v=20261226145356") },
-  trash: { admin: true, load: () => import("./views/trash.js?v=20261226145356") }
+  dashboard: { load: () => import("./views/dashboard.js?v=20261226150136") },
+  courses: { perm: "courses", load: () => import("./views/courses.js?v=20261226150136") },
+  course: { perm: "courses", load: () => import("./views/courses.js?v=20261226150136"), detail: true },
+  groups: { perm: "groups", load: () => import("./views/groups.js?v=20261226150136") },
+  group: { perm: "groups", load: () => import("./views/groups.js?v=20261226150136"), detail: true },
+  students: { perm: "students", load: () => import("./views/students.js?v=20261226150136") },
+  student: { perm: "students", load: () => import("./views/students.js?v=20261226150136"), detail: true },
+  instructors: { perm: "instructors", load: () => import("./views/instructors.js?v=20261226150136") },
+  instructor: { perm: "instructors", load: () => import("./views/instructors.js?v=20261226150136"), detail: true },
+  departments: { admin: true, load: () => import("./views/departments.js?v=20261226150136") },
+  employees: { admin: true, load: () => import("./views/employees.js?v=20261226150136") },
+  audit: { perm: "auditLog", load: () => import("./views/audit.js?v=20261226150136") },
+  finance: { load: () => import("./views/finance.js?v=20261226150136") },
+  reports: { perm: "reports", load: () => import("./views/reports.js?v=20261226150136") },
+  rentals: { permAny: ["roomBookings", "workspaceVisits"], load: () => import("./views/rentals.js?v=20261226150136") },
+  booking: { perm: "roomBookings", load: () => import("./views/rentals.js?v=20261226150136"), detail: true },
+  clients: { perm: "clients", load: () => import("./views/clients.js?v=20261226150136") },
+  branches: { load: () => import("./views/branches.js?v=20261226150136") },
+  settings: { admin: true, load: () => import("./views/settings.js?v=20261226150136") },
+  trash: { admin: true, load: () => import("./views/trash.js?v=20261226150136") }
 };
 
 // إخفاء الأجزاء اللي المستخدم مالوش صلاحية عليها
@@ -84,13 +84,13 @@ document.querySelectorAll("#sideNav .nav-section").forEach((s) => {
 });
 
 // الفروع: لينك الفروع للمدير (أو اللي بيشوف المحاضرات لو فيه فروع)، واختيار الفرع فوق
-const { loadBranches, branchesOn, mountBranchSwitcher } = await import("./branches.js?v=20261226145356");
+const { loadBranches, branchesOn, mountBranchSwitcher } = await import("./branches.js?v=20261226150136");
 await loadBranches().catch(() => null);
 document.getElementById("navBranches").classList.toggle("d-none", !(isAdmin || (branchesOn() && can(session, "sessions"))));
 mountBranchSwitcher(document.getElementById("branchSlot"), () => show());
 // تأجير القاعات والـ Workspace (لو الأكاديمية مفعّلاها)
 {
-  const { loadRental } = await import("./rental.js?v=20261226145356");
+  const { loadRental } = await import("./rental.js?v=20261226150136");
   const rc = await loadRental().catch(() => null);
   const on = rc && (rc.roomsOn || rc.workspaceOn);
   document.getElementById("navRentals").classList.toggle("d-none", !(on && ((rc.roomsOn && can(session, "roomBookings")) || (rc.workspaceOn && can(session, "workspaceVisits")))));
@@ -108,12 +108,12 @@ mountBranchSwitcher(document.getElementById("branchSlot"), () => show());
   }
 }
 // عدّ الطلاب النشطين (أساس فاتورة المنصة): مرة في كل جلسة للمدير، والقمة بتزيد بس
-if (realAdmin && !preview) session.usagePromise = import("./billing.js?v=20261226145356").then((m) => m.recordUsage(session.tenant.id, { by: "app" })).catch((e) => { console.error("usage", e); return null; });
+if (realAdmin && !preview) session.usagePromise = import("./billing.js?v=20261226150136").then((m) => m.recordUsage(session.tenant.id, { by: "app" })).catch((e) => { console.error("usage", e); return null; });
 // نسخة احتياطية تلقائية مرة في اليوم (المدير بس، في الخلفية)
 if (realAdmin && !preview && !DEMO) {
   let go = true;
   try { go = !sessionStorage.getItem("akd_backup"); sessionStorage.setItem("akd_backup", "1"); } catch (e) { /* ignore */ }
-  if (go) import("./backup.js?v=20261226145356").then(async (m) => {
+  if (go) import("./backup.js?v=20261226150136").then(async (m) => {
     if (await m.autoBackupIfNeeded(session.tenant.id, session.tenant.lastBackupAt, session.profile.name || "")) await m.pruneBackups(session.tenant.id);
   }).catch((e) => console.error("backup", e));
 }
@@ -121,7 +121,7 @@ if (realAdmin && !preview && !DEMO) {
 if (realAdmin && !preview && branchesOn()) {
   let doSync = true;
   try { doSync = !sessionStorage.getItem("akd_bsync"); sessionStorage.setItem("akd_bsync", "1"); } catch (e) { /* ignore */ }
-  if (doSync) import("./branches.js?v=20261226145356").then((m) => m.syncBranchFields()).catch((e) => console.error("branch sync", e));
+  if (doSync) import("./branches.js?v=20261226150136").then((m) => m.syncBranchFields()).catch((e) => console.error("branch sync", e));
 }
 
 const root = document.getElementById("viewRoot");
@@ -157,5 +157,5 @@ document.getElementById("langBtn").addEventListener("click", () => {
 });
 window.addEventListener("hashchange", show);
 show();
-if (realAdmin && !preview) import("./migrate.js?v=20261226145356").then((m) => m.runMigrations()).catch((e) => console.error(e));
-import("./search.js?v=20261226145356").then((m) => m.initSearch(session));
+if (realAdmin && !preview) import("./migrate.js?v=20261226150136").then((m) => m.runMigrations()).catch((e) => console.error(e));
+import("./search.js?v=20261226150136").then((m) => m.initSearch(session));

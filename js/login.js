@@ -1,7 +1,7 @@
-import "./update-check.js?v=20261226145356";
-import { auth, authMod, DEMO } from "./firebase.js?v=20261226145356";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226145356";
-import { loadSession, homeFor } from "./session.js?v=20261226145356";
+import "./update-check.js?v=20261226150136";
+import { auth, authMod, DEMO } from "./firebase.js?v=20261226150136";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226150136";
+import { loadSession, homeFor } from "./session.js?v=20261226150136";
 
 applyI18n();
 let lastAlert = null;

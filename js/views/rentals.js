@@ -1,15 +1,15 @@
 // تأجير القاعات والـ Workspace: جدول القاعات، الحجوزات (عربون/تكرار/إلغاء واسترداد)، وتسجيل دخول وخروج الـ Workspace
-import { fs, db } from "../firebase.js?v=20261226145356";
-import { t } from "../i18n.js?v=20261226145356";
-import { esc, toast, openModal, UserError, fill } from "../util.js?v=20261226145356";
-import { col, ref, audit, session, nextEntityCode } from "../data.js?v=20261226145356";
-import { can, hasSpecial } from "../perms.js?v=20261226145356";
-import { infoGrid, getOne, fmtMoney } from "../crud.js?v=20261226145356";
-import { myTreasuries, recordTx } from "../money.js?v=20261226145356";
-import { loadBranches, toMin, fromMin, myBranchIds } from "../branches.js?v=20261226145356";
-import { loadRental, hoursOf, hoursBetween, wsAmount, round2, roomBusyAt } from "../rental.js?v=20261226145356";
-import { renderSchedule, t12 } from "../roomschedule.js?v=20261226145356";
-import { clientPickerHtml, bindClientPicker } from "./clients.js?v=20261226145356";
+import { fs, db } from "../firebase.js?v=20261226150136";
+import { t } from "../i18n.js?v=20261226150136";
+import { esc, toast, openModal, UserError, fill } from "../util.js?v=20261226150136";
+import { col, ref, audit, session, nextEntityCode } from "../data.js?v=20261226150136";
+import { can, hasSpecial } from "../perms.js?v=20261226150136";
+import { infoGrid, getOne, fmtMoney } from "../crud.js?v=20261226150136";
+import { myTreasuries, recordTx } from "../money.js?v=20261226150136";
+import { loadBranches, toMin, fromMin, myBranchIds } from "../branches.js?v=20261226150136";
+import { loadRental, hoursOf, hoursBetween, wsAmount, round2, roomBusyAt } from "../rental.js?v=20261226150136";
+import { renderSchedule, t12 } from "../roomschedule.js?v=20261226150136";
+import { clientPickerHtml, bindClientPicker } from "./clients.js?v=20261226150136";
 
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -322,7 +322,7 @@ async function workspaceTab(box) {
     <div class="card card-soft p-3 mb-3"><div class="d-flex align-items-center gap-2 mb-2"><h2 class="h6 fw-bold mb-0">${t("rn_ws_inside")}</h2>
       ${can(S, "workspaceVisits", "add") ? `<button type="button" class="btn btn-brand btn-sm ms-auto" id="wsIn"><i class="bi bi-box-arrow-in-left"></i> ${t("rn_checkin")}</button>` : ""}</div>
       ${open.length ? `<div class="table-responsive"><table class="table align-middle mb-0"><thead><tr><th>${t("rn_client")}</th><th>${t("rn_checkin_at")}</th><th>${t("rn_elapsed")}</th><th>${t("rn_so_far")}</th><th></th></tr></thead><tbody>
-        ${open.map((v) => { const h = elapsedH(v); const a = wsAmount(h, c.ws); return `<tr><td class="cell-head">${esc(v.clientName)}<div class="small text-muted">${esc(v.clientCode || "")}</div></td><td>${esc(v.date)} ${t12(v.checkIn)}</td><td>${h} ${t("rn_hour")}</td><td>${fmtMoney(a.amount)}${a.dayCap ? ` <span class="badge text-bg-light">${t("rn_day_cap")}</span>` : ""}</td>
+        ${open.map((v) => { const h = elapsedH(v); const a = wsAmount(h, c.ws); return `<tr><td class="cell-head">${esc(v.clientName)}<div class="small text-muted">${esc(v.clientCode || "")}</div></td><td>${esc(v.date)} ${t12(v.checkIn)}</td><td class="text-nowrap">${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}</td><td>${fmtMoney(a.amount)}${a.dayCap ? ` <span class="badge text-bg-light">${t("rn_day_cap")}</span>` : ""}</td>
           <td class="text-end">${can(S, "workspaceVisits", "edit") ? `<button class="btn btn-sm btn-outline-primary" data-out="${v.id}"><i class="bi bi-box-arrow-right"></i> ${t("rn_checkout")}</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`
         : `<p class="text-muted small mb-0">${t("rn_ws_empty")}</p>`}</div>
     <div class="card card-soft p-3"><h2 class="h6 fw-bold mb-2">${t("rn_ws_recent")}</h2>

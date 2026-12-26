@@ -778,6 +778,7 @@ body.lp { background: var(--paper); }
 .due-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper); }
 
 /* ===== جدول القاعات الزمني + الحجوزات ===== */
+.room-grid .room-name { min-width: 7.5rem; }
 .day-line { display: flex; flex-direction: column; gap: .3rem; min-width: 8.5rem; }
 .day-line > * { margin-bottom: 0; }
 button.slot-free { width: 100%; text-align: start; border: 1px dashed transparent; cursor: pointer; }

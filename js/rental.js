@@ -1,8 +1,8 @@
 // تأجير القاعات والـ Workspace: الإعدادات، ومواعيد العمل، والجدول الزمني لكل قاعة، والتعارضات
 // الجدول بيتعرض بالترتيب الزمني: فاضي ← محاضرة ← حجز ← فاضي، في حدود مواعيد عمل الأكاديمية (أو الفرع لو ليه مواعيد مختلفة)
-import { fs } from "./firebase.js?v=20261226145356";
-import { col, ref } from "./data.js?v=20261226145356";
-import { toMin, fromMin } from "./branches.js?v=20261226145356";
+import { fs } from "./firebase.js?v=20261226150136";
+import { col, ref } from "./data.js?v=20261226150136";
+import { toMin, fromMin } from "./branches.js?v=20261226150136";
 
 export const DEFAULT_RENTAL = {
   roomsOn: false, workspaceOn: false, depositRequired: false, openTime: "09:00", closeTime: "22:00",

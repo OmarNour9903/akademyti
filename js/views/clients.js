@@ -1,11 +1,11 @@
 // العملاء (للحجوزات والـ Workspace): كود CL-0001، الاسم، النوع، الموبايل، ملاحظات
 // clientPicker: اختيار عميل موجود (بالاسم/الكود/الموبايل) أو إضافة عميل جديد من نفس الفورم
-import { fs } from "../firebase.js?v=20261226145356";
-import { t } from "../i18n.js?v=20261226145356";
-import { esc, UserError } from "../util.js?v=20261226145356";
-import { col, ref, audit, nextEntityCode, session } from "../data.js?v=20261226145356";
-import { can } from "../perms.js?v=20261226145356";
-import { crudView } from "../crud.js?v=20261226145356";
+import { fs } from "../firebase.js?v=20261226150136";
+import { t } from "../i18n.js?v=20261226150136";
+import { esc, UserError } from "../util.js?v=20261226150136";
+import { col, ref, audit, nextEntityCode, session } from "../data.js?v=20261226150136";
+import { can } from "../perms.js?v=20261226150136";
+import { crudView } from "../crud.js?v=20261226150136";
 
 export const KINDS = ["student", "teacher", "doctor", "company", "other"];
 export const kindLabel = (c) => (c.kind === "other" && c.kindOther ? c.kindOther : t("rn_kind_" + (c.kind || "other")));

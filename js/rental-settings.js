@@ -1,10 +1,10 @@
 // إعدادات الأكاديمية: مواعيد العمل + تفعيل تأجير القاعات والـ Workspace + العربون
-import { fs } from "./firebase.js?v=20261226155821";
-import { t } from "./i18n.js?v=20261226155821";
-import { esc, toast } from "./util.js?v=20261226155821";
-import { ref, audit } from "./data.js?v=20261226155821";
-import { loadBranches, toMin } from "./branches.js?v=20261226155821";
-import { loadRental, resetRental } from "./rental.js?v=20261226155821";
+import { fs } from "./firebase.js?v=20261226170926";
+import { t } from "./i18n.js?v=20261226170926";
+import { esc, toast } from "./util.js?v=20261226170926";
+import { ref, audit } from "./data.js?v=20261226170926";
+import { loadBranches, toMin } from "./branches.js?v=20261226170926";
+import { loadRental, resetRental } from "./rental.js?v=20261226170926";
 
 export async function rentalSettings(box) {
   const c = await loadRental(true);

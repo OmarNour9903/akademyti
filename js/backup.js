@@ -2,7 +2,7 @@
 // (مقسومة أجزاء عشان حد حجم المستند الواحد 1 ميجا). بتتعمل تلقائي مرة في اليوم لما المدير أو المالك يفتح،
 // وبزرار من لوحة المالك. الاسترجاع من لوحة المالك بس.
 // مش بتدخل في النسخة: سجل النشاط والإشعارات وصور إيصالات الدفع (حجمها كبير ومش بتتعدّل).
-import { db, fs } from "./firebase.js?v=20261226155821";
+import { db, fs } from "./firebase.js?v=20261226170926";
 
 export const BACKUP_COLLS = ["settings", "departments", "employees", "counters", "expenseCategories", "branches", "rooms",
   "courses", "groups", "students", "instructors", "enrollments", "payments", "transactions",

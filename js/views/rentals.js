@@ -1,15 +1,15 @@
 // تأجير القاعات والـ Workspace: جدول القاعات، الحجوزات (عربون/تكرار/إلغاء واسترداد)، وتسجيل دخول وخروج الـ Workspace
-import { fs, db } from "../firebase.js?v=20261226155821";
-import { t } from "../i18n.js?v=20261226155821";
-import { esc, toast, openModal, UserError, fill } from "../util.js?v=20261226155821";
-import { col, ref, audit, session, nextEntityCode } from "../data.js?v=20261226155821";
-import { can, hasSpecial } from "../perms.js?v=20261226155821";
-import { infoGrid, getOne, fmtMoney } from "../crud.js?v=20261226155821";
-import { myTreasuries, recordTx } from "../money.js?v=20261226155821";
-import { loadBranches, toMin, fromMin, myBranchIds } from "../branches.js?v=20261226155821";
-import { loadRental, hoursOf, hoursBetween, wsAmount, round2, roomBusyAt } from "../rental.js?v=20261226155821";
-import { renderSchedule, t12 } from "../roomschedule.js?v=20261226155821";
-import { clientPickerHtml, bindClientPicker } from "./clients.js?v=20261226155821";
+import { fs, db } from "../firebase.js?v=20261226170926";
+import { t } from "../i18n.js?v=20261226170926";
+import { esc, toast, openModal, UserError, fill } from "../util.js?v=20261226170926";
+import { col, ref, audit, session, nextEntityCode } from "../data.js?v=20261226170926";
+import { can, hasSpecial } from "../perms.js?v=20261226170926";
+import { infoGrid, getOne, fmtMoney } from "../crud.js?v=20261226170926";
+import { myTreasuries, recordTx } from "../money.js?v=20261226170926";
+import { loadBranches, toMin, fromMin, myBranchIds } from "../branches.js?v=20261226170926";
+import { loadRental, hoursOf, hoursBetween, wsAmount, round2, roomBusyAt } from "../rental.js?v=20261226170926";
+import { renderSchedule, t12 } from "../roomschedule.js?v=20261226170926";
+import { clientPickerHtml, bindClientPicker } from "./clients.js?v=20261226170926";
 
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

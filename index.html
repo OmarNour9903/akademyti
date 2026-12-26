@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
-  <link rel="stylesheet" href="css/style.css?v=20261226155821">
+  <link rel="stylesheet" href="css/style.css?v=20261226170926">
   <title>أكاديميتي | نظام إدارة الأكاديميات</title>
 </head>
 <body class="lp">
@@ -25,6 +25,7 @@
         <a href="#problems" data-i18n="lp_nav_problems">المشاكل اللي بنحلها</a>
         <a href="#roles" data-i18n="lp_nav_roles">لكل دور شاشته</a>
         <a href="#journey" data-i18n="lp_nav_journey">دورة الطالب</a>
+        <a href="#extras" data-i18n="lp_nav_extras">القاعات والإضافات</a>
         <a href="#faq" data-i18n="lp_nav_faq">أسئلة</a>
       </nav>
       <div class="ms-auto d-flex align-items-center gap-2">
@@ -128,8 +129,41 @@
       </div>
     </section>
 
+    <!-- القاعات والإضافات -->
+    <section class="lp-section lp-alt" id="extras">
+      <div class="container-xl">
+        <h2 class="lp-h2" data-i18n="lp_x_title">مش طلاب وأقساط وبس: القاعات والفروع والبيانات كمان</h2>
+        <p class="lp-sub" data-i18n="lp_x_sub">إضافات بتفعّلها من الإعدادات لما تحتاجها.</p>
+        <div class="lp-x-feature">
+          <div>
+            <h3 class="lp-h3" data-i18n="lp_x_sched">جدول كل قاعة بالساعة</h3>
+            <p data-i18n="lp_x_sched_t">كل قاعة في كل يوم بالترتيب: الوقت الفاضي، والمحاضرات، وحجوزات التأجير. تدوس على وقت فاضي تحجزه على طول، والسيستم بينبّهك لو فيه تعارض.</p>
+            <button type="button" class="btn btn-brand" data-demo="admin" data-demo-go="rentals"><i class="bi bi-eye"></i> <span data-i18n="lp_x_try">شوف جدول القاعات في التجربة</span></button>
+          </div>
+          <div class="lp-tl" aria-hidden="true">
+            <div class="lp-tl-head"><b data-i18n="lp_x_room">قاعة 2</b><span data-i18n="lp_x_day">الأحد</span></div>
+            <div class="lp-tl-bar">
+              <span class="lp-tl-seg is-free lp-tl-4"><b>12 – 4</b><small data-i18n="free">فاضي</small></span>
+              <span class="lp-tl-seg is-session lp-tl-2"><b>4 – 6</b><small>CRS-0001-G01</small></span>
+              <span class="lp-tl-seg is-booking lp-tl-2"><b>6 – 8</b><small data-i18n="lp_x_bk">د. هالة · محاضرة خاصة</small></span>
+              <span class="lp-tl-seg is-free lp-tl-2"><b>8 – 10</b><small data-i18n="free">فاضي</small></span>
+            </div>
+            <div class="lp-tl-legend"><span class="is-free" data-i18n="free">فاضي</span><span class="is-session" data-i18n="session">محاضرة</span><span class="is-booking" data-i18n="room_booking">حجز تأجير</span></div>
+          </div>
+        </div>
+        <ul class="lp-trust lp-x-grid">
+          <li><i class="bi bi-key"></i><div><b data-i18n="lp_x1">تأجير القاعات</b><p data-i18n="lp_x1_t">سعر ساعة لكل قاعة، والساعة ونص بتتحسب 1.5. عربون إجباري أو اختياري، وتكرار كل أسبوع، والإلغاء باسترداد كله أو جزء أو ولا حاجة.</p></div></li>
+          <li><i class="bi bi-laptop"></i><div><b data-i18n="lp_x2">Workspace</b><p data-i18n="lp_x2_t">دخول وخروج بالوقت، والحساب بالساعة وما يعدّيش سعر اليوم، وعدد الأماكن الفاضية قدامك.</p></div></li>
+          <li><i class="bi bi-person-lines-fill"></i><div><b data-i18n="lp_x3">العملاء</b><p data-i18n="lp_x3_t">كل عميل بكود ونوعه (دكتور، مدرس، شركة…) وموبايله، وبيتختار في الحجز والـ Workspace.</p></div></li>
+          <li><i class="bi bi-diagram-2"></i><div><b data-i18n="lp_x4">الفروع</b><p data-i18n="lp_x4_t">كل فرع بقاعاته وخزنته ومواعيده، وموظف الفرع يشوف طلاب ومجموعات فرعه بس.</p></div></li>
+          <li><i class="bi bi-cloud-arrow-down"></i><div><b data-i18n="lp_x5">نسخة احتياطية</b><p data-i18n="lp_x5_t">تنزّل نسخة من بيانات أكاديميتك في أي وقت، وأي حاجة اتمسحت بالغلط بنقدر نرجّعها.</p></div></li>
+          <li><i class="bi bi-arrow-counterclockwise"></i><div><b data-i18n="lp_x6">تراجع عن أي تعديل</b><p data-i18n="lp_x6_t">من سجل النشاط ترجع في التعديل، والمحذوف بيروح سلة المهملات الأول.</p></div></li>
+        </ul>
+      </div>
+    </section>
+
     <!-- الأمان -->
-    <section class="lp-section lp-alt">
+    <section class="lp-section">
       <div class="container-xl">
         <h2 class="lp-h2" data-i18n="lp_trust_title">فلوسك وبياناتك تحت عينك</h2>
         <ul class="lp-trust">
@@ -142,12 +176,13 @@
     </section>
 
     <!-- أسئلة -->
-    <section class="lp-section" id="faq">
+    <section class="lp-section lp-alt" id="faq">
       <div class="container-xl lp-narrow">
         <h2 class="lp-h2" data-i18n="lp_faq_title">أسئلة بتتسأل كتير</h2>
         <details class="lp-faq"><summary data-i18n="lp_q1">محتاج أنزّل برنامج؟</summary><p data-i18n="lp_a1">لأ. السيستم بيشتغل من المتصفح على الكمبيوتر والموبايل، وتقدر تضيفه على الشاشة الرئيسية للموبايل زي التطبيق.</p></details>
         <details class="lp-faq"><summary data-i18n="lp_q2">ينفع أنقل بيانات الطلاب اللي عندي؟</summary><p data-i18n="lp_a2">أيوه. ابعتلنا الشيتات اللي عندك وبنساعدك تدخلها.</p></details>
         <details class="lp-faq"><summary data-i18n="lp_q3">الطالب والمحاضر ليهم دخول؟</summary><p data-i18n="lp_a3">أيوه. كل واحد ليه بوابة بحسابه، بالإيميل أو بحساب جوجل، وإنت بتحدد هما يشوفوا إيه.</p></details>
+        <details class="lp-faq"><summary data-i18n="lp_q5">لو مش محتاج التأجير أو الـ Workspace؟</summary><p data-i18n="lp_a5">مش هيظهروا خالص. كل إضافة بتتفعّل من الإعدادات، وتقدر تقفلها في أي وقت.</p></details>
         <details class="lp-faq"><summary data-i18n="lp_q4">الأسعار كام؟</summary><p data-i18n="lp_a4">حسب حجم الأكاديمية وعدد الفروع. كلمنا على الواتساب ونبعتلك عرض سعر.</p></details>
       </div>
     </section>
@@ -172,6 +207,6 @@
       <a href="#" id="waFoot" class="small" target="_blank" rel="noopener"><bdi dir="ltr">01147420383</bdi></a>
     </div>
   </footer>
-  <script type="module" src="js/landing.js?v=20261226155821"></script>
+  <script type="module" src="js/landing.js?v=20261226170926"></script>
 </body>
 </html>

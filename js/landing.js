@@ -1,5 +1,5 @@
 // الصفحة الرئيسية: شرح السيستم + الدخول على النسخة التجريبية بعين أي دور
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226155821";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226170926";
 
 const WA = "201147420383";
 // كل دور بيدخل على حسابه في الأكاديمية التجريبية (js/demo/seed.js)
@@ -13,13 +13,13 @@ const ROLES = {
 };
 let role = "admin";
 
-function startDemo(who) {
+function startDemo(who, go) {
   try {
     ["akd_demo_db", "akd_demo_hello", "viewAs"].forEach((k) => sessionStorage.removeItem(k));
     sessionStorage.setItem("akd_demo", "1");
     sessionStorage.setItem("akd_demo_uid", DEMO_USERS[who] || DEMO_USERS.admin);
   } catch (e) { alert(t("err_demo_storage")); return; }
-  location.href = who === "instructor" || who === "student" ? "portal.html#home" : "app.html#dashboard";
+  location.href = who === "instructor" || who === "student" ? "portal.html#home" : `app.html#${go || "dashboard"}`;
 }
 
 function drawRole() {
@@ -49,5 +49,5 @@ function render() {
 
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); render(); });
 document.querySelectorAll("[data-role]").forEach((b) => b.addEventListener("click", () => { role = b.dataset.role; drawRole(); }));
-document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => startDemo(b.dataset.demo)));
+document.querySelectorAll("[data-demo]").forEach((b) => b.addEventListener("click", () => startDemo(b.dataset.demo, b.dataset.demoGo)));
 render();

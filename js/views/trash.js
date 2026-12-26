@@ -1,7 +1,7 @@
-import { db, fs } from "../firebase.js?v=20261226155821";
-import { t } from "../i18n.js?v=20261226155821";
-import { esc, toast, confirmBox } from "../util.js?v=20261226155821";
-import { col, ref, userRef, restore, purge, audit, session } from "../data.js?v=20261226155821";
+import { db, fs } from "../firebase.js?v=20261226170926";
+import { t } from "../i18n.js?v=20261226170926";
+import { esc, toast, confirmBox } from "../util.js?v=20261226170926";
+import { col, ref, userRef, restore, purge, audit, session } from "../data.js?v=20261226170926";
 
 // الأجزاء اللي بتدخل السلة (هتزيد مع كل مرحلة)
 const SOURCES = [
@@ -69,7 +69,7 @@ async function archive(root) {
     const x = list[b.dataset.unpurge];
     b.disabled = true;
     try {
-      const { unpack } = await import("../backup.js?v=20261226155821");
+      const { unpack } = await import("../backup.js?v=20261226170926");
       const data = unpack(x.data);
       await fs.setDoc(ref(x.coll, x.docId), { ...data, deleted: true });
       await fs.updateDoc(ref("deletedArchive", x.id), { restoredAt: fs.serverTimestamp(), restoredBy: session().profile.name || "" });

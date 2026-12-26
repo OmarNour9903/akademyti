@@ -1,24 +1,24 @@
 // بوابة الطالب والمحاضر: كل واحد بيشوف بياناته بس، وفي حدود إعدادات الظهور اللي المدير حددها
-import "./update-check.js?v=20261226171117";
-import { auth, authMod, fs, DEMO } from "./firebase.js?v=20261226171117";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226171117";
-import { requireSession, logout } from "./session.js?v=20261226171117";
-import { setSession, col, ref, audit, userRef } from "./data.js?v=20261226171117";
-import { esc, toast, openModal, UserError, autoTitles } from "./util.js?v=20261226171117";
-import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261226171117";
-import { enrollmentTotals, installmentsTable, today, instNos } from "./enroll.js?v=20261226171117";
-import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange, waGroupBtn } from "./ops.js?v=20261226171117";
-import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261226171117";
-import { loadVisibility } from "./visibility.js?v=20261226171117";
-import { startBell } from "./bell.js?v=20261226171117";
-import { loadBranches, branchesOn, branchName, branchOf, roomName } from "./branches.js?v=20261226171117";
+import "./update-check.js?v=20261226171241";
+import { auth, authMod, fs, DEMO } from "./firebase.js?v=20261226171241";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226171241";
+import { requireSession, logout } from "./session.js?v=20261226171241";
+import { setSession, col, ref, audit, userRef } from "./data.js?v=20261226171241";
+import { esc, toast, openModal, UserError, autoTitles } from "./util.js?v=20261226171241";
+import { statusBadge, infoGrid, fmtMoney } from "./crud.js?v=20261226171241";
+import { enrollmentTotals, installmentsTable, today, instNos } from "./enroll.js?v=20261226171241";
+import { loadAttPolicy, attStats, attBadge, pctText, gradeText, effectiveAttGrade, activeSuspension, disciplineTable, CT_ICON, openAttendance, normAtt, onlineBlock, linkBtn, effectiveLink, timeRange, waGroupBtn } from "./ops.js?v=20261226171241";
+import { loadPayMethods, openPayOnline, studentRequestsHtml, reqBadge } from "./payreq.js?v=20261226171241";
+import { loadVisibility } from "./visibility.js?v=20261226171241";
+import { startBell } from "./bell.js?v=20261226171241";
+import { loadBranches, branchesOn, branchName, branchOf, roomName } from "./branches.js?v=20261226171241";
 
 autoTitles();
 
 applyI18n();
 const S = await requireSession(["student", "instructor"]);
 setSession(S);
-if (DEMO) import("./demo/bar.js?v=20261226171117").then((m) => m.mountDemoBar(S));
+if (DEMO) import("./demo/bar.js?v=20261226171241").then((m) => m.mountDemoBar(S));
 document.getElementById("tenantName").textContent = S.tenant.name;
 document.getElementById("userName").textContent = S.profile.name;
 document.getElementById("logoutBtn").addEventListener("click", logout);
@@ -202,7 +202,7 @@ function homeView() {
 async function showQr(stu) {
   const body = openModal(t("my_qr"), `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "md", submitLabel: t("close") });
   try {
-    const qr = await import("./qr.js?v=20261226171117");
+    const qr = await import("./qr.js?v=20261226171241");
     body.innerHTML = `<div class="qr-card"><div class="qr-img">${await qr.qrSvg(qr.qrPayload(S.tenant.id, stu.id), 8)}</div>
       <div class="fw-bold fs-5 mt-2">${esc(stu.name)}</div><bdi class="code-chip">${esc(stu.code)}</bdi>
       <p class="small text-muted mt-3 mb-0">${t("my_qr_note")}</p></div>`;
@@ -277,7 +277,7 @@ function courseView(eid) {
     </div>
     <div class="card card-soft p-4">${body}</div>`;
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { courseTab[eid] = b.dataset.tab; courseView(eid); }));
-  root.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261226171117").then((m) => m.proofOfPayment(pays.find((p) => p.id === b.dataset.proofp)))));
+  root.querySelectorAll("[data-proofp]").forEach((b) => b.addEventListener("click", () => import("./payreq.js?v=20261226171241").then((m) => m.proofOfPayment(pays.find((p) => p.id === b.dataset.proofp)))));
   showActiveTab();
   root.querySelectorAll("[data-pay-online]").forEach((b) => b.addEventListener("click", () => openPayOnline(e, stu, payMethods, () => { courseTab[eid] = "my_finance"; start(); })));
 }

@@ -649,7 +649,8 @@ body.lp { background: var(--paper); }
 @media (max-width: 575.98px) {
   .lp-x-grid { grid-template-columns: 1fr; }
   .lp-tl-bar { flex-direction: column; }
-  .lp-tl-seg { min-height: 0; flex-direction: row; justify-content: space-between; gap: .75rem; }
+  .lp-tl-seg, .lp-tl-4, .lp-tl-2 { flex: none; min-height: 2.75rem; flex-direction: row; align-items: center; justify-content: space-between; gap: .75rem; }
+  .lp-tl-4 { min-height: 4rem; }
 }
 /* الأسئلة */
 .lp-faq { border-bottom: 1px solid var(--line); }

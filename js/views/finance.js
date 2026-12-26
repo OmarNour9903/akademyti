@@ -1,12 +1,12 @@
-import { db, fs } from "../firebase.js?v=20261226150136";
-import { t } from "../i18n.js?v=20261226150136";
-import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261226150136";
-import { col, ref, audit, session, listActive } from "../data.js?v=20261226150136";
-import { can } from "../perms.js?v=20261226150136";
-import { fmtMoney } from "../crud.js?v=20261226150136";
-import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261226150136";
-import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261226150136";
-import { loadBranches, branchesOn, inScope, activeBranchIds, branchName, branchOf, branchOptions } from "../branches.js?v=20261226150136";
+import { db, fs } from "../firebase.js?v=20261226151738";
+import { t } from "../i18n.js?v=20261226151738";
+import { esc, toast, openModal, UserError, confirmBox } from "../util.js?v=20261226151738";
+import { col, ref, audit, session, listActive } from "../data.js?v=20261226151738";
+import { can } from "../perms.js?v=20261226151738";
+import { fmtMoney } from "../crud.js?v=20261226151738";
+import { paymentsTable, bindReprint, instState, today, reminderLink } from "../enroll.js?v=20261226151738";
+import { myTreasuries, recordTx, readBalance, balRef, tAccess, TREASURY_PERMS, migrateLegacy } from "../money.js?v=20261226151738";
+import { loadBranches, branchesOn, inScope, activeBranchIds, branchName, branchOf, branchOptions } from "../branches.js?v=20261226151738";
 
 let tab = "payments";
 const monthStart = () => today().slice(0, 8) + "01";
@@ -51,12 +51,12 @@ export async function render(root) {
   const reload = () => render(root);
   root.querySelector("#xlsBtn").addEventListener("click", async () => {
     const label = t((tabs.find((x) => x[0] === tab) || [])[2] || "finance");
-    (await import("../excel.js?v=20261226150136")).exportTables(`${t("finance")} - ${label} ${today()}`, box);
+    (await import("../excel.js?v=20261226151738")).exportTables(`${t("finance")} - ${label} ${today()}`, box);
   });
-  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261226150136").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
+  if (root.querySelector("#reqCount")) import("../payreq.js?v=20261226151738").then(async (m) => { const n = await m.pendingCount(); const el = root.querySelector("#reqCount"); if (el && n) { el.textContent = n; el.classList.remove("d-none"); } });
   try {
     if (tab === "payments") await payments(box, reload);
-    else if (tab === "requests") await (await import("../payreq.js?v=20261226150136")).requestsTab(box, reload);
+    else if (tab === "requests") await (await import("../payreq.js?v=20261226151738")).requestsTab(box, reload);
     else if (tab === "expenses") await expenses(box, reload);
     else if (tab === "moves") await moves(box, reload);
     else if (tab === "overdue") await overdue(box);
@@ -152,20 +152,44 @@ function txTable(list) {
     <tbody>${list.map((x) => `<tr class="${x.reversedBy ? "text-decoration-line-through text-muted" : ""}">
       <td class="font-monospace small">${esc(x.code)}</td><td dir="ltr" class="text-end small">${esc(x.date)}</td>
       <td><span class="badge tx-${esc(x.type)}">${t("tx_" + x.type)}</span></td>
-      <td class="small">${esc(x.categoryName || x.studentName || "")}${x.instructorName ? ` — ${esc(x.instructorName)}` : ""}${x.groupCode ? ` <span class="text-muted">(${esc(x.groupCode)})</span>` : ""}</td>
+      <td class="small">${esc(x.categoryName || x.studentName || x.clientName || "")}${x.bookingCode || x.visitCode ? ` <span class="text-muted">(${esc(x.bookingCode || x.visitCode)})</span>` : ""}${x.instructorName ? ` — ${esc(x.instructorName)}` : ""}${x.groupCode ? ` <span class="text-muted">(${esc(x.groupCode)})</span>` : ""}</td>
       <td class="fw-semibold">${fmtMoney(x.amount)}</td>
       <td class="small">${esc(x.treasuryName)}${x.toTreasuryName ? ` ← ${esc(x.toTreasuryName)}` : ""}</td>
       <td class="small">${esc(x.reason || "")}</td><td class="small">${esc(x.createdBy)}</td>
-      <td>${x.reversedBy ? `<span class="badge text-bg-danger">${t("reversed")}</span>` : (session().role === "admin" && x.type !== "reversal" && x.type !== "refund" ? `<button class="btn btn-sm btn-outline-danger" data-txrev="${x.id}" title="${t("reverse")}" aria-label="${t("reverse")}"><i class="bi bi-arrow-return-left"></i></button>` : "")}</td></tr>`).join("")}</tbody></table></div>`;
+      <td>${x.reversedBy ? `<span class="badge text-bg-danger">${t("reversed")}</span>` : (session().role === "admin" && x.type !== "reversal" && x.type !== "refund" && x.type !== "rentalRefund" ? `<button class="btn btn-sm btn-outline-danger" data-txrev="${x.id}" title="${t("reverse")}" aria-label="${t("reverse")}"><i class="bi bi-arrow-return-left"></i></button>` : "")}</td></tr>`).join("")}</tbody></table></div>`;
 }
 
 function bindTxReverse(box, list, reload) {
-  box.querySelectorAll("[data-txrev]").forEach((b) => b.addEventListener("click", () => {
+  box.querySelectorAll("[data-txrev]").forEach((b) => b.addEventListener("click", async () => {
     const x = list.find((y) => y.id === b.dataset.txrev);
-    openModal(t("reverse"), `<p>${t("reverse_tx_note")}</p><p><b>${esc(x.code)}</b> — ${t("tx_" + x.type)} — <b>${fmtMoney(x.amount)}</b></p>
+    // إيراد تأجير أو Workspace: المدير يختار الفلوس رجعت من أنهي خزنة، والمدفوع في الحجز/الزيارة بيقل بنفس المبلغ
+    const rent = x.type === "rental" || x.type === "workspace";
+    const linked = rent ? (x.type === "rental" ? (x.bookingId ? ref("roomBookings", x.bookingId) : null) : (x.visitId ? ref("workspaceVisits", x.visitId) : null)) : null;
+    const trs = rent ? await myTreasuries() : [];
+    openModal(t("reverse"), `<p>${t("reverse_tx_note")}</p><p><b>${esc(x.code)}</b> — ${t("tx_" + x.type)} — <b>${fmtMoney(x.amount)}</b>${x.bookingCode || x.visitCode ? ` — ${esc(x.bookingCode || x.visitCode)} ${esc(x.clientName || "")}` : ""}</p>
+      ${rent ? `<label class="form-label">${t("rev_from_treasury")} <span class="text-danger">*</span></label><select name="fromTr" class="form-select mb-1">${trs.map((tr) => `<option value="${tr.id}" ${tr.id === x.treasuryId ? "selected" : ""}>${esc(tr.name)}</option>`).join("")}</select>
+        <div class="form-text mb-3">${t("rev_rent_note")}</div>` : ""}
       <label class="form-label">${t("reverse_reason")} <span class="text-danger">*</span></label><input name="reason" class="form-control" required>`, async (form) => {
       const reason = form.reason.value.trim();
       if (!reason) throw new UserError("required");
+      if (rent) {
+        const tr = trs.find((y) => y.id === form.fromTr.value);
+        if (!tr) throw new UserError("required");
+        const bal = await readBalance(tr.id);
+        if (bal != null && bal < x.amount) { const e = new UserError("rev_low_balance"); e.userMessage = t("rev_low_balance").replace("{b}", fmtMoney(bal)); throw e; }
+        let exists = false;
+        await recordTx({ type: "reversal", amount: x.amount, treasuryId: tr.id, treasuryName: tr.name, deltas: { [tr.id]: -x.amount }, reason, date: today(), reversedTxId: x.id,
+          bookingId: x.bookingId || null, bookingCode: x.bookingCode || null, visitId: x.visitId || null, visitCode: x.visitCode || null, clientName: x.clientName || "" }, {
+          read: async (tx) => { if (linked) exists = (await tx.get(linked)).exists(); },
+          write: (tx, txId) => {
+            tx.update(ref("transactions", x.id), { reversedBy: txId, reversedAt: fs.serverTimestamp() });
+            if (linked && exists) tx.update(linked, { paid: fs.increment(-x.amount), payments: fs.arrayUnion({ txId, amount: -x.amount, date: today(), treasuryName: tr.name, by: session().profile.name || "", reversal: true }), updatedAt: fs.serverTimestamp() });
+          }
+        });
+        toast(t("saved"));
+        reload();
+        return;
+      }
       const deltas = {};
       Object.entries(x.deltas || {}).forEach(([k, v]) => { deltas[k] = -v; });
       await recordTx({ type: "reversal", amount: x.amount, treasuryId: x.treasuryId, treasuryName: x.treasuryName, toTreasuryId: x.toTreasuryId || null, toTreasuryName: x.toTreasuryName || null,

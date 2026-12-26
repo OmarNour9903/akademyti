@@ -1,15 +1,15 @@
 // تأجير القاعات والـ Workspace: جدول القاعات، الحجوزات (عربون/تكرار/إلغاء واسترداد)، وتسجيل دخول وخروج الـ Workspace
-import { fs, db } from "../firebase.js?v=20261226150136";
-import { t } from "../i18n.js?v=20261226150136";
-import { esc, toast, openModal, UserError, fill } from "../util.js?v=20261226150136";
-import { col, ref, audit, session, nextEntityCode } from "../data.js?v=20261226150136";
-import { can, hasSpecial } from "../perms.js?v=20261226150136";
-import { infoGrid, getOne, fmtMoney } from "../crud.js?v=20261226150136";
-import { myTreasuries, recordTx } from "../money.js?v=20261226150136";
-import { loadBranches, toMin, fromMin, myBranchIds } from "../branches.js?v=20261226150136";
-import { loadRental, hoursOf, hoursBetween, wsAmount, round2, roomBusyAt } from "../rental.js?v=20261226150136";
-import { renderSchedule, t12 } from "../roomschedule.js?v=20261226150136";
-import { clientPickerHtml, bindClientPicker } from "./clients.js?v=20261226150136";
+import { fs, db } from "../firebase.js?v=20261226151738";
+import { t } from "../i18n.js?v=20261226151738";
+import { esc, toast, openModal, UserError, fill } from "../util.js?v=20261226151738";
+import { col, ref, audit, session, nextEntityCode } from "../data.js?v=20261226151738";
+import { can, hasSpecial } from "../perms.js?v=20261226151738";
+import { infoGrid, getOne, fmtMoney } from "../crud.js?v=20261226151738";
+import { myTreasuries, recordTx } from "../money.js?v=20261226151738";
+import { loadBranches, toMin, fromMin, myBranchIds } from "../branches.js?v=20261226151738";
+import { loadRental, hoursOf, hoursBetween, wsAmount, round2, roomBusyAt } from "../rental.js?v=20261226151738";
+import { renderSchedule, t12 } from "../roomschedule.js?v=20261226151738";
+import { clientPickerHtml, bindClientPicker } from "./clients.js?v=20261226151738";
 
 const pad = (n) => String(n).padStart(2, "0");
 const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -239,7 +239,7 @@ export async function renderDetail(root, id) {
         ["total", `<b>${fmtMoney(b.amount)}</b>`], ["rn_paid", fmtMoney(b.paid || 0)], b.refunded ? ["rn_refunded", fmtMoney(b.refunded)] : null,
         live ? ["rn_remaining", `<b class="${rest(b) > 0 ? "text-danger" : "text-success"}">${fmtMoney(Math.max(0, rest(b)))}</b>`] : null
       ])}
-      ${pays.length ? `<h2 class="h6 fw-bold mt-4">${t("rn_payments")}</h2><ul class="list-unstyled small mb-0">${pays.map((p) => `<li class="d-flex justify-content-between border-bottom py-1"><span>${esc(p.date)} · ${esc(p.treasuryName || "")} · ${esc(p.by || "")}</span><b class="${p.amount < 0 ? "text-danger" : ""}">${fmtMoney(p.amount)}</b></li>`).join("")}</ul>` : ""}
+      ${pays.length ? `<h2 class="h6 fw-bold mt-4">${t("rn_payments")}</h2><ul class="list-unstyled small mb-0">${pays.map((p) => `<li class="d-flex justify-content-between border-bottom py-1"><span>${esc(p.date)} · ${esc(p.treasuryName || "")} · ${esc(p.by || "")}${p.reversal ? ` · <span class="badge text-bg-danger">${t("reversed")}</span>` : ""}</span><b class="${p.amount < 0 ? "text-danger" : ""}">${fmtMoney(p.amount)}</b></li>`).join("")}</ul>` : ""}
       </div></div></div>`;
   root.querySelector("#bkPayBtn")?.addEventListener("click", () => collectBooking(b, reload));
   root.querySelector("#bkEditBtn")?.addEventListener("click", () => openBooking({ existing: b }, reload));

@@ -1303,6 +1303,9 @@ const dict = {
     rn_room_hour_price: "سعر ساعة التأجير",
     lp_p5_before: "القاعات فاضية نص اليوم، ومحدش عارف مين حاجز إمتى.",
     lp_p5_after: "جدول لكل قاعة باليوم والساعة: المحاضرات والحجوزات والوقت الفاضي. الوقت الفاضي بيتأجّر بسعر الساعة وعربون، والـ Workspace بالدخول والخروج، والفلوس بتدخل الخزنة.",
+    rev_from_treasury: "الفلوس رجعت من أنهي خزنة؟",
+    rev_rent_note: "المبلغ هيتخصم من الخزنة دي، والمدفوع في الحجز (أو زيارة الـ Workspace) هيقل بنفس المبلغ.",
+    rev_low_balance: "رصيد الخزنة دي {b} بس، مش كفاية للعكس. اختار خزنة تانية.",
     rn_room_hour_price_hint: "لو القاعة بتتأجّر. الساعة ونص = 1.5 × السعر."
   },
   en: {
@@ -2609,6 +2612,9 @@ const dict = {
     rn_room_hour_price: "Rental price per hour",
     lp_p5_before: "Rooms sit empty half the day, and nobody knows who booked what.",
     lp_p5_after: "A timeline for every room: classes, bookings and free time. Rent free hours by the hour with a deposit, run a workspace with check-in/out, and the money lands in the treasury.",
+    rev_from_treasury: "Which treasury did the money go back from?",
+    rev_rent_note: "The amount is taken from this treasury, and the booking's (or workspace visit's) paid amount goes down by the same amount.",
+    rev_low_balance: "This treasury only has {b}, not enough to reverse. Choose another one.",
     rn_room_hour_price_hint: "If the room is rented out. 1.5 h = 1.5 × price."
   }
 };

@@ -1,10 +1,10 @@
 // الفروع والقاعات: كل فرع ليه قاعاته وخزنته ومجموعاته وطلابه (الفرع الأساسي للطالب)
 // الموظف بيشوف الفروع اللي ليه صلاحية عليها بس، والمدير بيشوف الكل.
 // أي بيانات قديمة من غير branchId بتتحسب على الفرع الرئيسي (أول فرع اتعمل)، فمفيش داعي نعدّل البيانات القديمة.
-import { fs, db } from "./firebase.js?v=20261226170926";
-import { col, ref, session } from "./data.js?v=20261226170926";
-import { t } from "./i18n.js?v=20261226170926";
-import { esc } from "./util.js?v=20261226170926";
+import { fs, db } from "./firebase.js?v=20261226171117";
+import { col, ref, session } from "./data.js?v=20261226171117";
+import { t } from "./i18n.js?v=20261226171117";
+import { esc } from "./util.js?v=20261226171117";
 
 const FILTER_KEY = "akd_branch_filter";
 let cache = null;
@@ -150,7 +150,7 @@ export function branchOptions(sel, { allowNone = false, noneLabel = "" } = {}) {
 // حجوزات التأجير وقاعة الـ Workspace الثابتة (لو الموظف مالوش صلاحية يشوف الحجوزات بتتعدّى)
 async function bookingConflicts(roomId, date, s, e, out) {
   try {
-    const { loadRental } = await import("./rental.js?v=20261226170926");
+    const { loadRental } = await import("./rental.js?v=20261226171117");
     const c = await loadRental();
     if (c.workspaceOn && c.ws.mode === "room" && c.ws.roomId === roomId) out.push({ group: "Workspace", start: c.openTime, end: c.closeTime });
     if (!c.roomsOn) return;
@@ -195,6 +195,6 @@ export async function guardRoom(form, roomId, rowsToCheck, opts = {}) {
   }
   if (!found.length) return;
   form.dataset.roomOk = "1";
-  const { UserError } = await import("./util.js?v=20261226170926");
+  const { UserError } = await import("./util.js?v=20261226171117");
   throw new UserError(`${t("room_busy")} ${roomName(roomId)}: ${found.slice(0, 6).join("، ")}${found.length > 6 ? "…" : ""}. ${t("room_busy_again")}`);
 }

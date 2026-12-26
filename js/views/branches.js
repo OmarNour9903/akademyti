@@ -1,12 +1,12 @@
 // الفروع: إدارة الفروع والقاعات (المدير)، جدول القاعات (المشغول والفاضي)، وداشبورد الفروع واقتراحات توزيع الطلاب
-import { fs, db } from "../firebase.js?v=20261226170926";
-import { t } from "../i18n.js?v=20261226170926";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261226170926";
-import { col, ref, audit, session, softDelete } from "../data.js?v=20261226170926";
-import { can } from "../perms.js?v=20261226170926";
-import { loadRental, hoursOf } from "../rental.js?v=20261226170926";
-import { renderSchedule } from "../roomschedule.js?v=20261226170926";
-import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261226170926";
+import { fs, db } from "../firebase.js?v=20261226171117";
+import { t } from "../i18n.js?v=20261226171117";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261226171117";
+import { col, ref, audit, session, softDelete } from "../data.js?v=20261226171117";
+import { can } from "../perms.js?v=20261226171117";
+import { loadRental, hoursOf } from "../rental.js?v=20261226171117";
+import { renderSchedule } from "../roomschedule.js?v=20261226171117";
+import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261226171117";
 
 let tab = "list";
 let weekStart = null;
@@ -116,7 +116,7 @@ function openBranch(b, first, done) {
       // أول فرع: المجموعات والطلاب الحاليين بيتسجلوا عليه
       if (first) { resetBranches(); await syncBranchFields().catch((e) => console.error(e)); }
       // حد الفروع في باقة المنصة: تنبيه بس، من غير منع
-      import("../billing.js?v=20261226170926").then(async (m) => {
+      import("../billing.js?v=20261226171117").then(async (m) => {
         const bl = await m.loadBilling(session().tenant.id);
         const max = bl && bl.activatedAt ? Number(bl.maxBranches || (bl.snapshot || {}).maxBranches) || 0 : 0;
         const n = (await loadBranches(true)).branches.length;
@@ -167,7 +167,7 @@ async function scheduleTab(box, data) {
   const c = await loadRental();
   const S = session();
   const onFree = c.roomsOn && can(S, "roomBookings", "add") ? async (roomId, date, start, end, again) => {
-    const m = await import("./rentals.js?v=20261226170926");
+    const m = await import("./rentals.js?v=20261226171117");
     m.openBooking({ roomId, date, start, end: fromMin(Math.min(toMin(end), toMin(start) + 120)) }, again);
   } : null;
   await renderSchedule(box, { ...data, onFree });

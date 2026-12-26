@@ -1,7 +1,7 @@
 // وضع التجربة: نسخة من Firestore و Auth شغالة جوه المتصفح بس
 // كل زائر ليه نسخة لوحده (sessionStorage): بتفضل مع الريفريش، وبتتمسح لما يقفل الصفحة أو يخرج من التجربة.
 // الشاشات بتكلمها بنفس أسماء دوال Firebase، فمفيش شاشة اتغيرت عشان التجربة.
-import { seedDemo, DEMO_TENANT, SEED_VERSION } from "./seed.js?v=20261226170926";
+import { seedDemo, DEMO_TENANT, SEED_VERSION } from "./seed.js?v=20261226171117";
 
 const DB_KEY = "akd_demo_db", UID_KEY = "akd_demo_uid";
 export const DEMO_KEYS = ["akd_demo", DB_KEY, UID_KEY, "viewAs", "akd_demo_hello"];
@@ -247,7 +247,7 @@ export const fs = {
 const userOf = (uid) => { const d = store[`users/${uid}`]; return d ? { uid, email: d.email || `${uid}@demo.akademyti`, displayName: d.name } : null; };
 const currentUid = () => { try { return sessionStorage.getItem(UID_KEY) || ""; } catch (e) { return ""; } };
 export const auth = { get currentUser() { return userOf(currentUid()); } };
-const notInDemo = async () => { const { UserError } = await import("../util.js?v=20261226170926"); throw new UserError("demo_disabled"); };
+const notInDemo = async () => { const { UserError } = await import("../util.js?v=20261226171117"); throw new UserError("demo_disabled"); };
 
 export const authMod = {
   getAuth: () => auth,

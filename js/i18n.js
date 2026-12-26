@@ -1315,7 +1315,7 @@ const dict = {
     lp_x_try: "شوف جدول القاعات في التجربة",
     lp_x_room: "قاعة 2",
     lp_x_day: "الأحد",
-    lp_x_bk: "د. هالة · محاضرة خاصة",
+    lp_x_bk: "حجز: د. هالة",
     lp_x1: "تأجير القاعات",
     lp_x1_t: "سعر ساعة لكل قاعة، والساعة ونص بتتحسب 1.5. عربون إجباري أو اختياري، وتكرار كل أسبوع، والإلغاء باسترداد كله أو جزء أو ولا حاجة.",
     lp_x2: "Workspace",
@@ -1330,6 +1330,10 @@ const dict = {
     lp_x6_t: "من سجل النشاط ترجع في التعديل، والمحذوف بيروح سلة المهملات الأول.",
     lp_q5: "لو مش محتاج التأجير أو الـ Workspace؟",
     lp_a5: "مش هيظهروا خالص. كل إضافة بتتفعّل من الإعدادات، وتقدر تقفلها في أي وقت.",
+    lp_x_t1: "12 م – 4 م",
+    lp_x_t2: "4 م – 6 م",
+    lp_x_t3: "6 م – 8 م",
+    lp_x_t4: "8 م – 10 م",
     rn_room_hour_price_hint: "لو القاعة بتتأجّر. الساعة ونص = 1.5 × السعر."
   },
   en: {
@@ -2648,7 +2652,7 @@ const dict = {
     lp_x_try: "See the room schedule in the demo",
     lp_x_room: "Room 2",
     lp_x_day: "Sunday",
-    lp_x_bk: "Dr. Hala · private class",
+    lp_x_bk: "Booked: Dr. Hala",
     lp_x1: "Room rental",
     lp_x1_t: "An hourly price per room, with 1.5 h charged as 1.5. Required or optional deposit, weekly repeats, and cancellations with a full, partial or no refund.",
     lp_x2: "Workspace",
@@ -2663,6 +2667,10 @@ const dict = {
     lp_x6_t: "Undo changes from the activity log, and deleted items go to the trash first.",
     lp_q5: "What if I don't need rental or the workspace?",
     lp_a5: "They won't show up at all. Each extra is switched on in Settings, and you can turn it off any time.",
+    lp_x_t1: "12–4 pm",
+    lp_x_t2: "4–6 pm",
+    lp_x_t3: "6–8 pm",
+    lp_x_t4: "8–10 pm",
     rn_room_hour_price_hint: "If the room is rented out. 1.5 h = 1.5 × price."
   }
 };

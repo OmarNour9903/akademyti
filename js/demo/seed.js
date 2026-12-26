@@ -29,8 +29,8 @@ export function seedDemo() {
   put(T("settings", "onboarding"), { hidden: true });
 
   const DEPTS = {
-    d_rec: { name: "الاستقبال", perms: { students: ["view", "add", "edit"], enrollments: ["view", "add", "edit"], payments: ["view", "add"], sessions: ["view", "edit"], groups: ["view"], courses: ["view"], instructors: ["view"], discipline: ["view", "add"], evaluations: ["view"] }, special: ["transferStudent"] },
-    d_acc: { name: "الحسابات", perms: { payments: ["view", "add"], expenses: ["view", "add"], enrollments: ["view"], students: ["view"], reports: ["view"], groups: ["view"], courses: ["view"], instructors: ["view"] }, special: ["refund", "discount"] },
+    d_rec: { name: "الاستقبال", perms: { students: ["view", "add", "edit"], enrollments: ["view", "add", "edit"], payments: ["view", "add"], sessions: ["view", "edit"], groups: ["view"], courses: ["view"], instructors: ["view"], discipline: ["view", "add"], evaluations: ["view"], clients: ["view", "add", "edit"], roomBookings: ["view", "add", "edit"], workspaceVisits: ["view", "add", "edit"] }, special: ["transferStudent"] },
+    d_acc: { name: "الحسابات", perms: { payments: ["view", "add"], expenses: ["view", "add"], enrollments: ["view"], students: ["view"], reports: ["view"], groups: ["view"], courses: ["view"], instructors: ["view"], clients: ["view"], roomBookings: ["view", "edit"], workspaceVisits: ["view", "edit"] }, special: ["refund", "discount"] },
     d_aca: { name: "الشؤون الأكاديمية", perms: { courses: ["view", "add", "edit"], groups: ["view", "add", "edit"], sessions: ["view", "add", "edit", "delete"], content: ["view", "add", "edit", "delete"], links: ["add", "edit", "delete"], evaluations: ["view", "add", "edit"], discipline: ["view", "add", "edit"], students: ["view"], instructors: ["view", "add", "edit"] }, special: ["overrideCapacity"] }
   };
   Object.entries(DEPTS).forEach(([id, d]) => put(T("departments", id), { ...d, deleted: false, createdAt: ts(iso(day(-90))) }));
@@ -40,9 +40,9 @@ export function seedDemo() {
     b1: { name: "فرع مدينة نصر", address: "شارع عباس العقاد", phone: "0222600001", areas: ["مدينة نصر", "مصر الجديدة", "التجمع"], isMain: true },
     b2: { name: "فرع المعادي", address: "شارع 9، المعادي", phone: "0225200002", areas: ["المعادي", "الدقي", "6 أكتوبر"], isMain: false }
   };
-  Object.entries(BR).forEach(([id, b], i) => put(T("branches", id), { ...b, openTime: "10:00", closeTime: "22:00", deleted: false, createdAt: ts(iso(day(-95 + i))) }));
-  [["r1", "b1", "قاعة 1", 20], ["r2", "b1", "قاعة 2", 14], ["r3", "b2", "القاعة الكبيرة", 24], ["r4", "b2", "قاعة الكمبيوتر", 12]]
-    .forEach(([id, branchId, name, capacity]) => put(T("rooms", id), { branchId, name, capacity, deleted: false, createdAt: ts(iso(day(-95))) }));
+  Object.entries(BR).forEach(([id, b], i) => put(T("branches", id), { ...b, ownHours: false, openTime: "10:00", closeTime: "22:00", deleted: false, createdAt: ts(iso(day(-95 + i))) }));
+  [["r1", "b1", "قاعة 1", 20, 150], ["r2", "b1", "قاعة 2", 14, 120], ["r3", "b2", "القاعة الكبيرة", 24, 200], ["r4", "b2", "قاعة الكمبيوتر", 12, 180], ["r5", "b1", "مساحة العمل المشتركة", 12, 0]]
+    .forEach(([id, branchId, name, capacity, hourPrice]) => put(T("rooms", id), { branchId, name, capacity, hourPrice, deleted: false, createdAt: ts(iso(day(-95))) }));
 
   put("users/u_admin", { tenantId: DEMO_TENANT, type: "admin", name: "هشام فؤاد", email: "admin@demo.akademyti", status: "active" });
   // الاستقبال: كل موظفة على فرع، والحسابات مشتركة بين الفرعين، والشؤون الأكاديمية على كل الفروع
@@ -224,6 +224,63 @@ export function seedDemo() {
       groupId: i === 3 ? "g1" : "", groupCode: i === 3 ? "CRS-0001-G01" : "", courseId: i === 3 ? "c1" : "", instructorId: i === 3 ? "i1" : "", instructorName: i === 3 ? "م. كريم عادل" : "",
       code: trxCode(), createdBy: "محمود حسن", createdByUid: "u_emp2", createdAt: ts(iso(day(off))) });
   });
+  // ===== تأجير القاعات والـ Workspace والعملاء =====
+  put(T("settings", "rental"), { roomsOn: true, workspaceOn: true, depositRequired: false, openTime: "10:00", closeTime: "22:00", ws: { mode: "room", roomId: "r5", seats: 12, hourPrice: 25, dayPrice: 120 } });
+  const CL = [["cl1", "CL-0001", "د. هالة منصور", "doctor", "01001230001"], ["cl2", "CL-0002", "شركة نماء للتدريب", "company", "01001230002"], ["cl3", "CL-0003", "أ. طارق يوسف", "teacher", "01001230003"],
+    ["cl4", "CL-0004", "يوسف عماد", "student", "01001230004"], ["cl5", "CL-0005", "نادين شريف", "other", "01001230005"]];
+  CL.forEach(([id, code, name, kind, phone], i) => put(T("clients", id), { code, name, kind, kindOther: kind === "other" ? "فريلانسر" : "", phone, notes: "", status: "active", deleted: false, createdAt: ts(iso(day(-30 + i))) }));
+  const ROOM = { r1: ["قاعة 1", "b1", 150], r2: ["قاعة 2", "b1", 120], r3: ["القاعة الكبيرة", "b2", 200] };
+  let bk = 0;
+  const booking = (id, cl, room, off, start, end, purpose, paid, extra = {}) => {
+    const c = CL.find((x) => x[0] === cl), [roomName, branchId, price] = ROOM[room];
+    const [h1, m1] = start.split(":").map(Number), [h2, m2] = end.split(":").map(Number);
+    const hrs = r2((h2 * 60 + m2 - h1 * 60 - m1) / 60), amount = r2(hrs * price), date = iso(day(off));
+    const code = `BK-${String(++bk).padStart(5, "0")}`;
+    const payments = [];
+    if (paid > 0) {
+      const txId = "t_bk" + bk; balance.cash += paid;
+      put(T("transactions", txId), { type: "rental", amount: paid, treasuryId: "cash", treasuryName: TR.cash, deltas: { cash: paid }, date: iso(day(Math.min(off, 0) - 2)), bookingId: id, bookingCode: code, clientName: c[2],
+        reason: `تأجير قاعات ${code} — ${c[2]}`, code: trxCode(), createdBy: "منى علي", createdByUid: "u_emp1", createdAt: ts(iso(day(Math.min(off, 0) - 2)), 12) });
+      payments.push({ txId, amount: paid, date: iso(day(Math.min(off, 0) - 2)), treasuryName: TR.cash, by: "منى علي" });
+    }
+    put(T("roomBookings", id), { code, roomId: room, roomName, branchId, date, start, end, hours: hrs, hourPrice: price, gross: amount, discount: 0, amount, paid, refunded: 0, payments,
+      clientId: cl, clientCode: c[1], clientName: c[2], phone: c[4], purpose, notes: "", status: "confirmed", seriesId: "", seriesIndex: 1, seriesCount: 1,
+      createdBy: "منى علي", createdByUid: "u_emp1", deleted: false, createdAt: ts(iso(day(Math.min(off, 0) - 3))), ...extra });
+  };
+  booking("bk1", "cl1", "r2", 0, "12:00", "14:00", "محاضرة خاصة لطلبة طب", 240);
+  booking("bk2", "cl2", "r1", 1, "11:00", "15:30", "ورشة تدريب موظفين", 300);
+  booking("bk3", "cl3", "r2", 2, "12:00", "13:30", "حصة مراجعة", 0);
+  [0, 1, 2].forEach((w) => booking("bk_s" + w, "cl3", "r3", 3 + 7 * w, "12:00", "14:00", "كورس أسبوعي", w === 0 ? 400 : 0, { seriesId: "ser1", seriesIndex: w + 1, seriesCount: 3 }));
+  booking("bk6", "cl5", "r1", -2, "12:00", "13:00", "تصوير فيديو", 0, { status: "cancelled", cancelReason: "العميل اعتذر", cancelledBy: "منى علي" });
+  put(T("counters", "roomBookings"), { n: bk });
+  put(T("counters", "clients"), { n: CL.length });
+  // الـ Workspace: اتنين جوه دلوقتي، وزيارات خلصت الأيام اللي فاتت
+  const nowMs = Date.now();
+  const hm = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  let wsn = 0;
+  const visit = (cl, inMs, outMs, paid) => {
+    const c = CL.find((x) => x[0] === cl), id = "ws" + (++wsn), code = `WS-${String(wsn).padStart(5, "0")}`;
+    const base = { code, clientId: cl, clientCode: c[1], clientName: c[2], phone: c[4], date: iso(new Date(inMs)), checkIn: hm(inMs), checkInMs: inMs, hourPrice: 25, dayPrice: 120, roomId: "r5", notes: "",
+      createdBy: "منى علي", createdByUid: "u_emp1", deleted: false, createdAt: { __ts: inMs } };
+    if (!outMs) { put(T("workspaceVisits", id), { ...base, status: "in", paid: 0, payments: [] }); return; }
+    const hrs = r2((outMs - inMs) / 3600000), amount = Math.min(r2(hrs * 25), 120);
+    const payments = [];
+    if (paid) {
+      const txId = "t_ws" + wsn; balance.cash += paid;
+      put(T("transactions", txId), { type: "workspace", amount: paid, treasuryId: "cash", treasuryName: TR.cash, deltas: { cash: paid }, date: iso(new Date(outMs)), visitId: id, visitCode: code, clientName: c[2],
+        reason: `Workspace ${code} — ${c[2]}`, code: trxCode(), createdBy: "منى علي", createdByUid: "u_emp1", createdAt: { __ts: outMs } });
+      payments.push({ txId, amount: paid, date: iso(new Date(outMs)), treasuryName: TR.cash, by: "منى علي" });
+    }
+    put(T("workspaceVisits", id), { ...base, status: "out", checkOut: hm(outMs), checkOutMs: outMs, hours: hrs, gross: amount, discount: 0, amount, paid, payments });
+  };
+  const H = 3600000, dayStart = (n) => { const d = day(n); d.setHours(11, 0, 0, 0); return d.getTime(); };
+  visit("cl4", dayStart(-3), dayStart(-3) + 3 * H, 75);
+  visit("cl5", dayStart(-2), dayStart(-2) + 7.5 * H, 120);
+  visit("cl4", dayStart(-1) + H, dayStart(-1) + 3.5 * H, 0);
+  visit("cl4", nowMs - 2.25 * H, null);
+  visit("cl5", nowMs - 50 * 60000, null);
+  put(T("counters", "workspaceVisits"), { n: wsn });
+
   Object.entries(balance).forEach(([id, b]) => put(T("treasuryBalances", id), { balance: r2(b), lastTxId: "", lastTxColl: "" }));
   put(T("counters", `trx_${year}`), { n: trx });
 

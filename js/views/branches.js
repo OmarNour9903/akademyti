@@ -1,10 +1,12 @@
 // الفروع: إدارة الفروع والقاعات (المدير)، جدول القاعات (المشغول والفاضي)، وداشبورد الفروع واقتراحات توزيع الطلاب
-import { fs, db } from "../firebase.js?v=20261224131308";
-import { t } from "../i18n.js?v=20261224131308";
-import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261224131308";
-import { col, ref, audit, session, softDelete } from "../data.js?v=20261224131308";
-import { can } from "../perms.js?v=20261224131308";
-import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261224131308";
+import { fs, db } from "../firebase.js?v=20261226145356";
+import { t } from "../i18n.js?v=20261226145356";
+import { esc, toast, openModal, confirmBox, UserError } from "../util.js?v=20261226145356";
+import { col, ref, audit, session, softDelete } from "../data.js?v=20261226145356";
+import { can } from "../perms.js?v=20261226145356";
+import { loadRental, hoursOf } from "../rental.js?v=20261226145356";
+import { renderSchedule } from "../roomschedule.js?v=20261226145356";
+import { loadBranches, resetBranches, branchOf, branchName, roomName, toMin, fromMin, myBranchIds, branchForArea, normArea, areaOwner, syncBranchFields } from "../branches.js?v=20261226145356";
 
 let tab = "list";
 let weekStart = null;
@@ -43,7 +45,7 @@ function listTab(box, { branches, rooms }, reload) {
       const rs = rooms.filter((r) => r.branchId === b.id);
       return `<div class="col-lg-6"><div class="card card-soft p-4 h-100">
         <div class="d-flex align-items-start gap-2 mb-2"><div class="flex-grow-1 min-w-0"><h2 class="h6 fw-bold mb-1"><i class="bi bi-geo-alt text-brand"></i> ${esc(b.name)} ${b.isMain ? `<span class="badge text-bg-light">${t("main_branch")}</span>` : ""}</h2>
-          <div class="small text-muted">${esc(b.address || "")}${b.phone ? ` · <bdi dir="ltr">${esc(b.phone)}</bdi>` : ""} · ${t("working_hours")} ${t12(b.openTime || "09:00")} – ${t12(b.closeTime || "22:00")}</div></div>
+          <div class="small text-muted">${esc(b.address || "")}${b.phone ? ` · <bdi dir="ltr">${esc(b.phone)}</bdi>` : ""} · ${t("working_hours")} ${t12(hoursOf(b).open)} – ${t12(hoursOf(b).close)}</div></div>
           <button type="button" class="btn btn-sm btn-outline-secondary" data-bedit="${b.id}" aria-label="${t("edit")}"><i class="bi bi-pencil-square"></i></button>
           ${b.isMain ? "" : `<button type="button" class="btn btn-sm btn-outline-danger" data-bdel="${b.id}" aria-label="${t("delete")}"><i class="bi bi-trash3"></i></button>`}</div>
         <div class="small mb-3"><span class="text-muted">${t("covered_areas")}:</span> ${(b.areas || []).length ? b.areas.map((a) => `<span class="area-chip">${esc(a)}</span>`).join("") : `<span class="text-muted">${t("no_areas")}</span>`}</div>
@@ -72,14 +74,18 @@ function listTab(box, { branches, rooms }, reload) {
   }));
 }
 
+// الفرع ليه مواعيد خاصة؟ (الفروع القديمة: لو مواعيدها مختلفة عن الافتراضي)
+const hoursOwn = (b) => !!b && (b.ownHours ?? (!!b.openTime && (b.openTime !== "09:00" || (b.closeTime || "22:00") !== "22:00")));
 function openBranch(b, first, done) {
   const v = (k, d = "") => esc(b ? b[k] ?? d : d);
   const html = `<div class="row g-3">
     <div class="col-md-6"><label class="form-label" for="bName">${t("branch_name")} <span class="text-danger">*</span></label><input id="bName" name="name" class="form-control" required value="${v("name")}" placeholder="${t("branch_name_ph")}"></div>
     <div class="col-md-6"><label class="form-label" for="bPhone">${t("phone")}</label><input id="bPhone" name="phone" class="form-control" dir="ltr" value="${v("phone")}"></div>
     <div class="col-12"><label class="form-label" for="bAddr">${t("address")}</label><input id="bAddr" name="address" class="form-control" value="${v("address")}"></div>
-    <div class="col-6"><label class="form-label" for="bOpen">${t("opens_at")}</label><input id="bOpen" name="openTime" type="time" class="form-control" value="${v("openTime", "09:00")}"></div>
-    <div class="col-6"><label class="form-label" for="bClose">${t("closes_at")}</label><input id="bClose" name="closeTime" type="time" class="form-control" value="${v("closeTime", "22:00")}"></div>
+    <div class="col-12"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" role="switch" id="bOwn" name="ownHours" ${hoursOwn(b) ? "checked" : ""}>
+      <label class="form-check-label" for="bOwn">${t("rn_branch_own_hours")}</label><div class="form-text mt-0">${t("rn_branch_own_hours_hint")}</div></div></div>
+    <div class="col-6 b-hours"><label class="form-label" for="bOpen">${t("opens_at")}</label><input id="bOpen" name="openTime" type="time" class="form-control" value="${v("openTime", "09:00")}"></div>
+    <div class="col-6 b-hours"><label class="form-label" for="bClose">${t("closes_at")}</label><input id="bClose" name="closeTime" type="time" class="form-control" value="${v("closeTime", "22:00")}"></div>
     <div class="col-12"><label class="form-label" for="bAreas">${t("covered_areas")}</label><textarea id="bAreas" name="areas" rows="2" class="form-control" placeholder="${t("areas_ph")}">${esc((b && b.areas || []).join("، "))}</textarea>
       <div class="form-text">${t("areas_hint")}</div></div>
     ${first ? `<div class="col-12"><div class="alert alert-info small mb-0">${t("first_branch_note")}</div></div>` : ""}
@@ -99,7 +105,7 @@ function openBranch(b, first, done) {
       areas.push(old || a);
     });
     if (form.openTime.value && form.closeTime.value && toMin(form.closeTime.value) <= toMin(form.openTime.value)) throw new UserError("err_hours_range");
-    const data = { name, phone: form.phone.value.trim(), address: form.address.value.trim(), openTime: form.openTime.value || "09:00", closeTime: form.closeTime.value || "22:00", areas };
+    const data = { name, phone: form.phone.value.trim(), address: form.address.value.trim(), ownHours: form.ownHours.checked, openTime: form.openTime.value || "09:00", closeTime: form.closeTime.value || "22:00", areas };
     if (b) {
       await fs.updateDoc(ref("branches", b.id), { ...data, updatedAt: fs.serverTimestamp() });
       await audit("update", "branches", b.id, name, { name: b.name, areas: b.areas || [] }, data);
@@ -110,7 +116,7 @@ function openBranch(b, first, done) {
       // أول فرع: المجموعات والطلاب الحاليين بيتسجلوا عليه
       if (first) { resetBranches(); await syncBranchFields().catch((e) => console.error(e)); }
       // حد الفروع في باقة المنصة: تنبيه بس، من غير منع
-      import("../billing.js?v=20261224131308").then(async (m) => {
+      import("../billing.js?v=20261226145356").then(async (m) => {
         const bl = await m.loadBilling(session().tenant.id);
         const max = bl && bl.activatedAt ? Number(bl.maxBranches || (bl.snapshot || {}).maxBranches) || 0 : 0;
         const n = (await loadBranches(true)).branches.length;
@@ -119,6 +125,7 @@ function openBranch(b, first, done) {
     }
     toast(t("saved")); done();
   }, { size: "md" });
+  { const f = document.getElementById("appModalForm"); const sync = () => f.querySelectorAll(".b-hours").forEach((x) => x.classList.toggle("d-none", !f.ownHours.checked)); f.ownHours.addEventListener("change", sync); sync(); }
 }
 
 function openRoom(r, branchId, branches, done) {
@@ -126,11 +133,12 @@ function openRoom(r, branchId, branches, done) {
     <div class="col-12"><label class="form-label" for="rBranch">${t("branch")}</label><select id="rBranch" name="branchId" class="form-select">${branches.map((b) => `<option value="${b.id}" ${b.id === branchId ? "selected" : ""}>${esc(b.name)}</option>`).join("")}</select></div>
     <div class="col-md-8"><label class="form-label" for="rName">${t("room_name")} <span class="text-danger">*</span></label><input id="rName" name="name" class="form-control" required value="${esc(r ? r.name : "")}" placeholder="${t("room_name_ph")}"></div>
     <div class="col-md-4"><label class="form-label" for="rCap">${t("capacity")}</label><input id="rCap" name="capacity" type="number" min="1" class="form-control" value="${esc(r ? r.capacity ?? "" : "")}"></div>
+    <div class="col-md-6"><label class="form-label" for="rPrice">${t("rn_room_hour_price")}</label><input id="rPrice" name="hourPrice" type="number" min="0" step="any" class="form-control" value="${esc(r ? r.hourPrice ?? "" : "")}"><div class="form-text">${t("rn_room_hour_price_hint")}</div></div>
   </div>`;
   openModal(r ? `${t("edit")} — ${r.name}` : t("add_room"), html, async (form) => {
     const name = form.name.value.trim();
     if (!name) throw new UserError("required");
-    const data = { name, branchId: form.branchId.value, capacity: form.capacity.value ? Number(form.capacity.value) : null };
+    const data = { name, branchId: form.branchId.value, capacity: form.capacity.value ? Number(form.capacity.value) : null, hourPrice: form.hourPrice.value ? Number(form.hourPrice.value) : 0 };
     if (r) { await fs.updateDoc(ref("rooms", r.id), { ...data, updatedAt: fs.serverTimestamp() }); await audit("update", "rooms", r.id, name, { name: r.name }, data); }
     else { const x = fs.doc(col("rooms")); await fs.setDoc(x, { ...data, deleted: false, createdAt: fs.serverTimestamp() }); await audit("create", "rooms", x.id, `${branchName(data.branchId)} — ${name}`, null, data); }
     toast(t("saved")); done();
@@ -155,42 +163,16 @@ function freeSlots(busy, open, close) {
   if (toMin(close) - cur >= 30) out.push([cur, toMin(close)]);
   return out;
 }
-async function scheduleTab(box, { branches, rooms }) {
-  const mine = myBranchIds();
-  const list = branches.filter((b) => !mine || mine.includes(b.id));
-  if (!list.length) { box.innerHTML = `<div class="card card-soft p-4 text-muted">${t("no_branches")}</div>`; return; }
-  if (!list.find((b) => b.id === schedBranch)) schedBranch = list[0].id;
-  if (!weekStart) weekStart = satOf(new Date());
-  const b = list.find((x) => x.id === schedBranch);
-  const rs = rooms.filter((r) => r.branchId === b.id);
-  const days = [...Array(7)].map((_, i) => addDays(weekStart, i));
-  const from = iso(days[0]), to = iso(days[6]);
-  const busy = await weekBusy(from, to);
-  const todayIso = iso(new Date());
-  const fmtDay = (d) => d.toLocaleDateString(document.documentElement.lang === "en" ? "en-GB" : "ar-EG-u-nu-latn", { weekday: "short", day: "numeric", month: "short" });
-  box.innerHTML = `<div class="card card-soft p-3 mb-3"><div class="d-flex flex-wrap gap-2 align-items-center">
-      <select id="schedBranch" class="form-select form-select-sm w-auto" aria-label="${t("branch")}">${list.map((x) => `<option value="${x.id}" ${x.id === b.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>
-      <div class="month-nav ms-auto"><button type="button" class="btn btn-sm btn-light" id="wPrev" aria-label="${t("prev_week")}"><i class="bi bi-chevron-right"></i></button>
-        <span class="fw-semibold small px-2">${fmtDay(days[0])} – ${fmtDay(days[6])}</span>
-        <button type="button" class="btn btn-sm btn-light" id="wNext" aria-label="${t("next_week")}"><i class="bi bi-chevron-left"></i></button>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="wThis">${t("this_week")}</button></div></div>
-      <p class="small text-muted mb-0 mt-2">${t("working_hours")} ${t12(b.openTime || "09:00")} – ${t12(b.closeTime || "22:00")} · ${t("free_slots_note")}</p></div>
-    ${rs.length ? `<div class="table-responsive room-grid-wrap"><table class="table room-grid no-stack align-top mb-0">
-      <thead><tr><th>${t("room")}</th>${days.map((d) => `<th class="${iso(d) === todayIso ? "is-today" : ""}">${fmtDay(d)}</th>`).join("")}</tr></thead>
-      <tbody>${rs.map((r) => `<tr><th scope="row" class="room-name">${esc(r.name)}${r.capacity ? `<div class="small text-muted fw-normal">${t("capacity")} ${r.capacity}</div>` : ""}</th>${days.map((d) => {
-        const dayBusy = busy.filter((s) => s.roomId === r.id && s.date === iso(d)).sort((a, c) => toMin(a.start) - toMin(c.start));
-        const free = freeSlots(dayBusy, b.openTime || "09:00", b.closeTime || "22:00");
-        return `<td class="${iso(d) === todayIso ? "is-today" : ""}">${dayBusy.map((s) => `<a href="#group/${s.groupId}" class="slot-busy ${dayBusy.some((o) => o !== s && toMin(o.start) < toMin(s.end) && toMin(s.start) < toMin(o.end)) ? "is-clash" : ""}" title="${esc(s.courseName || "")}"><b>${t12(s.start)} – ${t12(s.end)}</b><span>${esc(s.groupCode || "")}</span></a>`).join("")}
-          ${free.map(([a, c]) => `<span class="slot-free">${t12(fromMin(a))} – ${t12(fromMin(c))}</span>`).join("")}</td>`;
-      }).join("")}</tr>`).join("")}</tbody></table></div>` : `<div class="card card-soft p-4 text-muted">${t("no_rooms")}</div>`}`;
-  const again = () => scheduleTab(box, { branches, rooms });
-  box.querySelector("#schedBranch").addEventListener("change", (e) => { schedBranch = e.target.value; again(); });
-  box.querySelector("#wPrev").addEventListener("click", () => { weekStart = addDays(weekStart, -7); again(); });
-  box.querySelector("#wNext").addEventListener("click", () => { weekStart = addDays(weekStart, 7); again(); });
-  box.querySelector("#wThis").addEventListener("click", () => { weekStart = satOf(new Date()); again(); });
+async function scheduleTab(box, data) {
+  const c = await loadRental();
+  const S = session();
+  const onFree = c.roomsOn && can(S, "roomBookings", "add") ? async (roomId, date, start, end, again) => {
+    const m = await import("./rentals.js?v=20261226145356");
+    m.openBooking({ roomId, date, start, end: fromMin(Math.min(toMin(end), toMin(start) + 120)) }, again);
+  } : null;
+  await renderSchedule(box, { ...data, onFree });
 }
 
-// ===== داشبورد الفروع =====
 async function overviewTab(box, { branches, rooms }) {
   if (!branches.length) { box.innerHTML = `<div class="card card-soft p-4 text-muted">${t("no_branches")}</div>`; return; }
   const ws = satOf(new Date()), from = iso(ws), to = iso(addDays(ws, 6)), todayIso = iso(new Date());
@@ -204,7 +186,7 @@ async function overviewTab(box, { branches, rooms }) {
     const cap = gs.reduce((s, g) => s + (Number(g.capacity) || 0), 0), enr = gs.reduce((s, g) => s + (Number(g.enrolledCount) || 0), 0);
     const fill = cap ? Math.round((enr / cap) * 100) : null;
     const rs = rooms.filter((r) => r.branchId === b.id);
-    const open = (toMin(b.closeTime || "22:00") - toMin(b.openTime || "09:00")) * 7 * rs.length;
+    const open = (toMin(hoursOf(b).close) - toMin(hoursOf(b).open)) * 7 * rs.length;
     const booked = busy.filter((s) => rs.some((r) => r.id === s.roomId)).reduce((m, s) => m + Math.max(0, toMin(s.end) - toMin(s.start)), 0);
     const use = open ? Math.round((booked / open) * 100) : null;
     const today = busy.filter((s) => s.date === todayIso && rs.some((r) => r.id === s.roomId)).length;

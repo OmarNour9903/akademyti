@@ -1,10 +1,10 @@
 // الفروع والقاعات: كل فرع ليه قاعاته وخزنته ومجموعاته وطلابه (الفرع الأساسي للطالب)
 // الموظف بيشوف الفروع اللي ليه صلاحية عليها بس، والمدير بيشوف الكل.
 // أي بيانات قديمة من غير branchId بتتحسب على الفرع الرئيسي (أول فرع اتعمل)، فمفيش داعي نعدّل البيانات القديمة.
-import { fs, db } from "./firebase.js?v=20261224131308";
-import { col, ref, session } from "./data.js?v=20261224131308";
-import { t } from "./i18n.js?v=20261224131308";
-import { esc } from "./util.js?v=20261224131308";
+import { fs, db } from "./firebase.js?v=20261226145356";
+import { col, ref, session } from "./data.js?v=20261226145356";
+import { t } from "./i18n.js?v=20261226145356";
+import { esc } from "./util.js?v=20261226145356";
 
 const FILTER_KEY = "akd_branch_filter";
 let cache = null;
@@ -147,14 +147,30 @@ export function branchOptions(sel, { allowNone = false, noneLabel = "" } = {}) {
 }
 
 // ===== مواعيد القاعات =====
+// حجوزات التأجير وقاعة الـ Workspace الثابتة (لو الموظف مالوش صلاحية يشوف الحجوزات بتتعدّى)
+async function bookingConflicts(roomId, date, s, e, out) {
+  try {
+    const { loadRental } = await import("./rental.js?v=20261226145356");
+    const c = await loadRental();
+    if (c.workspaceOn && c.ws.mode === "room" && c.ws.roomId === roomId) out.push({ group: "Workspace", start: c.openTime, end: c.closeTime });
+    if (!c.roomsOn) return;
+    const snap = await fs.getDocs(fs.query(col("roomBookings"), fs.where("roomId", "==", roomId), fs.where("date", "==", date)));
+    snap.docs.forEach((d) => {
+      const x = d.data();
+      if (x.deleted || x.status === "cancelled") return;
+      const a = toMin(x.start), b = toMin(x.end);
+      if (a < e && s < b) out.push({ group: `${x.code} ${x.clientName || ""}`.trim(), start: x.start, end: x.end });
+    });
+  } catch (err) { /* مفيش صلاحية على الحجوزات */ }
+}
 export const toMin = (hm) => { if (!hm) return null; const [h, m] = String(hm).split(":").map(Number); return h * 60 + (m || 0); };
 export const fromMin = (n) => `${String(Math.floor(n / 60)).padStart(2, "0")}:${String(n % 60).padStart(2, "0")}`;
 // محاضرات في نفس القاعة ونفس اليوم والوقت متداخل (بيرجع أول تعارض أو null)
 export async function roomConflicts(roomId, date, start, end, { exceptSessionIds = [], exceptGroupId = "" } = {}) {
   if (!roomId || !date || !start || !end) return [];
   const groups = (await fs.getDocs(fs.query(col("groups"), fs.where("roomId", "==", roomId)))).docs.map((d) => ({ id: d.id, ...d.data() })).filter((g) => !g.deleted && g.id !== exceptGroupId);
-  if (!groups.length) return [];
   const s = toMin(start), e = toMin(end), out = [];
+  if (!groups.length) { await bookingConflicts(roomId, date, s, e, out); return out; }
   const ses = await fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", date)));
   ses.docs.forEach((d) => {
     const x = d.data();
@@ -164,6 +180,7 @@ export async function roomConflicts(roomId, date, start, end, { exceptSessionIds
     const a = toMin(x.startTime || g.startTime), b = toMin(x.endTime || g.endTime);
     if (a != null && b != null && a < e && s < b) out.push({ group: g.code, start: fromMin(a), end: fromMin(b) });
   });
+  await bookingConflicts(roomId, date, s, e, out);
   return out;
 }
 
@@ -178,6 +195,6 @@ export async function guardRoom(form, roomId, rowsToCheck, opts = {}) {
   }
   if (!found.length) return;
   form.dataset.roomOk = "1";
-  const { UserError } = await import("./util.js?v=20261224131308");
+  const { UserError } = await import("./util.js?v=20261226145356");
   throw new UserError(`${t("room_busy")} ${roomName(roomId)}: ${found.slice(0, 6).join("، ")}${found.length > 6 ? "…" : ""}. ${t("room_busy_again")}`);
 }

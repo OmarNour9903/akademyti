@@ -1,4 +1,4 @@
-import { db, fs } from "./firebase.js?v=20261224131308";
+import { db, fs } from "./firebase.js?v=20261226145356";
 
 let S;
 export const setSession = (s) => { S = s; };
@@ -43,7 +43,10 @@ export const DEFAULT_CODES = {
   courses: { prefix: "CRS", sep: "-", digits: 4 },
   instructors: { prefix: "INS", sep: "-", digits: 4 },
   employees: { prefix: "EMP", sep: "-", digits: 4 },
-  groups: { prefix: "G", sep: "-", digits: 2 }
+  groups: { prefix: "G", sep: "-", digits: 2 },
+  clients: { prefix: "CL", sep: "-", digits: 4 },
+  roomBookings: { prefix: "BK", sep: "-", digits: 5 },
+  workspaceVisits: { prefix: "WS", sep: "-", digits: 5 }
 };
 let codeCfg = null;
 export const resetCodeCache = () => { codeCfg = null; };
@@ -103,7 +106,7 @@ export async function restore(name, id, label) {
 export async function purge(name, id, label) {
   const snap = await fs.getDoc(ref(name, id));
   if (snap.exists()) {
-    const { pack } = await import("./backup.js?v=20261224131308");
+    const { pack } = await import("./backup.js?v=20261226145356");
     await fs.addDoc(colRef("deletedArchive"), {
       coll: name, docId: id, label: label || "", data: pack(snap.data()),
       deletedAt: fs.serverTimestamp(), deletedBy: S.profile.name || S.user.email, deletedByUid: S.user.uid

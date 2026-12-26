@@ -218,6 +218,15 @@ service cloud.firestore {
               && near(request.resource.data.deltas[request.resource.data.treasuryId], -request.resource.data.amount)
               && near(request.resource.data.deltas[request.resource.data.toTreasuryId], request.resource.data.amount) && request.resource.data.deltas.size() == 2)
             || (request.resource.data.type == 'reversal' && isTenantAdmin(t))
+            // إيراد تأجير القاعات والـ Workspace: إيداع في خزنة الموظف ليه صلاحية إيداع فيها
+            || (((request.resource.data.type == 'rental' && (can(t, 'roomBookings', 'add') || can(t, 'roomBookings', 'edit')))
+                || (request.resource.data.type == 'workspace' && (can(t, 'workspaceVisits', 'add') || can(t, 'workspaceVisits', 'edit'))))
+              && tAccess(request.resource.data.treasuryId, 'deposit')
+              && near(request.resource.data.deltas[request.resource.data.treasuryId], request.resource.data.amount) && request.resource.data.deltas.size() == 1)
+            // استرداد عند إلغاء حجز: صلاحية "استرداد فلوس" + سحب من الخزنة
+            || (request.resource.data.type == 'rentalRefund' && hasSpecial(t, 'refund') && can(t, 'roomBookings', 'edit')
+              && tAccess(request.resource.data.treasuryId, 'withdraw') && request.resource.data.reason.size() > 0
+              && near(request.resource.data.deltas[request.resource.data.treasuryId], -request.resource.data.amount) && request.resource.data.deltas.size() == 1)
           );
         allow update: if isTenantAdmin(t) && changed().hasOnly(['reversedBy', 'reversedAt'])
           && getAfter(tPath('transactions', request.resource.data.reversedBy)).data.reversedTxId == id;
@@ -376,6 +385,11 @@ service cloud.firestore {
             || (branchReadOk()
               && (!changed().hasAny(['branchId']) || request.resource.data.branchId == '' && coll == 'groups' || isMyBranch(request.resource.data.branchId)));
         }
+        // خصم الحجز أو الـ Workspace محتاج صلاحية "عمل خصومات"
+        function rentDiscOk() {
+          return !(coll in ['roomBookings', 'workspaceVisits']) || hasSpecial(t, 'discount')
+            || request.resource.data.get('discount', 0) == (resource == null ? 0 : resource.data.get('discount', 0));
+        }
         function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs', 'notifications', 'branches', 'rooms', 'backups', 'deletedArchive']); }
         // الطالب والمحاضر: بياناتهم بس، وفي حدود إعدادات الظهور
         function portalRead() {
@@ -420,10 +434,10 @@ service cloud.firestore {
             && (!changed().hasAny(['email']) || request.resource.data.email == request.auth.token.email);
         }
         allow read: if generic() && ((can(t, coll, 'view') && branchReadOk()) || portalRead());
-        allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll) && branchCreateOk()
+        allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll) && branchCreateOk() && rentDiscOk()
           && (coll != 'groups' || request.resource.data.get('link', '') == '' || can(t, 'links', 'add'));
         allow update: if generic() && branchUpdateOk()
-          && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll) && (coll != 'groups' || linkOk()))
+          && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll) && rentDiscOk() && (coll != 'groups' || linkOk()))
             || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll)
             || (coll == 'groups' && changed().hasOnly(['link', 'sessionLinks']) && linkOk())
             // جدولة المحاضرات بتحدّث مواعيد المجموعة (صلاحية إضافة محاضرات)

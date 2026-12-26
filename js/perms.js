@@ -1,4 +1,4 @@
-import { currentLang } from "./i18n.js?v=20261224131308";
+import { currentLang } from "./i18n.js?v=20261226145356";
 
 export const ACTIONS = ["view", "add", "edit", "delete"];
 
@@ -16,6 +16,9 @@ export const MODULES = [
   { key: "enrollments", ar: "الاشتراكات والأقساط", en: "Enrollments & installments" },
   { key: "payments", ar: "الدفعات", en: "Payments" },
   { key: "expenses", ar: "المصروفات", en: "Expenses" },
+  { key: "clients", ar: "العملاء", en: "Clients" },
+  { key: "roomBookings", ar: "حجز القاعات", en: "Room bookings" },
+  { key: "workspaceVisits", ar: "الـ Workspace", en: "Workspace" },
   { key: "reports", ar: "التقارير المالية", en: "Financial reports", actions: ["view"] },
   { key: "auditLog", ar: "سجل النشاط", en: "Activity log", actions: ["view"] }
 ];

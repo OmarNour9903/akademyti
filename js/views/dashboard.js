@@ -1,12 +1,12 @@
 // لوحة التحكم: كل كارت بيظهر حسب صلاحيات المستخدم
-import { fs, db, DEMO } from "../firebase.js?v=20261224131308";
-import { t } from "../i18n.js?v=20261224131308";
-import { esc } from "../util.js?v=20261224131308";
-import { col, ref, session } from "../data.js?v=20261224131308";
-import { can, MODULES, label } from "../perms.js?v=20261224131308";
-import { fmtMoney } from "../crud.js?v=20261224131308";
-import { today, enrollmentTotals } from "../enroll.js?v=20261224131308";
-import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261224131308";
+import { fs, db, DEMO } from "../firebase.js?v=20261226145356";
+import { t } from "../i18n.js?v=20261226145356";
+import { esc } from "../util.js?v=20261226145356";
+import { col, ref, session } from "../data.js?v=20261226145356";
+import { can, MODULES, label } from "../perms.js?v=20261226145356";
+import { fmtMoney } from "../crud.js?v=20261226145356";
+import { today, enrollmentTotals } from "../enroll.js?v=20261226145356";
+import { loadBranches, branchesOn, inScope, activeBranchIds, enrollInScope } from "../branches.js?v=20261226145356";
 
 const stat = (icon, cls, key, id, href = "") => `<div class="col-6 col-xl-3"><div class="card stat-card p-3 ${href ? "row-link" : ""}" ${href ? `data-href="${href}"` : ""}>
   <div class="stat-icon ${cls}"><i class="bi ${icon}"></i></div>
@@ -87,17 +87,18 @@ export async function render(root) {
     ]).then(([ps, ts]) => {
       const income = ps.docs.map((d) => d.data()).filter((p) => !p.reversedBy && inRange(p) && gIn(p.groupId)).reduce((a, p) => a + p.amount, 0);
       const tx = ts.docs.map((d) => d.data()).filter((x) => !x.reversedBy && inRange(x) && (!tOk || tOk.has(x.treasuryId)));
-      const refunds = tx.filter((x) => x.type === "refund").reduce((a, x) => a + x.amount, 0);
+      const refunds = tx.filter((x) => x.type === "refund" || x.type === "rentalRefund").reduce((a, x) => a + x.amount, 0);
       const expenses = tx.filter((x) => x.type === "expense").reduce((a, x) => a + x.amount, 0);
-      set("mIn", fmtMoney(income - refunds));
+      const rentIn = tx.filter((x) => x.type === "rental" || x.type === "workspace").reduce((a, x) => a + x.amount, 0);
+      set("mIn", fmtMoney(income + rentIn - refunds));
       set("mOut", fmtMoney(expenses));
-      const net = income - refunds - expenses;
+      const net = income + rentIn - refunds - expenses;
       set("mNet", `<span class="${net < 0 ? "text-danger" : "text-success"}">${fmtMoney(net)}</span>`);
     }).catch((e) => { console.error(e); ["mIn", "mOut", "mNet"].forEach((id) => set(id, "-")); });
   }
 
   const loadToday = () => fs.getDocs(fs.query(col("sessions"), fs.where("date", "==", today()))).then(async (snap) => {
-    const ops = await import("../ops.js?v=20261224131308");
+    const ops = await import("../ops.js?v=20261226145356");
     const list = rows(snap).filter((x) => gIn(x.groupId)).sort((a, b) => (a.startTime || "99").localeCompare(b.startTime || "99") || (a.groupCode || "").localeCompare(b.groupCode || ""));
     const canAtt = can(S, "sessions", "edit");
     set("pToday", list.length ? `<ul class="list-unstyled mb-0 dash-list">${list.map((x) => {
@@ -139,7 +140,7 @@ function bindGo(box) {
 
 // ===== ابدأ من هنا: خطوات تجهيز الأكاديمية (للمدير بس، وبتختفي لما تخلص أو لما يقفلها) =====
 async function startHere(box) {
-  const { ref } = await import("../data.js?v=20261224131308");
+  const { ref } = await import("../data.js?v=20261226145356");
   const ob = await fs.getDoc(ref("settings", "onboarding")).catch(() => null);
   if (ob && ob.exists() && ob.data().hidden) return;
   const has = (q) => fs.getCountFromServer(fs.query(q, fs.limit(1))).then((s) => s.data().count > 0).catch(() => false);
@@ -175,7 +176,7 @@ async function startHere(box) {
 
 // ===== اشتراك المنصة: كارت لمدير النظام بس =====
 async function billingCard(box, S) {
-  const OB = await import("../owner-billing.js?v=20261224131308");
+  const OB = await import("../owner-billing.js?v=20261226145356");
   if (S.usagePromise) await S.usagePromise;
   const s = await OB.summary(S.tenant.id);
   const fmt = (iso) => (iso ? iso.split("-").reverse().join("/") : "—");

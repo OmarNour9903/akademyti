@@ -1,12 +1,12 @@
 // التقارير المالية: الأكاديمية لفترة، الكورسات والمجموعات، كشف حساب طالب
-import { fs } from "../firebase.js?v=20261224131308";
-import { t, currentLang } from "../i18n.js?v=20261224131308";
-import { esc } from "../util.js?v=20261224131308";
-import { col, session } from "../data.js?v=20261224131308";
-import { fmtMoney, statusBadge } from "../crud.js?v=20261224131308";
-import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261224131308";
-import { myTreasuries, readBalance } from "../money.js?v=20261224131308";
-import { loadBranches, branchesOn, inScope, activeBranchIds, branchName, enrollInScope } from "../branches.js?v=20261224131308";
+import { fs } from "../firebase.js?v=20261226145356";
+import { t, currentLang } from "../i18n.js?v=20261226145356";
+import { esc } from "../util.js?v=20261226145356";
+import { col, session } from "../data.js?v=20261226145356";
+import { fmtMoney, statusBadge } from "../crud.js?v=20261226145356";
+import { today, enrollmentTotals, instNos } from "../enroll.js?v=20261226145356";
+import { myTreasuries, readBalance } from "../money.js?v=20261226145356";
+import { loadBranches, branchesOn, inScope, activeBranchIds, branchName, enrollInScope } from "../branches.js?v=20261226145356";
 
 const r2 = (n) => Math.round(n * 100) / 100;
 const empty = (k = "no_data") => `<p class="text-muted small mb-0">${t(k)}</p>`;
@@ -36,7 +36,7 @@ export async function render(root) {
     <div id="repBody"><div class="text-center text-muted py-5"><div class="spinner-border"></div></div></div>`;
   root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; render(root); }));
   root.querySelector("#xlsRep").addEventListener("click", async () => {
-    (await import("../excel.js?v=20261224131308")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
+    (await import("../excel.js?v=20261226145356")).exportTables(`${t("rep_" + tab)} ${tab === "academy" ? `${range.from} - ${range.to}` : today()}`, root.querySelector("#repBody"));
   });
   // الطباعة بتنسخ التقرير في منطقة الطباعة (نفس طريقة الإيصال)
   root.querySelector("#printRep").addEventListener("click", () => {
@@ -81,8 +81,9 @@ async function academy(box, root) {
   const inR = (x) => (x.date || "") >= range.from && (x.date || "") <= range.to;
   const pays = data.payments.filter((p) => !p.reversedBy && inR(p));
   const tx = data.txs.filter((x) => !x.reversedBy && inR(x));
-  const income = r2(pays.reduce((a, p) => a + p.amount, 0));
-  const refunds = r2(tx.filter((x) => x.type === "refund").reduce((a, x) => a + x.amount, 0));
+  const rentIn = r2(tx.filter((x) => x.type === "rental" || x.type === "workspace").reduce((a, x) => a + x.amount, 0));
+  const income = r2(pays.reduce((a, p) => a + p.amount, 0) + rentIn);
+  const refunds = r2(tx.filter((x) => x.type === "refund" || x.type === "rentalRefund").reduce((a, x) => a + x.amount, 0));
   const exps = tx.filter((x) => x.type === "expense");
   const expenses = r2(exps.reduce((a, x) => a + x.amount, 0));
   const net = r2(income - refunds - expenses);
@@ -90,6 +91,7 @@ async function academy(box, root) {
   exps.forEach((x) => { const k = x.categoryName || t("other"); byCat[k] = r2((byCat[k] || 0) + x.amount); });
   const byMethod = {};
   pays.forEach((p) => { const k = t("m_" + p.method); byMethod[k] = r2((byMethod[k] || 0) + p.amount); });
+  tx.filter((x) => x.type === "rental" || x.type === "workspace").forEach((x) => { const k = t("tx_" + x.type); byMethod[k] = r2((byMethod[k] || 0) + x.amount); });
   let od = { n: 0, amt: 0 };
   data.enrolls.filter((e) => e.status === "active").forEach((e) => { const x = enrollmentTotals(e); od.n += x.overdueCount; od.amt += x.overdueAmount; });
   const trs = await myTreasuries("viewBalance").catch(() => []);

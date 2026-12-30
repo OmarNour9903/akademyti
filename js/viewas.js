@@ -1,8 +1,8 @@
 // "عين" المدير: يشوف السيستم بصلاحيات قسم أو موظف معيّن (معاينة للقراءة بس)
-import { t } from "./i18n.js?v=20261226171241";
-import { esc, openModal } from "./util.js?v=20261226171241";
-import { listActive } from "./data.js?v=20261226171241";
-import { effective } from "./perms.js?v=20261226171241";
+import { t } from "./i18n.js?v=20261230190627";
+import { esc, openModal } from "./util.js?v=20261230190627";
+import { listActive } from "./data.js?v=20261230190627";
+import { effective } from "./perms.js?v=20261230190627";
 
 const KEY = "viewAs";
 

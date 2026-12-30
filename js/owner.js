@@ -1,9 +1,9 @@
-import "./update-check.js?v=20261226171241";
-import { db, fs, createAccount } from "./firebase.js?v=20261226171241";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226171241";
-import { requireSession, logout } from "./session.js?v=20261226171241";
-import * as B from "./backup.js?v=20261226171241";
-import * as OB from "./owner-billing.js?v=20261226171241";
+import "./update-check.js?v=20261230190627";
+import { db, fs, createAccount } from "./firebase.js?v=20261230190627";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261230190627";
+import { requireSession, logout } from "./session.js?v=20261230190627";
+import * as B from "./backup.js?v=20261230190627";
+import * as OB from "./owner-billing.js?v=20261230190627";
 
 applyI18n();
 document.getElementById("langBtn").addEventListener("click", () => { toggleLang(); loadTenants(); });
@@ -200,7 +200,7 @@ async function openBackups(x) {
       await B.pruneBackups(x.id, { owner: true });
       say(t("backup_done"), "text-success fw-semibold");
       drawList();
-    } catch (e) { console.error(e); say(`${t("err_generic")} (${e.code || e.message})`, "text-danger"); }
+    } catch (e) { console.error(e); say(`${t("err_generic")} (${esc(e.code || e.message)})`, "text-danger"); }
     ev.currentTarget.disabled = false;
   });
   const drawList = async () => {

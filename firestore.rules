@@ -285,7 +285,9 @@ service cloud.firestore {
       match /paymentProofs/{id} {
         allow read: if can(t, 'payments', 'view') || (isStudent() && resource.data.studentId == myRef());
         allow create: if isStudent() && request.resource.data.studentId == myRef()
-          && request.resource.data.image is string && request.resource.data.image.size() < 900000;
+          && request.resource.data.image is string && request.resource.data.image.size() < 900000
+          // صورة JPEG بس (يمنع حقن كود في الصورة اللي الموظف بيفتحها)
+          && request.resource.data.image.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$');
         allow update, delete: if false;
       }
 
@@ -390,6 +392,13 @@ service cloud.firestore {
           return !(coll in ['roomBookings', 'workspaceVisits']) || hasSpecial(t, 'discount')
             || request.resource.data.get('discount', 0) == (resource == null ? 0 : resource.data.get('discount', 0));
         }
+        // الروابط: http/https بس (يمنع روابط javascript: اللي ممكن تشغّل كود عند اللي يدوس عليها)
+        function urlOk() {
+          let d = request.resource.data;
+          return (coll != 'content' || d.get('url', '').matches('^https?://\\S+$'))
+            && (coll != 'groups' || ((d.get('link', '') == '' || d.get('link', '').matches('^https?://\\S+$'))
+              && (d.get('waGroup', '') == '' || d.get('waGroup', '').matches('^https://chat[.]whatsapp[.]com/\\S+$'))));
+        }
         function generic() { return !(coll in ['departments', 'employees', 'counters', 'auditLog', 'settings', 'enrollments', 'payments', 'transactions', 'treasuries', 'treasuryNames', 'treasuryBalances', 'expenseCategories', 'paymentRequests', 'paymentProofs', 'notifications', 'branches', 'rooms', 'backups', 'deletedArchive']); }
         // الطالب والمحاضر: بياناتهم بس، وفي حدود إعدادات الظهور
         function portalRead() {
@@ -434,9 +443,9 @@ service cloud.firestore {
             && (!changed().hasAny(['email']) || request.resource.data.email == request.auth.token.email);
         }
         allow read: if generic() && ((can(t, coll, 'view') && branchReadOk()) || portalRead());
-        allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll) && branchCreateOk() && rentDiscOk()
+        allow create: if generic() && can(t, coll, 'add') && groupCreatePriceOk(coll) && branchCreateOk() && rentDiscOk() && urlOk()
           && (coll != 'groups' || request.resource.data.get('link', '') == '' || can(t, 'links', 'add'));
-        allow update: if generic() && branchUpdateOk()
+        allow update: if generic() && branchUpdateOk() && urlOk()
           && ((!deletedChanged() && can(t, coll, 'edit') && priceChangeOk(coll) && rentDiscOk() && (coll != 'groups' || linkOk()))
             || (deletedChanged() && can(t, coll, 'delete')) || enrollCountOk(coll)
             || (coll == 'groups' && changed().hasOnly(['link', 'sessionLinks']) && linkOk())

@@ -1,12 +1,12 @@
 // الدفع أونلاين: طرق الدفع (المدير بيحددها)، طلب دفع من الطالب بصورة التحويل، ومراجعة الأكاديمية
-import { db, fs } from "./firebase.js?v=20261226171241";
-import { t } from "./i18n.js?v=20261226171241";
-import { esc, toast, openModal, UserError } from "./util.js?v=20261226171241";
-import { col, ref, audit, session } from "./data.js?v=20261226171241";
-import { can } from "./perms.js?v=20261226171241";
-import { fmtMoney } from "./crud.js?v=20261226171241";
-import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261226171241";
-import { notifyStudent } from "./notify.js?v=20261226171241";
+import { db, fs } from "./firebase.js?v=20261230190627";
+import { t } from "./i18n.js?v=20261230190627";
+import { esc, toast, openModal, UserError, safeImg } from "./util.js?v=20261230190627";
+import { col, ref, audit, session } from "./data.js?v=20261230190627";
+import { can } from "./perms.js?v=20261230190627";
+import { fmtMoney } from "./crud.js?v=20261230190627";
+import { enrollmentTotals, openPayment, today } from "./enroll.js?v=20261230190627";
+import { notifyStudent } from "./notify.js?v=20261230190627";
 
 export const PAY_TYPES = ["instapay", "transfer", "vodafone", "cash"];
 const TYPE_ICON = { instapay: "bi-lightning-charge", transfer: "bi-bank", vodafone: "bi-phone", cash: "bi-cash-coin" };
@@ -54,7 +54,7 @@ export async function payMethodsSettings(box, treasuries) {
   }));
   box.querySelectorAll("[data-pm-del]").forEach((b) => b.addEventListener("click", async () => {
     const old = list.find((x) => x.id === b.dataset.pmDel);
-    const { confirmBox } = await import("./util.js?v=20261226171241");
+    const { confirmBox } = await import("./util.js?v=20261230190627");
     if (!(await confirmBox(`${t("confirm_delete")} "${old.title}"؟`))) return;
     save((cur) => cur.filter((x) => x.id !== old.id), `${t("delete")} ${old.title}`, old, null);
   }));
@@ -208,7 +208,7 @@ export function studentRequestsHtml(list) {
 let reqFilter = "pending";
 export async function requestsTab(box, reload) {
   const S = session();
-  const { loadBranches, activeBranchIds, inScope } = await import("./branches.js?v=20261226171241");
+  const { loadBranches, activeBranchIds, inScope } = await import("./branches.js?v=20261230190627");
   await loadBranches();
   let gOk = null;
   if (activeBranchIds()) gOk = new Set((await fs.getDocs(col("groups"))).docs.filter((d) => inScope(d.data(), { onlineFree: true })).map((d) => d.id));
@@ -244,7 +244,7 @@ async function openProof(r) {
   const body = openModal(`${t("proof")} — ${r.studentCode} — ${fmtMoney(r.amount)}`, `<div class="text-center py-4"><div class="spinner-border"></div></div>`, () => {}, { size: "lg", submitLabel: t("close"), noCancel: true });
   const s = await fs.getDoc(ref("paymentProofs", r.proofId)).catch(() => null);
   body.innerHTML = s && s.exists()
-    ? `<p class="small mb-2">${esc(r.methodTitle)}${r.ref ? ` · ${t("transfer_ref")}: <bdi dir="ltr">${esc(r.ref)}</bdi>` : ""}${r.note ? ` · ${esc(r.note)}` : ""}</p><img src="${s.data().image}" class="proof-full" alt="${t("proof")}">`
+    ? `<p class="small mb-2">${esc(r.methodTitle)}${r.ref ? ` · ${t("transfer_ref")}: <bdi dir="ltr">${esc(r.ref)}</bdi>` : ""}${r.note ? ` · ${esc(r.note)}` : ""}</p>${safeImg(s.data().image) ? `<img src="${esc(safeImg(s.data().image))}" class="proof-full" alt="${t("proof")}">` : `<p class="text-danger">${t("err_generic")}</p>`}`
     : `<p class="text-muted">${t("no_data")}</p>`;
 }
 

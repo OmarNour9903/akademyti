@@ -1334,6 +1334,8 @@ const dict = {
     lp_x_t2: "4 م – 6 م",
     lp_x_t3: "6 م – 8 م",
     lp_x_t4: "8 م – 10 م",
+    err_login_locked: "محاولات غلط كتير. استنى {s} ثانية وجرّب تاني.",
+    err_too_many: "الحساب ده اتقفل مؤقتاً بسبب محاولات دخول كتير. جرّب بعد شوية، أو غيّر كلمة المرور.",
     rn_room_hour_price_hint: "لو القاعة بتتأجّر. الساعة ونص = 1.5 × السعر."
   },
   en: {
@@ -2671,6 +2673,8 @@ const dict = {
     lp_x_t2: "4–6 pm",
     lp_x_t3: "6–8 pm",
     lp_x_t4: "8–10 pm",
+    err_login_locked: "Too many failed attempts. Wait {s} seconds and try again.",
+    err_too_many: "This account is temporarily locked after too many sign-in attempts. Try again later or reset the password.",
     rn_room_hour_price_hint: "If the room is rented out. 1.5 h = 1.5 × price."
   }
 };
@@ -2687,9 +2691,13 @@ export function applyI18n() {
   html.dir = lang === "ar" ? "rtl" : "ltr";
   const css = document.getElementById("bs-css");
   if (css) {
-    css.href = lang === "ar"
-      ? "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.rtl.min.css"
-      : "https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css";
+    // البصمة (integrity) لازم تتغير مع الملف، وإلا المتصفح بيرفضه
+    const rtl = lang === "ar";
+    css.crossOrigin = "anonymous";
+    css.integrity = rtl ? "sha384-CfCrinSRH2IR6a4e6fy2q6ioOX7O6Mtm1L9vRvFZ1trBncWmMePhzvafv7oIcWiW" : "sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB";
+    css.href = rtl
+      ? "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.rtl.min.css"
+      : "https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css";
   }
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });

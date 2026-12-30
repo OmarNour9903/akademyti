@@ -1,8 +1,8 @@
 // جرس الإشعارات في بوابة الطالب والمحاضر
-import { fs } from "./firebase.js?v=20261226171241";
-import { session, col, ref } from "./data.js?v=20261226171241";
-import { t, currentLang } from "./i18n.js?v=20261226171241";
-import { esc, fill, openModal } from "./util.js?v=20261226171241";
+import { fs } from "./firebase.js?v=20261230190627";
+import { session, col, ref } from "./data.js?v=20261230190627";
+import { t, currentLang } from "./i18n.js?v=20261230190627";
+import { esc, fill, openModal, safeHash } from "./util.js?v=20261230190627";
 
 const ICON = {
   pay_approved: "bi-check-circle", pay_rejected: "bi-x-circle", enrolled: "bi-journal-plus", transferred: "bi-arrow-left-right",
@@ -42,7 +42,7 @@ export function startBell(btn) {
     try {
       const snap = await fs.getDocs(fs.query(col("notifications"), fs.where("to", "==", me()), fs.limit(40)));
       const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-      body.innerHTML = list.length ? `<ul class="note-list">${list.map((n) => `<li><a href="${esc(n.link || "#home")}" class="note-item ${n.read ? "" : "unread"}">
+      body.innerHTML = list.length ? `<ul class="note-list">${list.map((n) => `<li><a href="${esc(safeHash(n.link || "#home"))}" class="note-item ${n.read ? "" : "unread"}">
           <i class="bi ${ICON[n.kind] || "bi-bell"} note-icon" aria-hidden="true"></i>
           <span class="flex-grow-1 min-w-0"><span class="d-block">${noteText(n)}</span><small class="text-muted">${ago(n.createdAt)}</small></span>
           ${n.read ? "" : `<span class="note-dot" title="${t("new")}"></span>`}</a></li>`).join("")}</ul>`

@@ -11,4 +11,4 @@ export const firebaseConfig = {
 // مالك المنصة (Super Admin) — لازم يطابق الإيميل في firestore.rules
 export const OWNER_EMAIL = "omarnour992003@gmail.com";
 
-export const SDK = "https://www.gstatic.com/firebasejs/10.12.2";
+export const SDK = "https://www.gstatic.com/firebasejs/10.14.1";

@@ -1,7 +1,7 @@
-import "./update-check.js?v=20261226171241";
-import { auth, authMod, DEMO } from "./firebase.js?v=20261226171241";
-import { applyI18n, toggleLang, t } from "./i18n.js?v=20261226171241";
-import { loadSession, homeFor } from "./session.js?v=20261226171241";
+import "./update-check.js?v=20261230190627";
+import { auth, authMod, DEMO } from "./firebase.js?v=20261230190627";
+import { applyI18n, toggleLang, t } from "./i18n.js?v=20261230190627";
+import { loadSession, homeFor } from "./session.js?v=20261230190627";
 
 applyI18n();
 let lastAlert = null;
@@ -23,18 +23,35 @@ authMod.onAuthStateChanged(auth, async (user) => {
   try { location.replace(homeFor((await loadSession(user)).role)); } catch (e) { /* stay on login */ }
 });
 
+// حد للمحاولات الغلط من نفس المتصفح: بعد 5 محاولات، انتظار بيزيد (30 ث، دقيقة، دقيقتين... لحد 15 دقيقة)
+// (Firebase نفسه كمان بيقفل الحساب مؤقتاً لو المحاولات كترت: auth/too-many-requests)
+const LOCK_KEY = "akd_login_fails";
+const fails = () => { try { return JSON.parse(localStorage.getItem(LOCK_KEY) || "{}"); } catch (e) { return {}; } };
+const saveFails = (o) => { try { localStorage.setItem(LOCK_KEY, JSON.stringify(o)); } catch (e) { /* ignore */ } };
+function lockedFor() { const f = fails(); return f.until && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 1000) : 0; }
+function noteFail() {
+  const f = fails(); const n = (f.n || 0) + 1;
+  const wait = n >= 5 ? Math.min(900, 30 * 2 ** (n - 5)) : 0;
+  saveFails({ n, until: wait ? Date.now() + wait * 1000 : 0 });
+}
+
 document.getElementById("loginForm").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const btn = document.getElementById("loginBtn");
+  const wait = lockedFor();
+  if (wait) { showAlert("err_login_locked"); alertBox.textContent = t("err_login_locked").replace("{s}", wait); return; }
   btn.disabled = true; busy = true;
   try {
     const email = document.getElementById("email").value.trim();
     const pass = document.getElementById("password").value;
     const cred = await authMod.signInWithEmailAndPassword(auth, email, pass);
+    saveFails({});
     const s = await loadSession(cred.user);
     location.replace(homeFor(s.role));
   } catch (e) {
     await authMod.signOut(auth).catch(() => {});
+    if (e.code === "auth/too-many-requests") { showAlert("err_too_many"); return; }
+    if (e.code && e.code.startsWith("auth/")) noteFail();
     const code = ["no_account", "inactive", "expired"].includes(e.message) ? "err_" + e.message
       : (e.code && e.code.startsWith("auth/")) ? "err_login" : "err_generic";
     showAlert(code);

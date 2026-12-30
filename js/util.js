@@ -1,4 +1,4 @@
-import { t } from "./i18n.js?v=20261226171241";
+import { t } from "./i18n.js?v=20261230190627";
 
 // "اهلاً {name}" + {name:"عمر"}
 export const fill = (s, p = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => (p[k] ?? ""));
@@ -40,6 +40,12 @@ export function autoTitles(root = document.body) {
   new MutationObserver(() => fix(root)).observe(root, { childList: true, subtree: true });
 }
 
+// رابط خارجي آمن: http/https بس (يمنع javascript: و data: وغيرهم)، وإلا بيرجع "#"
+export const safeUrl = (u) => { const s = String(u ?? "").trim(); return /^https?:\/\/[^\s"'<>]+$/i.test(s) ? s : "#"; };
+// رابط داخلي جوه السيستم (#...) بس
+export const safeHash = (u) => { const s = String(u ?? "").trim(); return /^#[\w\/-]*$/.test(s) ? s : "#home"; };
+// صورة مرفوعة (إيصال الدفع): data:image بصيغة base64 بس
+export const safeImg = (u) => { const s = String(u ?? ""); return /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s) ? s : ""; };
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 export function toast(msg, type = "success") {

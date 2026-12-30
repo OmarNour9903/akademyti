@@ -1,11 +1,11 @@
 // التشغيل اليومي: المحاضرات والحضور، التقييمات، الانضباط، المحتوى
-import { fs } from "./firebase.js?v=20261226171241";
-import { t } from "./i18n.js?v=20261226171241";
-import { esc, toast, openModal, confirmBox, UserError } from "./util.js?v=20261226171241";
-import { col, ref, audit, softDelete, session } from "./data.js?v=20261226171241";
-import { can } from "./perms.js?v=20261226171241";
-import { today } from "./enroll.js?v=20261226171241";
-import { notifyStudent, notifyGroup, notifyCourse } from "./notify.js?v=20261226171241";
+import { fs } from "./firebase.js?v=20261230190627";
+import { t } from "./i18n.js?v=20261230190627";
+import { esc, toast, openModal, confirmBox, UserError, safeUrl } from "./util.js?v=20261230190627";
+import { col, ref, audit, softDelete, session } from "./data.js?v=20261230190627";
+import { can } from "./perms.js?v=20261230190627";
+import { today } from "./enroll.js?v=20261230190627";
+import { notifyStudent, notifyGroup, notifyCourse } from "./notify.js?v=20261230190627";
 
 const noPerm = () => `<p class="text-muted small mb-0">${t("no_permission")}</p>`;
 const empty = (key = "no_data") => `<p class="text-muted small mb-0">${t(key)}</p>`;
@@ -125,7 +125,7 @@ export async function groupSessions(box, group, onChange, { onLinkChange } = {})
           </td></tr>`; }).join("")}</tbody></table></div>` : empty("no_sessions")}`;
   const find = (id) => list.find((x) => x.id === id);
   box.querySelector("#addSession")?.addEventListener("click", () => openSession(group, null, list, reload));
-  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261226171241").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
+  box.querySelector("#planSessions")?.addEventListener("click", () => import("./schedule.js?v=20261230190627").then((m) => m.openScheduler(group, list, onLinkChange || reload)));
   box.querySelectorAll("[data-link-edit]").forEach((b) => b.addEventListener("click", () => openLinkEditor(group, find(b.dataset.linkEdit), onLinkChange || reload)));
   box.querySelectorAll("[data-att]").forEach((b) => b.addEventListener("click", () => openAttendance(find(b.dataset.att), group, reload)));
   box.querySelectorAll("[data-edit]").forEach((b) => b.addEventListener("click", () => openSession(group, find(b.dataset.edit), list, reload)));
@@ -164,7 +164,7 @@ function openSession(group, existing, list, done) {
       instructorIds: [...new Set([...(group.instructorIds || []), ...(iid ? [iid] : [])])]
     };
     if (data.hours != null && (data.hours < 0 || Number.isNaN(data.hours))) throw new UserError("err_hours");
-    if (group.roomId && group.mode !== "online") await (await import("./branches.js?v=20261226171241")).guardRoom(form, group.roomId, [{ date, startTime: data.startTime, endTime: data.endTime }], { exceptGroupId: group.id });
+    if (group.roomId && group.mode !== "online") await (await import("./branches.js?v=20261230190627")).guardRoom(form, group.roomId, [{ date, startTime: data.startTime, endTime: data.endTime }], { exceptGroupId: group.id });
     if (existing) {
       await fs.updateDoc(ref("sessions", existing.id), { ...data, updatedAt: fs.serverTimestamp() });
       await audit("update", "sessions", existing.id, `${group.code} — ${t("session")} ${existing.no || ""}`, Object.fromEntries(Object.keys(data).map((k) => [k, existing[k] ?? ""])), data);
@@ -296,7 +296,7 @@ export async function openAttendance(sess, group, done, { roster } = {}) {
   };
   scanBtn.addEventListener("click", async () => {
     if (stopScan) { stop(); return; }
-    const qr = await import("./qr.js?v=20261226171241");
+    const qr = await import("./qr.js?v=20261230190627");
     try {
       stopScan = await qr.startScanner(body.querySelector("#scanBox"), async (text) => {
         const p = qr.parsePayload(text, session().tenant.id);
@@ -511,7 +511,7 @@ export async function contentSection(box, scope) {
       ${can(S, "content", "add") ? `<button class="btn btn-sm btn-brand ms-auto" id="addContent"><i class="bi bi-plus-lg"></i> ${t("add_content")}</button>` : ""}</div>
     ${list.length ? `<ul class="content-list">${list.map((x) => `<li>
       <i class="bi ${CT_ICON[x.type] || "bi-link-45deg"} ct-icon"></i>
-      <div class="flex-grow-1 min-w-0"><a href="${esc(x.url)}" target="_blank" rel="noopener" class="fw-semibold">${esc(x.title)}</a>
+      <div class="flex-grow-1 min-w-0"><a href="${esc(safeUrl(x.url))}" target="_blank" rel="noopener" class="fw-semibold">${esc(x.title)}</a>
         <div class="small text-muted">${t("ct_" + x.type)} · ${x.groupCode ? `${t("group")} <bdi class="code-chip">${esc(x.groupCode)}</bdi>` : t("whole_course")} · <bdi>${esc(x.date)}</bdi> · ${esc(x.by)}</div></div>
       <span class="text-nowrap">${canEdit ? `<button class="btn btn-sm btn-outline-secondary" data-cedit="${x.id}" title="${t("edit")}" aria-label="${t("edit")}"><i class="bi bi-pencil-square"></i></button>` : ""}
       ${canDel ? `<button class="btn btn-sm btn-outline-danger" data-cdel="${x.id}" title="${t("delete")}" aria-label="${t("delete")}"><i class="bi bi-trash3"></i></button>` : ""}</span></li>`).join("")}</ul>` : empty("no_content")}`;
@@ -584,7 +584,7 @@ export const anyLinkPerm = () => ["add", "edit", "delete"].some(canLink);
 export const sessionLink = (group, sid) => (((group.sessionLinks || {})[sid]) || {}).link || "";
 export const effectiveLink = (group, sid) => sessionLink(group, sid) || group.link || "";
 export const linkBtn = (url, { label = false } = {}) => (url
-  ? `<a class="btn btn-sm btn-online ${label ? "btn-wide" : ""}" href="${esc(url)}" target="_blank" rel="noopener" title="${t("open_online")}" aria-label="${t("open_online")}"><i class="bi bi-camera-video-fill"></i>${label ? ` ${t("join_online")}` : ""}</a>`
+  ? `<a class="btn btn-sm btn-online ${label ? "btn-wide" : ""}" href="${esc(safeUrl(url))}" target="_blank" rel="noopener" title="${t("open_online")}" aria-label="${t("open_online")}"><i class="bi bi-camera-video-fill"></i>${label ? ` ${t("join_online")}` : ""}</a>`
   : "");
 export const linkEditBtn = (sid = "") => (anyLinkPerm() ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-link-edit="${esc(sid)}" title="${t("manage_link")}" aria-label="${t("manage_link")}"><i class="bi bi-link-45deg"></i></button>` : "");
 
@@ -604,7 +604,7 @@ export function onlineBlock(group) {
 
 // تعديل اللينك: sess لو موجودة يقدر يختار "المحاضرة دي بس" أو "كل المحاضرات"
 // زرار جروب الواتساب بتاع المجموعة
-export const waGroupBtn = (g) => g && g.waGroup ? `<a class="btn btn-wa btn-sm btn-wide mt-2" href="${esc(g.waGroup)}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> ${t("wa_group_join")}</a>` : "";
+export const waGroupBtn = (g) => g && g.waGroup ? `<a class="btn btn-wa btn-sm btn-wide mt-2" href="${esc(safeUrl(g.waGroup))}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> ${t("wa_group_join")}</a>` : "";
 
 export function openLinkEditor(group, sess, done) {
   const cur = { all: group.link || "", one: sess ? sessionLink(group, sess.id) : "" };
